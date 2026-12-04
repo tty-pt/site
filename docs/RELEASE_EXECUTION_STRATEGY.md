@@ -186,59 +186,59 @@ Every release job runs through `tty-pt/ci/.github/workflows/all-in-one.yml`:
 
 ---
 
-## 5. Ecosystem Status & Wave Tracking Matrix (`2026-12-02` — 41 Active Public C Repos + 4 Moved-Private Historical at 9/9 Platforms)
+## 5. Ecosystem Status & Wave Tracking Matrix (`2026-12-04` — 48 Active Public Repos + 5 Moved-Private)
 
-*(Before tagging the next public wave, push `tty-pt/ci` `main` (`bb53a3d`, `704dc5d`: docs publishing workflow + automatic `npm/include/` & `npm/*.pc` pre-pack sync).)*
+> **Audit Summary (`2026-12-04`):** `sh scripts/check-pkgconfig-versions.sh` **PASS**. `sh scripts/check-npm-include-drift.sh` detected **1 drift** (`external/libxylem/npm/include/ttypt/xy.h` behind `include/ttypt/xy.h` after `ff70c45`). Exactly **4 public `external/*` repos** have unreleased code commits and are due for a targeted 3-batch release wave (`libstele`, `libxylem`, `axil`, `axil-auth`), followed by `site`. Nine other repos (`axil-tty`, `libareole`, `libchaff`, `libcorolla`, `libhyle`, `libhyle-bud`, `libhyle-react`, `libhyle-source`, plus archived `pi-instruct`) have only docs/logo/changelog commits ahead of their tags and do not require binary rebuilds.
 
 | Layer | Repository | Latest Published | Next Target | Status | Notes |
 |:---:|:---|:---:|:---:|:---:|:---|
-| **0** | `libstele` | `v1.9.2` | **`v1.10.0`** | **PENDING WAVE** | Fixed-inode OS advisory file lock C API (`stl_file_lock_*`) + N-API bindings (`tryLockFile`/`unlockFile`/`isFileLocked`) + `$ORIGIN` rpath (`3179651`) — **release before `libcorm`/`pi-mm`** |
-| **1** | `libcorm` | `v2.5.2` | **`v2.5.3`** | **PENDING WAVE** | Atomic `cormd` `.mm.lock` → `.cormd.lock` (`O_CLOEXEC`) startup handoff, `O_CLOEXEC` in `corm.c`, Linux `$ORIGIN` RUNPATH (`3f27a18`) *(release after `libstele v1.10.0`)* |
-| **1** | `libbud` | `v1.4.3` | *(optional patch)* | **PUBLISHED (9/9)** | `.cx` transpiler, `cx-lsp`, `bud_arena`, mobile libs, N-API `diffVdom`; `npm/include/` synced ahead of tag |
-| **1** | `libchaff` | `v1.2.0` | **`v1.3.0`** | **PENDING WAVE** | Continuous $C^2$ cascade `<ttypt/chaff_surf.h>` + `std140` GPU UBO + fast inline floor/wrap (`b0f4f26`) |
-| **1** | `libpitch` | `v1.0.2` | *(optional patch)* | **PUBLISHED (9/9)** | `android-lib`/`ios-lib`, `ttypt/include.mk`; `npm/include/` + `npm/pitch.pc` synced ahead of tag |
-| **1** | `libstigma` | `v0.3.0` | *(done)* | **PUBLISHED (9/9)** | Pure-C Whisper/Parakeet-TDT ASR & Silero Neural VAD, streaming post-processing (`stigma_drop_prompt`, `stigma_cut_loops`, `max_tokens`), 9/9 platforms |
-| **2a** | `libxylem` | `v1.9.2` | *(optional patch)* | **PUBLISHED (9/9)** | `XY_STATIC_MOD`, `xy_load_mem()`, `_WIN32` PE/COFF fix, wildcard OpenBSD `@depend`; `npm/include/` synced ahead of tag |
-| **2a** | `libislet` | `v1.7.1` | *(optional patch)* | **PUBLISHED (9/9)** | `islet_quad` backward-shift deletion & probe stats, wildcard OpenBSD `@depend`; `npm/include/` synced ahead of tag |
-| **2a** | `libjoint` | `v1.8.2` | *(done)* | **PUBLISHED (9/9)** | `android-lib`/`ios-lib` packaging, `ttypt/include.mk` |
-| **2a** | `liblemma` | `v1.4.3` | *(done)* | **PUBLISHED (9/9)** | `android-lib`/`ios-lib` packaging, `ttypt/include.mk` |
-| **2a** | `libsepal` | `v1.5.3` | *(done)* | **PUBLISHED (9/9)** | `android-lib`/`ios-lib` packaging, `ttypt/include.mk` |
-| **2a** | `liblamina` | `v1.3.0` | *(done)* | **PUBLISHED (9/9)** | Browser-parity serif fonts, `lam_font_*_px_ex()`, color emoji priority, inline/replaced layout, form control sizing, 9/9 platforms + `@tty-pt/lamina@1.3.0` |
-| **2b** | `libareole` | `v1.2.1` | **`v1.3.0`** | **PENDING WAVE** | Continuous LOD morph (`ar_draw_item_t.morph`) + mid-split `pre_rasterized` dedup (`4d761d2`, `3f95f00`) |
-| **2b** | `libmm` | `v1.1.1` | *(private)* | **MOVED PRIVATE** | Historical public release frozen at `v1.1.1`; moved to proprietary `.business/libmm` (`2280cc2`) with kernel `flock` `.mm.lock`, `cormd.sock`/realpath forwarding & `.ref_seq` parity (`9172785`); public CI removed |
-| **3** | `axil` | `v1.9.1` | **`v1.10.0`** | **PENDING WAVE** | `-u`/`-U` `AF_UNIX`, `unix:` proxy, `axil_peer_cred()`, `axil_privsep_key()`, `axil_drop_ids()`, `on_axil_post_bind` (`5566090`, `6995e34`) + `npm/include/` |
-| **3** | `libhyle` | `v1.7.5` | *(done)* | **PUBLISHED (9/9)** | `<ttypt/iso_json.h>` migration, `android-lib`/`ios-lib`, `ttypt/include.mk` |
-| **4a** | `libhyle-source` | `v1.4.2` | *(optional patch)* | **PUBLISHED (9/9)** | Mobile UTF-8 slugify fallback, 9/9 platforms; `npm/include/` synced ahead of tag |
-| **4b** | `libhyle-bud` | `v1.2.2` | *(done)* | **PUBLISHED (9/9)** | Legacy JS bridge removal, `android-lib`/`ios-lib`, `ttypt/include.mk`, `@tty-pt/hyle-bud@1.2.2` |
-| **4b** | `libhyle-react` | `v1.0.0` | **`v1.1.0`** | **PENDING WAVE** | Client-side post-sort `page` / `perPage` pagination in `<HyleTable>` (`d177652`..`51c6c45`, npm only) |
-| **5** | `axil-auth` | `v1.3.8` | **`v1.4.0`** | **PENDING WAVE** | Jailed privsep credential worker + HMAC TTY tickets (`c03310c`), configurable sendmail/femail-chroot confirmation delivery (`cb20b1d`), `npm/include/` sync *(release after `axil v1.10.0`)* |
-| **5** | `axil-tty` | `v1.6.7` | **`v1.7.0`** | **PENDING WAVE** | Jailed PTY spawner (`SCM_RIGHTS`) + non-root cross-UID refusal (`ac0f0f2`, `5664ce8`) *(release after `axil v1.10.0`)* |
-| **6a** | `axil-hyle` | `v1.1.5` | *(done)* | **PUBLISHED (9/9)** | `stl_json` migration, `android-lib`/`ios-lib`, `ttypt/include.mk`, `@tty-pt/axil-hyle@1.1.5` |
-| **6a** | `axil-auren` | `v1.6.6` | *(private)* | **MOVED PRIVATE (free-to-use)** | Historical public release frozen at `v1.6.6`; moved to proprietary free-to-use private distribution (public CI disabled) |
-| **6a** | `axil-scribe` | `v0.1.6` | *(private)* | **MOVED PRIVATE** | Historical public release frozen at `v0.1.6`; moved to proprietary private distribution (public CI disabled) |
-| **6a** | `axil-nd` | `v1.4.5` | *(done)* | **PUBLISHED (9/9)** | Ships 6 pure ISO-C XY protocol headers (`nd/{xy,world,regions}*.h`), `_WIN32` shims, wildcard OpenBSD `@depend`, 9/9 platforms |
-| **6b** | `libjarvis` | `v1.1.6` | *(private)* | **MOVED PRIVATE** | Historical public release frozen at `v1.1.6`; moved to proprietary `.business/libjarvis` (`704dec2`, public CI disabled) |
-| **7a** | `pi-mm` | `v0.9.0` | **`v0.9.1`** | **PENDING WAVE** | Fixed-inode kernel `flock` lock protocol (`@tty-pt/stele` N-API pinned against GC → Deno → `flock` fallback), simplified `isDaemonLockHeld()`, docs workflow & proprietary `libmm` note (`55fdc87`, `7d9811c`) *(release after `libstele v1.10.0` & `libcorm v2.5.3`)* |
-| **7a** | `pi-instruct` | *(untagged)* | **`v1.0.0`** | **PENDING TAG** | Push initial `v1.0.0` git tag matching `CHANGELOG.md` (`80e1031`, templates repo) |
-| **7a** | `nd-core`, `nd-level`, `nd-biome`, `nd-other`, `nd-vanilla`, `nd-wts` | `v1.1.2`, `v1.0.5`×2, `v1.0.4`×3 | *(done)* | **PUBLISHED (9/9)** | 6/6 Wave 7a modules green across all 9 formats + Scoop + SwiftPM |
-| **7b** | `nd-attr`, `nd-shop` | `v1.0.3`×2 | *(done)* | **PUBLISHED (9/9)** | 2/2 green across all 9 formats + Scoop + SwiftPM |
-| **7b** | `nd-stone` | `v1.0.4` | **`v1.1.0`** | **PENDING WAVE** | Continuous mineral cover evaluation `nd_stone_eval_cover()` (`fdf71bd`, `d29ae03`) |
-| **7c** | `nd-class`, `nd-equip`, `nd-mortal`, `nd-race` | `v1.0.4`×3, `v1.0.3` | *(done)* | **PUBLISHED (9/9)** | 4/4 Wave 7c modules green across all 9 formats + Scoop + SwiftPM |
-| **7d** | `nd-drink`, `nd-fight` | `v1.0.9`, `v1.0.4` | *(done)* | **PUBLISHED (9/9)** | 2/2 Wave 7d modules green across all 9 formats + Scoop + SwiftPM |
-| **7e** | `nd-plant` | `v1.1.0` | **`v1.2.0`** | **PENDING WAVE** | `nd_plant_eval_cover()` (`a29077b`) + 6-tier woody LOD builders, crown AO parity, pheno-fitted proxies (`2d78286`) |
-| **7e** | `nd-seat` | `v1.0.4` | *(done)* | **PUBLISHED (9/9)** | Green across all 9 formats + Scoop + SwiftPM |
-| **7f** | `nd-mob`, `nd-spell` | `v1.1.0`, `v1.0.9` | *(done)* | **PUBLISHED (9/9)** | 2/2 Wave 7f modules green across all 9 formats + Scoop + SwiftPM |
-| **7g** | `nd-mob-gl` | `v0.1.0` | *(done)* | **PUBLISHED (9/9)** | First public release green across all 9 formats + Scoop + SwiftPM |
-| **8** | `site` | `v1.2.1` | **`v1.3.0`** | **PENDING WAVE** | NeverDark Phase 1–4 flora engine (`544847e`) + `libmm` move to `.business/libmm` committed; tag `v1.3.0` once the pending public wave completes and `make test-fast` is green |
+| **0** | `libstele` | `v1.10.0` | **`v1.10.1`** | **PENDING WAVE (Batch 1)** | OpenBSD make `.cx` cycle guard + preserve `/etc/rc.d` (`5031e59`), refuse installing binaries shadowing POSIX core utilities (`a8bb651`) |
+| **1** | `libcorm` | `v2.5.3` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
+| **1** | `libbud` | `v1.4.4` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
+| **1** | `libchaff` | `v1.3.1` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
+| **1** | `libcorolla` | `v1.0.1` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
+| **1** | `libpitch` | `v1.0.3` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
+| **1** | `libstigma` | `v0.3.0` | *(private)* | **MOVED PRIVATE** | Converted to proprietary `BUL-1.0` in `.business/libstigma` (`1188c6a`); public CI removed |
+| **2a** | `libxylem` | `v1.9.3` | **`v1.9.4`** | **PENDING WAVE (Batch 1)** | Win64 `XY_MODULE_API` match on `xy_ctx_abi()` (`ff70c45`) — **MUST sync `npm/include/ttypt/xy.h` before tagging** |
+| **2a** | `libislet` | `v1.7.2` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
+| **2a** | `libjoint` | `v1.8.2` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
+| **2a** | `liblemma` | `v1.4.3` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
+| **2a** | `libsepal` | `v1.5.3` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
+| **2a** | `liblamina` | `v2.0.0` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
+| **2b** | `libareole` | `v1.3.0` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
+| **2b** | `libmm` | `v1.1.1` | *(private)* | **MOVED PRIVATE** | Proprietary `.business/libmm`; public CI removed |
+| **3** | `axil` | `v1.10.0` (`v20260407`) | **`v1.11.0`** | **PENDING WAVE (Batch 2)** | **Minor bump (public API):** `axil_set_fd_tick` / `axil_set_update` (`82d28e4`), async `select()` body staging + non-blocking SSL `EAGAIN` (`fe7f4d8`), explicit local handlers beat proxy prefixes (`af1cba7`), `npm/include/ttypt/axil.h` synced (`0ddd31a`) |
+| **3** | `libhyle` | `v2.0.0` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
+| **4a** | `libhyle-source` | `v1.4.3` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
+| **4b** | `libhyle-bud` | `v1.2.3` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
+| **4b** | `libhyle-react` | `v1.1.0` | *(docs-only)* | **PUBLISHED (npm)** | `+1` docs/logo commit only; zero code changes |
+| **5** | `axil-auth` | `v1.4.0` | **`v1.4.1`** | **PENDING WAVE (Batch 3)** | Raise `AUTH_UID_MIN` to `10000` to avoid aliasing host service UIDs (`10e9f29`) *(release after `axil v1.11.0`)* |
+| **5** | `axil-tty` | `v1.7.1` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
+| **6a** | `axil-hyle` | `v1.2.0` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
+| **6a** | `axil-auren` | `v1.6.6` | *(private)* | **MOVED PRIVATE (free-to-use)** | Frozen public `v1.6.6`; proprietary `.business/axil-auren` |
+| **6a** | `axil-scribe` | `v0.1.6` | *(private)* | **MOVED PRIVATE** | Frozen public `v0.1.6`; proprietary `.business/axil-scribe` |
+| **6a** | `axil-nd` | `v1.4.6` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
+| **6b** | `libjarvis` | `v1.1.6` | *(private)* | **MOVED PRIVATE** | Frozen public `v1.1.6`; proprietary `.business/libjarvis` |
+| **7a** | `pi-mm` | `v0.9.1` | *(done)* | **PUBLISHED** | Clean at tag (`0` ahead) |
+| **7a** | `pi-instruct` | `v1.0.0` | *(archived)* | **ARCHIVED** | `+4` docs commits only; no release needed |
+| **7a–7g** | All 26 `nd-*` modules | `v0.1.0`–`v1.2.1` | *(done)* | **PUBLISHED (9/9)** | All 26 `nd-*` repos clean at latest tag (`0` ahead) |
+| **8** | `site` | `v2026.12` | **`v1.3.0` / next** | **PENDING WAVE (Final)** | Tag after deploying Bark UI polish (`htdocs/styles.css` + `bark_portal.c`) and completing the 4-repo wave + `make test-fast` |
 
 ---
 
-## 6. How to Resume the Release Wave
+## 6. How to Execute the Pending 4-Repo Wave
 
-To execute the pending public wave:
-1. Inspect the matrix in Section 5 and [`RELEASES.md`](../RELEASES.md) (single source of truth).
-2. Push `tty-pt/ci` `main` (`bb53a3d`, `704dc5d`) first so downstream npm pack steps auto-sync `include/` and `*.pc`.
-3. Release Layer 0 + independent upstream batch (`libstele v1.10.0`, `libchaff v1.3.0`, `libareole v1.3.0`, `axil v1.10.0`, `libhyle-react v1.1.0`) and wait for all OS, mobile (`android-lib`/`ios-lib`), and `https://tty.pt/npm/` publish jobs to turn green.
-4. Once `libstele v1.10.0` is published, release `libcorm v2.5.3` (and in parallel after `axil v1.10.0`: `axil-auth v1.4.0`, `axil-tty v1.7.0`, `nd-stone v1.1.0`, `nd-plant v1.2.0`, plus tag-only `pi-instruct v1.0.0`).
-5. Once `libcorm v2.5.3` is published, release `pi-mm v0.9.1` (bumping `@tty-pt/{stele,corm}` dependency floors; `.business/libmm` ships privately), plus optionally any of the 5 npm-drift patch repos (`libbud`, `libhyle-source`, `libislet`, `libpitch`, `libxylem`).
-6. Bump `.pc` + `package.json` versions (`sh scripts/check-pkgconfig-versions.sh` & `sh scripts/check-npm-include-drift.sh`), replace `## [Unreleased] (target: vX.Y.Z)` with `## [X.Y.Z] - YYYY-MM-DD`, execute Steps 1–6 from Section 4, and finally tag `site v1.3.0` + update [`RELEASES.md`](../RELEASES.md) and Section 5 of this document.
+1. **Pre-flight drift fix (`libxylem`):**
+   - Sync `external/libxylem/npm/include/ttypt/xy.h` from `external/libxylem/include/ttypt/xy.h`, verify `sh scripts/check-npm-include-drift.sh` exits `0`.
+   - Bump `.pc` / `package.json` versions and add `CHANGELOG.md` release headers for `libstele v1.10.1`, `libxylem v1.9.4`, `axil v1.11.0`, and `axil-auth v1.4.1`, verifying `sh scripts/check-pkgconfig-versions.sh` exits `0`.
+2. **Batch 1 (Parallel — Layer 0 & Layer 2a):**
+   - Tag & push `libstele v1.10.1` and `libxylem v1.9.4`.
+   - Wait for all CI targets (`deb`, `apk`, `rpm`, `pacman`, `brew`, `openbsd`, `winget`, `android-lib`, `ios-lib`, `npm`) to publish green.
+3. **Batch 2 (Layer 3 — depends on Batch 1):**
+   - Tag & push `axil v1.11.0` (minor bump required for `axil_set_fd_tick` / `axil_set_update` public API).
+   - Wait for all CI targets and package indexes to publish green.
+4. **Batch 3 (Layer 5 — depends on `axil v1.11.0`):**
+   - Tag & push `axil-auth v1.4.1`.
+   - Wait for all CI targets to publish green.
+5. **Final (`site`):**
+   - Bump `site` submodule pointers for `external/{libstele,libxylem,axil,axil-auth}`, run `make test-fast`, deploy to `tty.pt`, update [`RELEASES.md`](../RELEASES.md) and Section 5 above, and cut the `site` release tag.
