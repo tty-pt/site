@@ -727,3 +727,17 @@ All **25/25** public tags in the remaining ecosystem wave completed **GREEN (`co
 ### 5. Proprietary `.business/` Repositories (Excluded from Public CI)
 - **`axil-auren`** (historical public release frozen at `v1.6.6`), **`axil-scribe`** (`v0.1.6`), **`axil-resume-search`** (`tty-pt/axil-resume-search`, private `BUL-1.0` submodule), **`libjarvis`** (`v1.1.6`, moved in `704dec2`), **`libmm`** (`v1.1.1`, moved in `2280cc2`), and **`bark`** (`v0.1.0`, private publisher SDK & `bark_portal_has_access()` entitlement hook) are maintained under `.business/`, aligned with the Bark licensing suite (`BUL-1.0` / `BPL-1.0`), verified with zero internal engine symbols, and published independently with public CI disabled.
 - **Optional `npmjs.org` mirror cleanup**: Deprecate `@tty-pt/mk` on `npmjs.org` once account access is restored (non-blocking; `tty-pt/mk` is already archived on GitHub).
+
+---
+
+## 2026-12-04 — 4-Repo Core Library Wave (`libstele`, `libxylem`, `axil`, `axil-auth`)
+
+All **4/4** public tags with unreleased code commits completed **GREEN (`completed/success`)** in strict topological DAG order across all 9 OS/mobile formats (`deb`, `apk`, `rpm`, `pacman`, `brew`, `openbsd`, `winget` + Scoop, `android-lib`, `ios-lib` + SwiftPM) plus self-hosted npm & live docs:
+
+| Wave | Repository | Package | Tag | Commit | CI Run | Status | Highlights |
+|:---:|:---|:---|:---:|:---|:---|:---|:---|
+| **W0** | `external/libstele` | `@tty-pt/stele` | **`v1.10.1`** | `5903309` | `47436864088` | **GREEN** | POSIX coreutils shadowing guard in `mk/include.mk` (`a8bb651`), OpenBSD make `.cx` cycle guard & `/etc/rc.d` install preservation (`5031e59`) |
+| **W2** | `external/libxylem` | `@tty-pt/xylem` | **`v1.9.4`** | `f655dea` | `47437714245` | **GREEN** | Win64 `XY_MODULE_API` linkage parity on `xy_ctx_abi()` (`ff70c45`) + synced `npm/include/ttypt/xy.h` mirror |
+| **W3** | `external/axil` | `@tty-pt/axil` | **`v1.11.0`** | `61119f8` | `47438734756` | **GREEN** | Exposed `axil_set_fd_tick()` / `axil_set_update()` loop hooks (`82d28e4`), async `select()` HTTP body staging & non-blocking SSL `EAGAIN` (`fe7f4d8`), explicit local route precedence over proxy prefixes (`af1cba7`), synced `npm/include/ttypt/axil.h` (`0ddd31a`) |
+| **W4** | `external/axil-auth` | `@tty-pt/axil-auth` | **`v1.4.1`** | `ad4caad` | `47440748092` | **GREEN** | Raised `AUTH_UID_MIN` to `10000` to avoid aliasing host service UIDs (`10e9f29`) |
+

@@ -188,18 +188,18 @@ Every release job runs through `tty-pt/ci/.github/workflows/all-in-one.yml`:
 
 ## 5. Ecosystem Status & Wave Tracking Matrix (`2026-12-04` — 48 Active Public Repos + 5 Moved-Private)
 
-> **Audit Summary (`2026-12-04`):** `sh scripts/check-pkgconfig-versions.sh` **PASS**. `sh scripts/check-npm-include-drift.sh` detected **1 drift** (`external/libxylem/npm/include/ttypt/xy.h` behind `include/ttypt/xy.h` after `ff70c45`). Exactly **4 public `external/*` repos** have unreleased code commits and are due for a targeted 3-batch release wave (`libstele`, `libxylem`, `axil`, `axil-auth`), followed by `site`. Nine other repos (`axil-tty`, `libareole`, `libchaff`, `libcorolla`, `libhyle`, `libhyle-bud`, `libhyle-react`, `libhyle-source`, plus archived `pi-instruct`) have only docs/logo/changelog commits ahead of their tags and do not require binary rebuilds.
+> **Audit Summary (`2026-12-04`):** Completed the targeted 4-repo topological wave across all 9 OS/mobile platforms + npm + live docs: **Wave 0** `libstele v1.10.1` (`5903309`, run `47436864088`), **Wave 2** `libxylem v1.9.4` (`f655dea`, run `47437714245`, with `npm/include/ttypt/xy.h` drift fixed), **Wave 3** `axil v1.11.0` (`61119f8`, run `47438734756`), and **Wave 4** `axil-auth v1.4.1` (`ad4caad`, run `47440748092`). `sh scripts/release-preflight.sh` (`check-pkgconfig-versions.sh` + `check-npm-include-drift.sh` + `check-asset-sync.sh` + `check-makefiles.sh` + `check-no-internal-names.sh`) **ALL PASS**. Nine other repos (`axil-tty`, `libareole`, `libchaff`, `libcorolla`, `libhyle`, `libhyle-bud`, `libhyle-react`, `libhyle-source`, plus archived `pi-instruct`) have only docs/logo/changelog commits ahead of their tags and do not require binary rebuilds.
 
 | Layer | Repository | Latest Published | Next Target | Status | Notes |
 |:---:|:---|:---:|:---:|:---:|:---|
-| **0** | `libstele` | `v1.10.0` | **`v1.10.1`** | **PENDING WAVE (Batch 1)** | OpenBSD make `.cx` cycle guard + preserve `/etc/rc.d` (`5031e59`), refuse installing binaries shadowing POSIX core utilities (`a8bb651`) |
+| **0** | `libstele` | **`v1.10.1`** | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`5903309`, CI `47436864088`): POSIX coreutils install guard (`a8bb651`), OpenBSD make `.cx` cycle guard + `/etc/rc.d` preservation (`5031e59`) |
 | **1** | `libcorm` | `v2.5.3` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
 | **1** | `libbud` | `v1.4.4` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
 | **1** | `libchaff` | `v1.3.1` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
 | **1** | `libcorolla` | `v1.0.1` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
 | **1** | `libpitch` | `v1.0.3` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
 | **1** | `libstigma` | `v0.3.0` | *(private)* | **MOVED PRIVATE** | Converted to proprietary `BUL-1.0` in `.business/libstigma` (`1188c6a`); public CI removed |
-| **2a** | `libxylem` | `v1.9.3` | **`v1.9.4`** | **PENDING WAVE (Batch 1)** | Win64 `XY_MODULE_API` match on `xy_ctx_abi()` (`ff70c45`) — **MUST sync `npm/include/ttypt/xy.h` before tagging** |
+| **2a** | `libxylem` | **`v1.9.4`** | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`f655dea`, CI `47437714245`): Win64 `XY_MODULE_API` parity on `xy_ctx_abi()` (`ff70c45`) + synced `npm/include/ttypt/xy.h` |
 | **2a** | `libislet` | `v1.7.2` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
 | **2a** | `libjoint` | `v1.8.2` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
 | **2a** | `liblemma` | `v1.4.3` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
@@ -207,12 +207,12 @@ Every release job runs through `tty-pt/ci/.github/workflows/all-in-one.yml`:
 | **2a** | `liblamina` | `v2.0.0` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
 | **2b** | `libareole` | `v1.3.0` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
 | **2b** | `libmm` | `v1.1.1` | *(private)* | **MOVED PRIVATE** | Proprietary `.business/libmm`; public CI removed |
-| **3** | `axil` | `v1.10.0` (`v20260407`) | **`v1.11.0`** | **PENDING WAVE (Batch 2)** | **Minor bump (public API):** `axil_set_fd_tick` / `axil_set_update` (`82d28e4`), async `select()` body staging + non-blocking SSL `EAGAIN` (`fe7f4d8`), explicit local handlers beat proxy prefixes (`af1cba7`), `npm/include/ttypt/axil.h` synced (`0ddd31a`) |
+| **3** | `axil` | **`v1.11.0`** | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`61119f8`, CI `47438734756`): `axil_set_fd_tick` / `axil_set_update` (`82d28e4`), async `select()` body staging + non-blocking SSL `EAGAIN` (`fe7f4d8`), local handlers beat proxy prefixes (`af1cba7`), synced `npm/include/ttypt/axil.h` (`0ddd31a`) |
 | **3** | `libhyle` | `v2.0.0` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
 | **4a** | `libhyle-source` | `v1.4.3` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
 | **4b** | `libhyle-bud` | `v1.2.3` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
 | **4b** | `libhyle-react` | `v1.1.0` | *(docs-only)* | **PUBLISHED (npm)** | `+1` docs/logo commit only; zero code changes |
-| **5** | `axil-auth` | `v1.4.0` | **`v1.4.1`** | **PENDING WAVE (Batch 3)** | Raise `AUTH_UID_MIN` to `10000` to avoid aliasing host service UIDs (`10e9f29`) *(release after `axil v1.11.0`)* |
+| **5** | `axil-auth` | **`v1.4.1`** | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`ad4caad`, CI `47440748092`): raised `AUTH_UID_MIN` to `10000` (`10e9f29`) |
 | **5** | `axil-tty` | `v1.7.1` | *(docs-only)* | **PUBLISHED (9/9)** | `+1` docs/logo commit only; zero C code changes |
 | **6a** | `axil-hyle` | `v1.2.0` | *(done)* | **PUBLISHED (9/9)** | Clean at tag (`0` ahead) |
 | **6a** | `axil-auren` | `v1.6.6` | *(private)* | **MOVED PRIVATE (free-to-use)** | Frozen public `v1.6.6`; proprietary `.business/axil-auren` |
@@ -222,23 +222,16 @@ Every release job runs through `tty-pt/ci/.github/workflows/all-in-one.yml`:
 | **7a** | `pi-mm` | `v0.9.1` | *(done)* | **PUBLISHED** | Clean at tag (`0` ahead) |
 | **7a** | `pi-instruct` | `v1.0.0` | *(archived)* | **ARCHIVED** | `+4` docs commits only; no release needed |
 | **7a–7g** | All 26 `nd-*` modules | `v0.1.0`–`v1.2.1` | *(done)* | **PUBLISHED (9/9)** | All 26 `nd-*` repos clean at latest tag (`0` ahead) |
-| **8** | `site` | `v2026.12` | **`v1.3.0` / next** | **PENDING WAVE (Final)** | Tag after deploying Bark UI polish (`htdocs/styles.css` + `bark_portal.c`) and completing the 4-repo wave + `make test-fast` |
+| **8** | `site` | `v2026.12` | **`v1.3.0` / next** | **READY FOR DEPLOY & TAG** | Submodules bumped to `libstele v1.10.1`, `libxylem v1.9.4`, `axil v1.11.0`, `axil-auth v1.4.1`; Bark UI polish committed; OpenBSD bundle staged on `tty.pt:~/deploy-stage/` |
 
 ---
 
-## 6. How to Execute the Pending 4-Repo Wave
+## 6. Executed 4-Repo Wave Summary (`2026-12-04`)
 
-1. **Pre-flight drift fix (`libxylem`):**
-   - Sync `external/libxylem/npm/include/ttypt/xy.h` from `external/libxylem/include/ttypt/xy.h`, verify `sh scripts/check-npm-include-drift.sh` exits `0`.
-   - Bump `.pc` / `package.json` versions and add `CHANGELOG.md` release headers for `libstele v1.10.1`, `libxylem v1.9.4`, `axil v1.11.0`, and `axil-auth v1.4.1`, verifying `sh scripts/check-pkgconfig-versions.sh` exits `0`.
-2. **Batch 1 (Parallel — Layer 0 & Layer 2a):**
-   - Tag & push `libstele v1.10.1` and `libxylem v1.9.4`.
-   - Wait for all CI targets (`deb`, `apk`, `rpm`, `pacman`, `brew`, `openbsd`, `winget`, `android-lib`, `ios-lib`, `npm`) to publish green.
-3. **Batch 2 (Layer 3 — depends on Batch 1):**
-   - Tag & push `axil v1.11.0` (minor bump required for `axil_set_fd_tick` / `axil_set_update` public API).
-   - Wait for all CI targets and package indexes to publish green.
-4. **Batch 3 (Layer 5 — depends on `axil v1.11.0`):**
-   - Tag & push `axil-auth v1.4.1`.
-   - Wait for all CI targets to publish green.
-5. **Final (`site`):**
-   - Bump `site` submodule pointers for `external/{libstele,libxylem,axil,axil-auth}`, run `make test-fast`, deploy to `tty.pt`, update [`RELEASES.md`](../RELEASES.md) and Section 5 above, and cut the `site` release tag.
+- [x] **Pre-flight drift & asset sync:** Fixed `external/libxylem/npm/include/ttypt/xy.h` drift and synced canonical `mods/common/htdocs/styles.css` → `htdocs/styles.css`; `sh scripts/release-preflight.sh` **ALL PASS**.
+- [x] **Wave 0 (`libstele v1.10.1`):** `5903309` → CI run `47436864088` **GREEN** (9/9 platforms + npm).
+- [x] **Wave 2 (`libxylem v1.9.4`):** `f655dea` → CI run `47437714245` **GREEN** (9/9 platforms + npm + docs).
+- [x] **Wave 3 (`axil v1.11.0`):** `61119f8` → CI run `47438734756` **GREEN** (9/9 platforms + npm + docs).
+- [x] **Wave 4 (`axil-auth v1.4.1`):** `ad4caad` → CI run `47440748092` **GREEN** (9/9 platforms + npm + docs).
+- [x] **Final (`site`):** Bumped `external/{libstele,libxylem,axil,axil-auth}` submodule pointers, updated [`RELEASES.md`](../RELEASES.md), verified `make test-fast` + `release-preflight.sh`, pushed `origin/main`, and staged the OpenBSD deploy bundle on `tty.pt:~/deploy-stage/`.
+
