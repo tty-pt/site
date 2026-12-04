@@ -1,0 +1,320 @@
+#include "site_cx.h"
+#include "../fields.h"
+
+bud_node *
+software_render_detail_body(
+	const software_cache_t *meta,
+	const char *rendered_html,
+	const char *owner,
+	const char *id,
+	const software_doc_entry_t *docs,
+	size_t doc_count,
+	const software_doc_entry_t *mans,
+	size_t man_count)
+{
+	char v_buf[80] = "";
+	if (meta && meta->version[0])
+		snprintf(v_buf, sizeof(v_buf), "v%s", meta->version);
+
+	char clone_buf[600] = "";
+	if (meta && meta->repo_url[0])
+		snprintf(clone_buf, sizeof(clone_buf), "git clone %s", meta->repo_url);
+
+	const char *lic_href = "/licences";
+	int is_bark_bul = 0;
+	int is_bark_pkg = (id && strcmp(id, "bark") == 0);
+	if (meta && meta->license[0]) {
+		if (strncmp(meta->license, "BPL-", 4) == 0)
+			lic_href = "/bark/bpl";
+		else if (strncmp(meta->license, "BUL-", 4) == 0) {
+			lic_href = "/bark/bul";
+			is_bark_bul = 1;
+		}
+	}
+
+	return (
+		<div class="software-detail-container">
+			<div class="software-badges">
+				{if (v_buf[0]) <span class="software-badge software-badge-version">{v_buf}</span>}
+				{if (meta && meta->category[0]) <span class="software-badge software-badge-category">{meta->category}</span>}
+				{if (meta && meta->license[0]) <a href={lic_href} class="software-badge software-badge-license" style="text-decoration:none;">{meta->license}</a>}
+				{if (is_bark_bul) <a href="/bark" class="software-bark-note">{ui_t("Distributed via Bark")}</a>}
+			</div>
+
+			{if (meta && meta->summary[0]) <p class="software-summary">{meta->summary}</p>}
+
+			{if (is_bark_pkg)
+				<div class="software-actions">
+					<a href="/bark" class="btn software-action-btn">{ui_t("Overview")}</a>
+					<a href="/bark/portal" class="btn software-action-btn">{ui_t("Publisher Portal")}</a>
+					<a href="/bark/covenant" class="btn software-action-btn">{ui_t("Ethical Covenant")}</a>
+				</div>
+			}
+
+			{if (meta && meta->repo_url[0])
+				<div class="software-actions">
+					<a
+						href={meta->repo_url}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="btn"
+						style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.35rem 0.75rem;font-size:0.875rem;text-decoration:none;"
+					>
+						<svg
+							width="16"
+							height="16"
+							viewBox="0 0 16 16"
+							style="width:16px;height:16px;min-width:16px;max-width:16px;fill:currentColor;flex-shrink:0;"
+							aria-hidden="true"
+						>
+							<path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+						</svg>
+						<span>GitHub</span>
+					</a>
+					<div class="software-clone-box">
+						<span class="software-clone-prompt" aria-hidden="true">$</span>
+						<code class="software-clone-cmd">{clone_buf}</code>
+					</div>
+				</div>
+			}
+
+			{if ((doc_count > 0 && docs) || (man_count > 0 && mans))
+				<div class="software-subdocs">
+					{if (doc_count > 0 && docs)
+						<div class="software-subdoc-group">
+							<h3 class="software-subdoc-heading">{ui_t("Documentation")}</h3>
+							<div class="software-subdoc-list">
+								{for (size_t i = 0; i < doc_count; i++) {
+									char href[320];
+									snprintf(href, sizeof(href), "/software/%s/docs/%s", id ? id : "", docs[i].label);
+									<a href={href} class="software-subdoc-link">{docs[i].label}</a>;
+								}}
+							</div>
+						</div>
+					}
+					{if (man_count > 0 && mans)
+						<div class="software-subdoc-group">
+							<h3 class="software-subdoc-heading">{ui_t("Manual Pages")}</h3>
+							<div class="software-subdoc-list">
+								{for (size_t i = 0; i < man_count; i++) {
+									char href[320];
+									snprintf(href, sizeof(href), "/software/%s/man/%s", id ? id : "", mans[i].name);
+									<a href={href} class="software-subdoc-link software-man-link">{mans[i].label}</a>;
+								}}
+							</div>
+						</div>
+					}
+				</div>
+			}
+
+			{if (rendered_html && rendered_html[0])
+				<div class="software-readme">{bud_raw(rendered_html)}</div>
+			else
+				<div class="software-readme text-muted" style="text-align:center;">
+					<p>No README documentation uploaded yet.</p>
+				</div>
+			}
+
+			{if (owner && owner[0])
+				<div class="software-maintainer">
+					Maintained by: <strong>{owner}</strong>
+				</div>
+			}
+		</div>
+	);
+}
+
+bud_node *
+software_render_man_page(
+	const software_cache_t *meta,
+	const char *id,
+	const char *page_name,
+	const char *man_label,
+	const char *rendered_html,
+	const software_doc_entry_t *mans,
+	size_t man_count)
+{
+	char back_href[256];
+	char raw_href[384];
+	snprintf(back_href, sizeof(back_href), "/software/%s", id ? id : "");
+	snprintf(raw_href, sizeof(raw_href), "/software/%s/man/%s?raw=1", id ? id : "", page_name ? page_name : "");
+
+	const char *proj_title = (meta && meta->title[0]) ? meta->title : (id ? id : "");
+
+	return (
+		<div class="software-detail-container">
+			<nav class="software-breadcrumb" aria-label="Breadcrumb">
+				<div class="software-breadcrumb-trail">
+					<a href="/software/">{ui_t("Software")}</a>
+					<span class="software-breadcrumb-sep" aria-hidden="true">/</span>
+					<a href={back_href}>{proj_title}</a>
+					<span class="software-breadcrumb-sep" aria-hidden="true">/</span>
+					<span class="software-breadcrumb-current">{man_label && man_label[0] ? man_label : page_name}</span>
+				</div>
+				<a href={raw_href} class="software-raw-link">{ui_t("Raw")}</a>
+			</nav>
+
+			<article class="man-page">
+				{bud_raw(rendered_html ? rendered_html : "")}
+			</article>
+
+			{if (man_count > 1 && mans)
+				<div class="software-subdocs">
+					<div class="software-subdoc-group">
+						<h3 class="software-subdoc-heading">{ui_t("Manual Pages")}</h3>
+						<div class="software-subdoc-list">
+							{for (size_t i = 0; i < man_count; i++) {
+								char href[320];
+								int active = (page_name && strcmp(mans[i].name, page_name) == 0);
+								snprintf(href, sizeof(href), "/software/%s/man/%s", id ? id : "", mans[i].name);
+								<a href={href} class={active ? "software-subdoc-link software-man-link is-active" : "software-subdoc-link software-man-link"}>{mans[i].label}</a>;
+							}}
+						</div>
+					</div>
+				</div>
+			}
+		</div>
+	);
+}
+
+bud_node *
+software_render_doc_page(
+	const software_cache_t *meta,
+	const char *id,
+	const char *doc_label,
+	const char *rendered_html,
+	const software_doc_entry_t *docs,
+	size_t doc_count)
+{
+	char back_href[256];
+	snprintf(back_href, sizeof(back_href), "/software/%s", id ? id : "");
+
+	const char *proj_title = (meta && meta->title[0]) ? meta->title : (id ? id : "");
+
+	return (
+		<div class="software-detail-container">
+			<nav class="software-breadcrumb" aria-label="Breadcrumb">
+				<div class="software-breadcrumb-trail">
+					<a href="/software/">{ui_t("Software")}</a>
+					<span class="software-breadcrumb-sep" aria-hidden="true">/</span>
+					<a href={back_href}>{proj_title}</a>
+					<span class="software-breadcrumb-sep" aria-hidden="true">/</span>
+					<span class="software-breadcrumb-current">{doc_label ? doc_label : ""}</span>
+				</div>
+				<a href={back_href} class="software-raw-link">{ui_t("Overview")}</a>
+			</nav>
+
+			<article class="software-readme">
+				{bud_raw(rendered_html ? rendered_html : "")}
+			</article>
+
+			{if (doc_count > 1 && docs)
+				<div class="software-subdocs">
+					<div class="software-subdoc-group">
+						<h3 class="software-subdoc-heading">{ui_t("Documentation")}</h3>
+						<div class="software-subdoc-list">
+							{for (size_t i = 0; i < doc_count; i++) {
+								char href[320];
+								int active = (doc_label && strcmp(docs[i].label, doc_label) == 0);
+								snprintf(href, sizeof(href), "/software/%s/docs/%s", id ? id : "", docs[i].label);
+								<a href={href} class={active ? "software-subdoc-link is-active" : "software-subdoc-link"}>{docs[i].label}</a>;
+							}}
+						</div>
+					</div>
+				</div>
+			}
+		</div>
+	);
+}
+
+typedef struct {
+	const char *title;
+	const char *tag;
+	const char *href;
+	const char *blurb;
+	int accent;
+} software_featured_card_t;
+
+typedef struct {
+	const char *label;
+	const char *match;
+	const char *href;
+} software_cat_pill_t;
+
+static const software_featured_card_t g_software_featured[] = {
+	{
+		"Bark", "App Platform", "/bark",
+		"Pure-C SDK, WASM runtime & protected app delivery", 1
+	},
+	{
+		"Axil", "Web Server", "/software/axil",
+		"Non-blocking pure-C HTTP(S), WebSocket & PTY daemon", 0
+	},
+	{
+		"libbud", "UI Framework", "/software/libbud",
+		"Isomorphic pure-C SSR + browser WASM UI with JSX", 0
+	},
+	{
+		"libhyle", "Data Engine", "/software/libhyle",
+		"Schema-once C data engine with FTS & zero SQL", 0
+	},
+	{
+		"pi-mm", "Agent Extension", "/software/pi-mm",
+		"Persistent memory & live AST codebase graphs for Pi", 0
+	},
+	{
+		"axil-auren", "AI Inference", "/software/axil-auren",
+		"Free local C LLM inference & SIMD vector embeddings", 0
+	},
+};
+
+static const software_cat_pill_t g_software_cats[] = {
+	{ "All",            "",             "/software/" },
+	{ "App Platform",   "App Platform", "/software/?custom=1&category=App+Platform" },
+	{ "Web",            "Web",          "/software/?custom=1&category=Web" },
+	{ "UI",             "UI",           "/software/?custom=1&category=UI" },
+	{ "Data & Storage", "Engine",       "/software/?custom=1&category=Engine" },
+	{ "Search",         "Search",       "/software/?custom=1&category=Search" },
+	{ "AI",             "AI",           "/software/?custom=1&category=AI" },
+	{ "Agent",          "Agent",        "/software/?custom=1&category=Agent" },
+	{ "Spatial",        "Spatial",      "/software/?custom=1&category=Spatial" },
+	{ "NeverDark",      "NeverDark",    "/software/?custom=1&category=NeverDark" },
+};
+
+bud_node *
+software_render_featured_strip(const char *active_category)
+{
+	const char *cur = active_category ? active_category : "";
+	size_t n_feat = sizeof(g_software_featured) / sizeof(g_software_featured[0]);
+	size_t n_cats = sizeof(g_software_cats) / sizeof(g_software_cats[0]);
+
+	return (
+		<section class="software-featured-wrap" aria-label={ui_t("Featured")}>
+			<div class="software-featured-grid">
+				{for (size_t i = 0; i < n_feat; i++) {
+					const software_featured_card_t *c = &g_software_featured[i];
+					const char *cls = c->accent
+						? "software-featured-card software-featured-accent"
+						: "software-featured-card";
+					<a href={c->href} class={cls}>
+						<div class="software-featured-head">
+							<span class="software-featured-title">{c->title}</span>
+							<span class="software-featured-tag">{c->tag}</span>
+						</div>
+						<span class="software-featured-blurb">{c->blurb}</span>
+					</a>;
+				}}
+			</div>
+			<nav class="software-cat-pills" aria-label={ui_t("Category")}>
+				{for (size_t i = 0; i < n_cats; i++) {
+					const software_cat_pill_t *p = &g_software_cats[i];
+					int active = (strcmp(cur, p->match) == 0);
+					const char *cls = active
+						? "software-cat-pill is-active"
+						: "software-cat-pill";
+					<a href={p->href} class={cls}>{ui_t(p->label)}</a>;
+				}}
+			</nav>
+		</section>
+	);
+}

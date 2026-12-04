@@ -87,6 +87,110 @@ static void test_escaping(void)
 	printf("PASS: test_escaping\n");
 }
 
+static void test_images_and_badges(void)
+{
+	const md_render_opts_t opts = {
+		.readme_url = "/software/libcorm",
+		.doc_base = "/software/libcorm/docs/",
+		.asset_base = "/software/libcorm/files/",
+		.cur_dir = "",
+		.repo_url = "https://github.com/tty-pt/libcorm",
+		.allow_img_prefix = "https://img.shields.io/",
+	};
+	const char *md =
+		"<p align=\"center\">\n"
+		"  <img src=\"assets/logo.png\" alt=\"libcorm logo\" width=\"220\" />\n"
+		"</p>\n\n"
+		"<img src=\"https://raw.githubusercontent.com/tty-pt/libcorm/main/assets/logo.png\" alt=\"raw logo\" width=\"200\" />\n"
+		"<img src=\"https://github.com/tty-pt/libcorm/blob/main/usage.gif?raw=true\" width=\"512\" />\n"
+		"[![npm](https://img.shields.io/badge/npm-@tty--pt/corm-CB3837)](npm/README.md)\n"
+		"See [API](docs/API.md#funcs) and [changelog](CHANGELOG.md).\n";
+	char *html = markdown_to_html_opts(md, &opts);
+	assert(html != NULL);
+	assert(strstr(html, "<p class=\"md-align-center\">") != NULL);
+	assert(strstr(html, "src=\"/software/libcorm/files/assets/logo.png\"") != NULL);
+	assert(strstr(html, "src=\"/software/libcorm/files/usage.gif\"") != NULL);
+	assert(strstr(html, "raw.githubusercontent.com") == NULL);
+	assert(strstr(html, "width=\"220\"") != NULL);
+	assert(strstr(html, "<a href=\"/software/libcorm/docs/npm/README.md\"><img src=\"https://img.shields.io/badge/npm-@tty--pt/corm-CB3837\" alt=\"npm\"") != NULL);
+	assert(strstr(html, "<a href=\"/software/libcorm/docs/API.md#funcs\">API</a>") != NULL);
+	assert(strstr(html, "<a href=\"/software/libcorm/docs/CHANGELOG.md\">changelog</a>") != NULL);
+	free(html);
+
+	/* From nested npm/README.md back to root README.md and sibling docs */
+	const md_render_opts_t sub_opts = {
+		.readme_url = "/software/libcorm",
+		.doc_base = "/software/libcorm/docs/",
+		.asset_base = "/software/libcorm/files/",
+		.cur_dir = "npm/",
+		.repo_url = "https://github.com/tty-pt/libcorm",
+		.allow_img_prefix = "https://img.shields.io/",
+	};
+	const char *sub_md = "Back to [main README](../README.md) or ![logo](../assets/logo.png).\n";
+	char *sub_html = markdown_to_html_opts(sub_md, &sub_opts);
+	assert(sub_html != NULL);
+	assert(strstr(sub_html, "<a href=\"/software/libcorm\">main README</a>") != NULL);
+	assert(strstr(sub_html, "src=\"/software/libcorm/files/assets/logo.png\"") != NULL);
+	free(sub_html);
+	printf("PASS: test_images_and_badges\n");
+}
+
+static void test_tables_and_identifiers(void)
+{
+	const char *md =
+		"| Function | Alignment | Description |\n"
+		"| :--- | :---: | ---: |\n"
+		"| `corm_open` | center | Calls corm_open_v2_fast |\n";
+	char *html = markdown_to_html(md);
+	assert(html != NULL);
+	assert(strstr(html, "<table>") != NULL);
+	assert(strstr(html, "<thead>") != NULL);
+	assert(strstr(html, "<th>Function</th>") != NULL);
+	assert(strstr(html, "<td style=\"text-align:center\">center</td>") != NULL);
+	assert(strstr(html, "<td style=\"text-align:right\">Calls corm_open_v2_fast</td>") != NULL);
+	assert(strstr(html, "<em>open</em>") == NULL);
+	free(html);
+	printf("PASS: test_tables_and_identifiers\n");
+}
+
+static void test_img_xss_and_external_rejected(void)
+{
+	const md_render_opts_t opts = {
+		.readme_url = "/software/libcorm",
+		.doc_base = "/software/libcorm/docs/",
+		.asset_base = "/software/libcorm/files/",
+		.cur_dir = "",
+		.repo_url = "https://github.com/tty-pt/libcorm",
+		.allow_img_prefix = "https://img.shields.io/",
+	};
+	const char *md =
+		"<img src=\"javascript:alert(1)\" onerror=\"alert(2)\" />\n"
+		"<img src=\"assets/ok.png\" onerror=\"alert(3)\" width=\"100\" />\n"
+		"<img src=\"https://evil.example/track.png\" alt=\"evil\" />\n"
+		"<img src=\"//evil.example/proto.png\" alt=\"proto\" />\n"
+		"<img src=\"https://raw.githubusercontent.com/other/repo/main/x.png\" alt=\"other\" />\n"
+		"![blocked](https://evil.example/pic.jpg)\n"
+		"![no-shields-without-opt](https://img.shields.io/badge/a-b-red)\n";
+	char *html = markdown_to_html_opts(md, &opts);
+	assert(html != NULL);
+	assert(strstr(html, "javascript:") == NULL || strstr(html, "&lt;img src=&quot;javascript:") != NULL);
+	assert(strstr(html, "onerror=\"alert(3)\"") == NULL);
+	assert(strstr(html, "<img src=\"/software/libcorm/files/assets/ok.png\" alt=\"\" width=\"100\"") != NULL);
+	assert(strstr(html, "<img src=\"https://evil.example") == NULL);
+	assert(strstr(html, "<img src=\"//evil.example") == NULL);
+	assert(strstr(html, "<img src=\"https://raw.githubusercontent.com/other") == NULL);
+	assert(strstr(html, "blocked") != NULL);
+	free(html);
+
+	/* Without allow_img_prefix, even img.shields.io is blocked */
+	char *strict_html = markdown_to_html("![badge](https://img.shields.io/badge/a-b-red)\n");
+	assert(strict_html != NULL);
+	assert(strstr(strict_html, "<img") == NULL);
+	assert(strstr(strict_html, "badge") != NULL);
+	free(strict_html);
+	printf("PASS: test_img_xss_and_external_rejected\n");
+}
+
 int main(void)
 {
 	printf("Running Markdown parser unit tests...\n");
@@ -96,6 +200,9 @@ int main(void)
 	test_code_blocks();
 	test_lists();
 	test_escaping();
+	test_images_and_badges();
+	test_tables_and_identifiers();
+	test_img_xss_and_external_rejected();
 	printf("All Markdown unit tests passed successfully!\n");
 	return 0;
 }

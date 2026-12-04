@@ -81,7 +81,8 @@ pass "repertoire created"
 
 # ── 5. Create gig linked to grp ──
 echo -n "5. Create gig with grp... "
-csrf=$(csrf_for "$COOKIE")
+csrf=$(api "$BASE/api/csrf")
+[ -z "$csrf" ] && csrf=$(csrf_for "$COOKIE")
 code=$(curl -sw "%{http_code}" -o /dev/null -b "$COOKIE" \
 	-X POST "$BASE/gig/add" \
 	-F "title=${USER}" -F "grp=$GRP_ID" -F "csrf_token=$csrf")
@@ -120,7 +121,8 @@ done < "$DATAFILE"
 
 # ── 9. Edit gig — replace with sb_sg2 + sb_sg3 ──
 echo -n "9. Edit gig (remove first, add song3)... "
-csrf=$(csrf_for "$COOKIE")
+csrf=$(api "$BASE/api/csrf")
+[ -z "$csrf" ] && csrf=$(csrf_for "$COOKIE")
 code=$(curl -sw "%{http_code}" -o /dev/null -b "$COOKIE" \
 	-X POST "$BASE/gig/$SB_ID/edit" \
 	-F "amount=2" \
@@ -151,6 +153,16 @@ PINNED_COUNT=$(wc -l < "$GRP_DATAFILE" 2>/dev/null || echo 0)
 	echo "DEBUG: data.txt content:"
 	cat "$GRP_DATAFILE"
 	fail "got $PINNED_COUNT, expected 2"
+}
+
+# ── 11b. Verify WASM transpose endpoint persists for gig owner ──
+echo -n "11b. GET /api/gig/:id/transpose persists transpose for owner... "
+api "$BASE/api/gig/$SB_ID/transpose?n=1&t=4" > /dev/null
+sleep 0.1
+grep -q "^sb_sg3:4:" "$DATAFILE" && pass "persisted (sb_sg3:4)" || {
+	echo "DEBUG: gig data.txt content:"
+	cat "$DATAFILE"
+	fail "expected sb_sg3:4 in $DATAFILE"
 }
 
 # ── 12. Unauthenticated access rejected ──

@@ -7,18 +7,15 @@
 [submodule "external/libxylem"]
 	path = external/libxylem
 	url = git@github.com:tty-pt/libxylem.git
-[submodule "external/mk"]
-	path = external/mk
-	url = git@github.com:tty-pt/mk.git
 [submodule "external/axil"]
 	path = external/axil
 	url = git@github.com:tty-pt/axil.git
 [submodule "external/axil-auth"]
 	path = external/axil-auth
 	url = git@github.com:tty-pt/axil-auth.git
-[submodule "external/libqsys"]
-	path = external/libqsys
-	url = git@github.com:tty-pt/libqsys.git
+[submodule "external/libstele"]
+	path = external/libstele
+	url = git@github.com:tty-pt/libstele.git
 [submodule "external/liblemma"]
 	path = external/liblemma
 	url = git@github.com:tty-pt/liblemma.git
@@ -34,6 +31,9 @@
 [submodule "external/libbud"]
 	path = external/libbud
 	url = git@github.com:tty-pt/libbud.git
+[submodule "external/libpitch"]
+	path = external/libpitch
+	url = git@github.com:tty-pt/libpitch.git
 [submodule "external/libhyle-source"]
 	path = external/libhyle-source
 	url = git@github.com:tty-pt/libhyle-source.git
@@ -106,12 +106,58 @@
 [submodule "external/nd-wts"]
 	path = external/nd-wts
 	url = git@github.com:tty-pt/nd-wts.git
-[submodule ".pi/extensions/pi-quest"]
-	path = .pi/extensions/pi-quest
-	url = git@github.com:tty-pt/pi-quest.git
 [submodule ".pi/extensions/pi-mm"]
 	path = .pi/extensions/pi-mm
 	url = git@github.com:tty-pt/pi-mm.git
 [submodule "external/pi-instruct"]
 	path = external/pi-instruct
 	url = https://github.com/tty-pt/pi-instruct.git
+[submodule "external/libchaff"]
+	path = external/libchaff
+	url = git@github.com:tty-pt/libchaff.git
+[submodule "external/libareole"]
+	path = external/libareole
+	url = git@github.com:tty-pt/libareole.git
+[submodule "external/liblamina"]
+	path = external/liblamina
+	url = git@github.com:tty-pt/liblamina.git
+[submodule "external/libhyle-react"]
+	path = external/libhyle-react
+	url = git@github.com:tty-pt/libhyle-react.git
+[submodule ".business"]
+	path = .business
+	url = git@github.com:tty-pt/business.git
+	update = none
+[submodule "external/nd-mob-gl"]
+	path = external/nd-mob-gl
+	url = git@github.com:tty-pt/nd-mob-gl.git
+[submodule "external/libcorolla"]
+	path = external/libcorolla
+	url = git@github.com:tty-pt/libcorolla.git
+[submodule "external/nd-bus"]
+	path = external/nd-bus
+	url = git@github.com:tty-pt/nd-bus.git
+[submodule "external/nd-region"]
+	path = external/nd-region
+	url = git@github.com:tty-pt/nd-region.git
+[submodule "external/nd-mcp"]
+	path = external/nd-mcp
+	url = git@github.com:tty-pt/nd-mcp.git
+[submodule "external/nd-obj"]
+	path = external/nd-obj
+	url = git@github.com:tty-pt/nd-obj.git
+[submodule "external/nd-session"]
+	path = external/nd-session
+	url = git@github.com:tty-pt/nd-session.git
+[submodule "external/nd-seven"]
+	path = external/nd-seven
+	url = git@github.com:tty-pt/nd-seven.git
+[submodule "external/nd-speech"]
+	path = external/nd-speech
+	url = git@github.com:tty-pt/nd-speech.git
+[submodule "external/nd-view"]
+	path = external/nd-view
+	url = git@github.com:tty-pt/nd-view.git
+[submodule "external/nd-world"]
+	path = external/nd-world
+	url = git@github.com:tty-pt/nd-world.git

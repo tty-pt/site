@@ -9,14 +9,12 @@
 
 #include "bud/bud_app.h"
 #include "bud/bud_slot.h"
+#include "bud/bud_state.h"
 
-#ifndef __wasm__
-#include <ttypt/axil.h>
 #ifdef COMMON_INTERNAL_H
 int respond_html(int fd, const char *html);
 #else
 #include "../common.h"
-#endif
 #endif
 
 static size_t escape_html_into(const char *src, char *dst, size_t dstsize)
@@ -137,10 +135,18 @@ char *site_ui_page_lang(
 	snprintf(state.icon, sizeof(state.icon), "%s", icon ? icon : "");
 	snprintf(state.user, sizeof(state.user), "%s", user ? user : "");
 	snprintf(state.lang, sizeof(state.lang), "%s", locale);
-	chrome = bud_slot_render(BUD_SLOT_SHELL_NAV, &state);
-	if (!chrome)
-		chrome = site_ui_chrome(&state);
-	chrome_html = chrome ? bud_render_hydrated_html(chrome) : NULL;
+	{
+		bud_arena *chrome_arena = bud_arena_new(4096);
+		bud_arena *prev_arena = bud_arena_push(chrome_arena);
+		chrome = bud_slot_render(BUD_SLOT_SHELL_NAV, &state);
+		if (!chrome)
+			chrome = site_ui_chrome(&state);
+		bud_arena_pop(prev_arena);
+		chrome_html = chrome ? bud_render_hydrated_html(chrome) : NULL;
+		if (chrome)
+			bud_free(chrome);
+		bud_arena_free(chrome_arena);
+	}
 	if (!chrome_html) {
 		bud_free_string(body_html);
 		return NULL;
@@ -156,11 +162,35 @@ char *site_ui_page_lang(
 	if (module && module[0]) {
 		snprintf(
 		        module_attr, sizeof(module_attr),
-		        " data-modules=\"site_chrome %s\"", module);
+		        " data-wasm-bundle=\"/site.wasm\" data-modules=\"site_chrome %s\"",
+		        module);
 	} else {
 		snprintf(
 		        module_attr, sizeof(module_attr),
-		        " data-modules=\"site_chrome\"");
+		        " data-wasm-bundle=\"/site.wasm\" data-modules=\"site_chrome\"");
+	}
+
+	char footer_html[512];
+	int is_full_view = (bud_get_attr(body, "data-full-view") != NULL);
+	if (is_full_view) {
+		footer_html[0] = '\0';
+	} else {
+		char lic_esc[128];
+		char cov_esc[128];
+		escape_html_into(i18n_t(locale, "Licences"), lic_esc, sizeof(lic_esc));
+		escape_html_into(i18n_t(locale, "Ethical Covenant"), cov_esc, sizeof(cov_esc));
+		snprintf(
+		        footer_html, sizeof(footer_html),
+		        "\n<footer class=\"site-footer\">"
+		        "<span>Pure C</span>"
+		        "<span aria-hidden=\"true\"> \xc2\xb7 </span>"
+		        "<span>SSR + WASM</span>"
+		        "<span aria-hidden=\"true\"> \xc2\xb7 </span>"
+		        "<a href=\"/licences\">%s</a>"
+		        "<span aria-hidden=\"true\"> \xc2\xb7 </span>"
+		        "<a href=\"/bark/covenant\">%s</a>"
+		        "</footer>",
+		        lic_esc, cov_esc);
 	}
 
 	if (!extra_head)
@@ -173,17 +203,20 @@ char *site_ui_page_lang(
 	        "<meta name=\"viewport\" content=\"width=device-width, "
 	        "initial-scale=1.0\">\n"
 	        "<title>%s</title>\n"
+	        "<link rel=\"icon\" href=\"data:,\">\n"
 	        "<link rel=\"stylesheet\" href=\"/styles.css" SITE_CSS_V "\">\n"
 	        "<link rel=\"stylesheet\" href=\"/hyle.css" SITE_CSS_V "\">\n"
 	        "%s</head>\n<body style=\"margin:0\"%s>\n"
-	        "<script type=\"application/json\" id=\"chrome-state\">"
-	        "{\"title\":\"%s\",\"path\":\"%s\",\"icon\":\"%s\","
-	        "\"user\":\"%s\",\"lang\":\"%s\"}</script>\n%s\n%s\n" SITE_UI_FRAGMENTS_SCRIPT
+	        "<script id=\"chrome-state\" data-state=\"0\" data-title=\"%s\" data-path=\"%s\" "
+	        "data-icon=\"%s\" data-user=\"%s\" data-lang=\"%s\"></script>\n"
+	        "%s\n%s%s\n" SITE_UI_FRAGMENTS_SCRIPT
 	        "\n"
-	        "<script type=\"module\" src=\"/bud-client.js" SITE_CLIENT_V
+	        "<script type=\"module\" src=\"/bud-cap.js" SITE_CLIENT_V "\"></script>\n"
+	        "<script type=\"module\" src=\"/stele-client.js" SITE_CLIENT_V
 	        "\"></script>\n</body>\n</html>\n",
 	        locale, title_esc, extra_head, module_attr, state_title, state_path,
-	        state_icon, state_user, state_lang, chrome_html, body_html);
+	        state_icon, state_user, state_lang, chrome_html, body_html,
+	        footer_html);
 
 	page = (char *)malloc((size_t)len + 1);
 	if (!page) {
@@ -199,17 +232,20 @@ char *site_ui_page_lang(
 	        "<meta name=\"viewport\" content=\"width=device-width, "
 	        "initial-scale=1.0\">\n"
 	        "<title>%s</title>\n"
+	        "<link rel=\"icon\" href=\"data:,\">\n"
 	        "<link rel=\"stylesheet\" href=\"/styles.css" SITE_CSS_V "\">\n"
 	        "<link rel=\"stylesheet\" href=\"/hyle.css" SITE_CSS_V "\">\n"
 	        "%s</head>\n<body style=\"margin:0\"%s>\n"
-	        "<script type=\"application/json\" id=\"chrome-state\">"
-	        "{\"title\":\"%s\",\"path\":\"%s\",\"icon\":\"%s\","
-	        "\"user\":\"%s\",\"lang\":\"%s\"}</script>\n%s\n%s\n" SITE_UI_FRAGMENTS_SCRIPT
+	        "<script id=\"chrome-state\" data-state=\"0\" data-title=\"%s\" data-path=\"%s\" "
+	        "data-icon=\"%s\" data-user=\"%s\" data-lang=\"%s\"></script>\n"
+	        "%s\n%s%s\n" SITE_UI_FRAGMENTS_SCRIPT
 	        "\n"
-	        "<script type=\"module\" src=\"/bud-client.js" SITE_CLIENT_V
+	        "<script type=\"module\" src=\"/bud-cap.js" SITE_CLIENT_V "\"></script>\n"
+	        "<script type=\"module\" src=\"/stele-client.js" SITE_CLIENT_V
 	        "\"></script>\n</body>\n</html>\n",
 	        locale, title_esc, extra_head, module_attr, state_title, state_path,
-	        state_icon, state_user, state_lang, chrome_html, body_html);
+	        state_icon, state_user, state_lang, chrome_html, body_html,
+	        footer_html);
 
 	bud_free_string(chrome_html);
 	bud_free_string(body_html);
@@ -238,8 +274,35 @@ char *site_ui_state_head(const char *json)
 	snprintf(
 	        head, len,
 	        "<script type=\"application/json\" "
-	        "id=\"bud-state\">%s</script>",
+	        "id=\"bud-state\" data-state=\"1\">%s</script>",
 	        json);
+	return head;
+}
+
+char *site_ui_state_head_bin(const void *bin, size_t len)
+{
+	if (!bin || len == 0)
+		return NULL;
+	size_t b64_len = bud_b64_encode_len(len);
+	char *b64 = (char *)malloc(b64_len);
+	if (!b64)
+		return NULL;
+	if (bud_b64_encode(bin, len, b64, b64_len) <= 0) {
+		free(b64);
+		return NULL;
+	}
+	size_t head_len = b64_len + 160;
+	char *head = (char *)malloc(head_len);
+	if (!head) {
+		free(b64);
+		return NULL;
+	}
+	snprintf(
+	        head, head_len,
+	        "<script type=\"application/octet-stream\" "
+	        "id=\"bud-state\" data-state=\"1\" data-encoding=\"base64\">%s</script>",
+	        b64);
+	free(b64);
 	return head;
 }
 
@@ -250,11 +313,99 @@ int site_ui_respond_with_state(
 {
 	char *head = site_ui_state_head(state_json);
 	char *page = site_ui_page(title, path, icon, user, head, module, body);
-	int rc = 0;
-	if (page)
-		rc = respond_html(fd, page);
-	else
-		axil_respond(fd, 500, "Internal Server Error");
+	int rc = respond_html(fd, page);
+	free(head);
+	return rc;
+}
+
+int site_ui_respond_with_state_bin(
+        int fd, const char *title, const char *path, const char *icon,
+        const char *user, const void *bin, size_t len, const char *module,
+        bud_node *body)
+{
+	char *head = site_ui_state_head_bin(bin, len);
+	char *page = site_ui_page(title, path, icon, user, head, module, body);
+	int rc = respond_html(fd, page);
+	free(head);
+	return rc;
+}
+
+char *site_ui_state_head_src(const char *src_url)
+{
+	size_t len;
+	char *head;
+	if (!src_url || !src_url[0])
+		return NULL;
+	len = strlen(src_url) * 2 + 256;
+	head = (char *)malloc(len);
+	if (!head)
+		return NULL;
+	snprintf(
+	        head, len,
+	        "<link rel=\"preload\" href=\"%s\" as=\"fetch\" "
+	        "type=\"application/octet-stream\" crossorigin>\n"
+	        "<meta name=\"state-src\" content=\"%s\">\n"
+	        "<meta name=\"bud-state-src\" content=\"%s\">",
+	        src_url, src_url, src_url);
+	return head;
+}
+
+char *site_ui_state_head_preload(const char *src_url, const char *fallback_json)
+{
+	size_t len;
+	char *head;
+	if (!src_url || !src_url[0])
+		return site_ui_state_head(fallback_json);
+
+	size_t src_len = strlen(src_url);
+	size_t json_len = (fallback_json && fallback_json[0]) ? strlen(fallback_json) : 0;
+	len = src_len * 2 + json_len + 384;
+	head = (char *)malloc(len);
+	if (!head)
+		return NULL;
+
+	if (json_len > 0) {
+		snprintf(
+		        head, len,
+		        "<link rel=\"preload\" href=\"%s\" as=\"fetch\" "
+		        "type=\"application/octet-stream\" crossorigin>\n"
+		        "<meta name=\"state-src\" content=\"%s\">\n"
+		        "<meta name=\"bud-state-src\" content=\"%s\">\n"
+		        "<script type=\"application/json\" id=\"bud-state\" data-state=\"1\">%s</script>",
+		        src_url, src_url, src_url, fallback_json);
+	} else {
+		snprintf(
+		        head, len,
+		        "<link rel=\"preload\" href=\"%s\" as=\"fetch\" "
+		        "type=\"application/octet-stream\" crossorigin>\n"
+		        "<meta name=\"state-src\" content=\"%s\">\n"
+		        "<meta name=\"bud-state-src\" content=\"%s\">\n"
+		        "<script type=\"application/octet-stream\" id=\"bud-state\" data-state=\"1\" data-src=\"%s\"></script>",
+		        src_url, src_url, src_url, src_url);
+	}
+	return head;
+}
+
+int site_ui_respond_with_state_src(
+        int fd, const char *title, const char *path, const char *icon,
+        const char *user, const char *src_url, const char *module,
+        bud_node *body)
+{
+	char *head = site_ui_state_head_src(src_url);
+	char *page = site_ui_page(title, path, icon, user, head, module, body);
+	int rc = respond_html(fd, page);
+	free(head);
+	return rc;
+}
+
+int site_ui_respond_with_state_preload(
+        int fd, const char *title, const char *path, const char *icon,
+        const char *user, const char *src_url, const char *fallback_json,
+        const char *module, bud_node *body)
+{
+	char *head = site_ui_state_head_preload(src_url, fallback_json);
+	char *page = site_ui_page(title, path, icon, user, head, module, body);
+	int rc = respond_html(fd, page);
 	free(head);
 	return rc;
 }

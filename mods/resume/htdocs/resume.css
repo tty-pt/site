@@ -1,0 +1,341 @@
+/* Resume Hybrid Search Demo — Aligned with Site CSS Variables */
+
+.resume-demo {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.resume-hero {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.15rem 1.25rem;
+}
+
+.resume-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.45rem;
+}
+
+.resume-title-row h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  color: var(--text);
+}
+
+.resume-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--link);
+  color: var(--link);
+  background: color-mix(in srgb, var(--bg-surface) 85%, var(--link));
+}
+
+.resume-subtitle {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.resume-status {
+  padding: 0.6rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--link);
+  background: color-mix(in srgb, var(--bg-surface) 88%, var(--link));
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.resume-search-form {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.resume-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.resume-query-input {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.resume-select {
+  padding: 0.5rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.resume-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.resume-tab {
+  padding: 0.35rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.84rem;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.resume-tab:hover {
+  border-color: var(--link);
+  color: var(--text);
+}
+
+.resume-tab.is-active {
+  background: color-mix(in srgb, var(--bg-surface) 78%, var(--link));
+  border-color: var(--link);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.resume-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.resume-presets-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-right: 0.25rem;
+}
+
+.resume-chip,
+.resume-btn-ghost {
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.resume-btn-ghost {
+  border-radius: 6px;
+  padding: 0.42rem 0.75rem;
+}
+
+.resume-chip:hover,
+.resume-btn-ghost:hover {
+  border-color: var(--link);
+  color: var(--link);
+}
+
+.resume-add-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--link);
+  border-radius: 8px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.resume-panel-title {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.resume-panel-sub {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.resume-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.resume-add-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.65rem;
+}
+
+.resume-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.resume-field input,
+.resume-field textarea {
+  padding: 0.45rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.resume-form-actions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.resume-count-bar {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  padding: 0 0.2rem;
+}
+
+.resume-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.resume-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.resume-card.is-selected {
+  border-color: var(--link);
+}
+
+.resume-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.resume-name {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.resume-role {
+  font-size: 0.9rem;
+  color: var(--link);
+  font-weight: 500;
+}
+
+.resume-scores {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+}
+
+.resume-score-pill {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text);
+}
+
+.resume-score-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-family: monospace;
+}
+
+.resume-meta {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.resume-summary {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.resume-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.resume-tag {
+  font-size: 0.76rem;
+  padding: 0.16rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text);
+}
+
+.resume-card-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.resume-vector-box {
+  padding: 0.55rem 0.75rem;
+  border-radius: 6px;
+  border: 1px dashed var(--border);
+  background: var(--bg-page);
+  overflow-x: auto;
+}
+
+.resume-vector-code {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.resume-empty {
+  background: var(--bg-surface);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  padding: 1.75rem;
+  text-align: center;
+  color: var(--text-muted);
+}

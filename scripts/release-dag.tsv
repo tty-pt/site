@@ -1,0 +1,76 @@
+# Public tty-pt release DAG (single source of truth for preflight, waves, and squash).
+# Columns (tab-separated):
+#   WAVE	REPO	PATH	FLAGS
+#
+# WAVE: integer >= 0 (topological release order; Wave N+1 waits on Wave N), or '-' for archived/non-releasing.
+# FLAGS: comma-separated tokens from {pc, npm, changelog, archived, root}.
+#
+# Wave 0 — Zero internal deps
+0	libstele	external/libstele	pc,npm,changelog
+0	libhyle-react	external/libhyle-react	pc,npm,changelog
+0	pi-mm	.pi/extensions/pi-mm	npm,changelog
+# Wave 1 — Depends on libstele
+1	libbud	external/libbud	pc,npm,changelog
+1	libchaff	external/libchaff	pc,npm,changelog
+1	libcorm	external/libcorm	pc,npm,changelog
+1	libpitch	external/libpitch	pc,npm,changelog
+# Wave 2 — Depends on libcorm / libchaff
+2	libcorolla	external/libcorolla	pc,changelog
+2	libislet	external/libislet	pc,npm,changelog
+2	libjoint	external/libjoint	pc,npm,changelog
+2	liblamina	external/liblamina	pc,npm,changelog
+2	liblemma	external/liblemma	pc,npm,changelog
+2	libsepal	external/libsepal	pc,npm,changelog
+2	libxylem	external/libxylem	pc,npm,changelog
+# Wave 3 — Depends on libxylem / libislet / liblemma
+3	axil	external/axil	pc,npm,changelog
+3	libareole	external/libareole	pc,npm,changelog
+3	libhyle	external/libhyle	pc,npm,changelog
+3	nd-mcp	external/nd-mcp	changelog
+3	nd-seven	external/nd-seven	changelog
+3	nd-speech	external/nd-speech	changelog
+# Wave 4 — Depends on axil / libhyle
+4	axil-auth	external/axil-auth	pc,npm,changelog
+4	axil-tty	external/axil-tty	pc,npm,changelog
+4	libhyle-source	external/libhyle-source	pc,npm,changelog
+# Wave 5 — Depends on axil-auth / axil-tty / libhyle-source
+5	axil-hyle	external/axil-hyle	pc,npm,changelog
+5	axil-nd	external/axil-nd	pc,changelog
+5	libhyle-bud	external/libhyle-bud	pc,npm,changelog
+# Wave 6 — Base nd-* modules (depend on axil-nd)
+6	nd-biome	external/nd-biome	changelog
+6	nd-bus	external/nd-bus	changelog
+6	nd-core	external/nd-core	changelog
+6	nd-level	external/nd-level	changelog
+6	nd-other	external/nd-other	changelog
+6	nd-region	external/nd-region	changelog
+6	nd-vanilla	external/nd-vanilla	changelog
+6	nd-wts	external/nd-wts	changelog
+# Wave 7 — Depend on nd-core / nd-level / nd-bus
+7	nd-attr	external/nd-attr	changelog
+7	nd-obj	external/nd-obj	changelog
+7	nd-session	external/nd-session	changelog
+7	nd-shop	external/nd-shop	changelog
+7	nd-stone	external/nd-stone	changelog
+7	nd-view	external/nd-view	changelog
+7	nd-world	external/nd-world	changelog
+# Wave 8 — Depend on nd-attr
+8	nd-class	external/nd-class	changelog
+8	nd-equip	external/nd-equip	changelog
+8	nd-mortal	external/nd-mortal	changelog
+8	nd-race	external/nd-race	changelog
+# Wave 9 — Depend on nd-mortal
+9	nd-drink	external/nd-drink	changelog
+9	nd-fight	external/nd-fight	changelog
+# Wave 10 — Depend on nd-drink / nd-fight
+10	nd-plant	external/nd-plant	changelog
+10	nd-seat	external/nd-seat	changelog
+# Wave 11 — Depend on nd-plant / nd-seat
+11	nd-mob	external/nd-mob	changelog
+11	nd-spell	external/nd-spell	changelog
+# Wave 12 — Depends on nd-mob + liblamina
+12	nd-mob-gl	external/nd-mob-gl	changelog
+# Wave 13 — Monorepo root
+13	site	.	root,changelog
+# Archived / read-only (never pushed or squashed)
+-	pi-instruct	external/pi-instruct	archived,changelog

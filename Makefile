@@ -1,206 +1,361 @@
 CC  ?= clang
+V   ?= 0
 DEV ?= 0
 PROFILE ?= dev
-WASI_CC ?= clang
 WASM_CFLAGS ?= --target=wasm32-wasi -fvisibility=hidden -D__wasm__
-WASM_COMMON_CFLAGS ?= -Iexternal/libqsys/include -Iexternal/libbud/include
-WASM_LDFLAGS ?= -mexec-model=reactor -Wl,--gc-sections -Wl,--no-entry \
+SITE_WASM_OPT_DEV = -O1 -DNDEBUG -DQSYS_UNIFIED_SITE
+SITE_WASM_OPT_RELEASE = -Os -DNDEBUG -DQSYS_UNIFIED_SITE
+SITE_WASM_OPT-release = $(SITE_WASM_OPT_RELEASE)
+SITE_WASM_OPT-dev = $(SITE_WASM_OPT_DEV)
+SITE_WASM_OPT- = $(SITE_WASM_OPT_DEV)
+SITE_WASM_OPT-$(PROFILE) ?= $(SITE_WASM_OPT_DEV)
+SITE_WASM_OPT_FLAGS ?= $(SITE_WASM_OPT-$(PROFILE))
+WASM_COMMON_CFLAGS ?= -Iexternal/libstele/include -Iexternal/libbud/include
+WASM_LDFLAGS ?= -mexec-model=reactor -Wl,--gc-sections -Wl,--no-entry -Wl,--strip-debug \
 	-Wl,--export=malloc -Wl,--export=free -Wl,--export=_initialize \
-	-Wl,--export=qsys_kernel_boot -Wl,--export=qsys_kernel_mount -Wl,--export=qsys_kernel_unmount \
-	-Wl,--export=qsys_kernel_update -Wl,--export=qsys_kernel_action -Wl,--export=qsys_kernel_tick \
-	-Wl,--export=qsys_kernel_version -Wl,--export=wasm_fetch_callback \
-	-Wl,--allow-undefined -Wl,--allow-undefined-file=scripts/wasm-allowed-imports.lst
+	-Wl,--export=stl_kernel_boot -Wl,--export=stl_kernel_mount -Wl,--export=stl_kernel_mount_bin -Wl,--export=stl_kernel_unmount \
+	-Wl,--export=stl_kernel_update -Wl,--export=stl_kernel_action -Wl,--export=stl_kernel_dispatch_event -Wl,--export=stl_kernel_tick -Wl,--export=stl_kernel_has_tick \
+	-Wl,--export=stl_kernel_version -Wl,--export=stl_kernel_register_module \
+	-Wl,--export=stele_kernel_boot -Wl,--export=stele_kernel_mount -Wl,--export=stele_kernel_unmount \
+	-Wl,--export=stele_kernel_update -Wl,--export=stele_kernel_action -Wl,--export=stele_kernel_dispatch_event -Wl,--export=stele_kernel_tick -Wl,--export=stele_kernel_has_tick \
+	-Wl,--export=stele_kernel_version -Wl,--export=stele_kernel_register_module \
+	-Wl,--export=wasm_fetch_callback
 
+MPATH ?= external/libstele/mk
+NEED_WASI_CC := 1
+include external/libstele/mk/portable.mk
+
+REPO_DIR := $(pwd)
+REPO_CKSUM != printf '%s\n' "$(REPO_DIR)" | cksum | cut -d' ' -f1
 MOD_DIRS != for f in mods/*/Makefile; do [ -f "$$f" ] && dirname "$$f"; done | sort
 CLIENT_DIRS != for f in mods/*/client/Makefile; do [ -f "$$f" ] && dirname "$$f"; done | sort
 
-all: assets-sync qsys-lib corm-lib xylem-lib lemma-lib joint-lib islet-lib sepal-lib hyle-lib transp-lib bud-lib hyle-bud hyle-source axil-lib axil-auth-lib axil-hyle axil-tty-lib axil-nd-lib nd-libs mods clients site-wasm boundary-check
+BUSINESS ?= 1
 
-mods:
-	@for d in $(MOD_DIRS); do $(MAKE) -C $$d; done
+all: stage-assets stele-lib corm-lib xylem-lib lemma-lib joint-lib islet-lib chaff-lib areole-lib corolla-lib sepal-lib hyle-lib pitch-lib bud-lib lamina-lib hyle-source hyle-bud axil-lib axil-auth-lib axil-hyle axil-tty-lib axil-nd-lib nd-libs mods clients site-wasm business nd-native
 
-clients:
-	@for d in $(CLIENT_DIRS); do $(MAKE) -C $$d; done
+.PHONY: check
+check: boundary-check
 
-site-wasm: htdocs/site.wasm
+SUB_MAKE_INC = -I$(REPO_DIR)/external/libstele/mk
 
-htdocs/site.wasm: external/libqsys/src/qsys_wasm_kernel.c external/libbud/src/libbud.c external/libxylem/src/libxylem-wasm.c mods/common/ux/site_modules.c mods/common/ux/site_chrome.c mods/site_chrome/ux/chrome.c mods/song/ux/detail.c mods/gig/ux/detail.c mods/index/ux/list_fe.c mods/chat/ux/chat_fe.c mods/chat/ux/chat_ui.c external/libtransp/src/music.c external/libhyle-bud/src/libhyle-bud.c external/libhyle-bud/src/filter.c external/libhyle-bud/src/table.c external/libhyle-bud/src/picker.c external/libhyle-bud/src/form.c external/libhyle/src/url.c
-	@mkdir -p htdocs /tmp/site_wasm_build
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -O2 -c external/libqsys/src/qsys_wasm_kernel.c -o /tmp/site_wasm_build/kernel.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -O2 -c external/libbud/src/libbud.c -o /tmp/site_wasm_build/bud.o
-	@$(WASI_CC) $(WASM_CFLAGS) -Iexternal/libxylem/include -O2 -c external/libxylem/src/libxylem-wasm.c -o /tmp/site_wasm_build/xylem.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Imods/common/ux -O2 -c mods/common/ux/site_modules.c -o /tmp/site_wasm_build/modules.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Imods/common/ux -O2 -c mods/common/ux/site_chrome.c -o /tmp/site_wasm_build/site_chrome.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Imods/common/ux -O2 -c mods/site_chrome/ux/chrome.c -o /tmp/site_wasm_build/chrome.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Iexternal/libxylem/include -Iexternal/libtransp/include -Iexternal/libhyle-bud/include -Iexternal/libhyle/include -Iexternal/libhyle-source/include -Iexternal/libcorm/include -Iexternal/axil/include -Imods/common -Imods/common/ux -Imods/song/include -O2 -c mods/song/ux/detail.c -o /tmp/site_wasm_build/song.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Iexternal/libxylem/include -Iexternal/libtransp/include -Iexternal/libhyle-bud/include -Iexternal/libhyle/include -Iexternal/libhyle-source/include -Iexternal/libcorm/include -Iexternal/axil/include -Iexternal/axil-hyle/include -Imods/common -Imods/common/ux -Imods/gig/include -O2 -c mods/gig/ux/detail.c -o /tmp/site_wasm_build/gig.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Iexternal/libxylem/include -Iexternal/libtransp/include -Iexternal/libhyle-bud/include -Iexternal/libhyle/include -Iexternal/libhyle-source/include -Iexternal/libcorm/include -Iexternal/axil/include -Imods/common -Imods/common/ux -Imods/index/include -O2 -c mods/index/ux/list_fe.c -o /tmp/site_wasm_build/list.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Iexternal/libxylem/include -Iexternal/libtransp/include -Iexternal/libhyle-bud/include -Iexternal/libhyle/include -Iexternal/libhyle-source/include -Iexternal/libcorm/include -Iexternal/axil/include -I/usr/include/json-c -Imods/common -Imods/common/ux -O2 -c mods/chat/ux/chat_fe.c -o /tmp/site_wasm_build/chat.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Imods/common/ux -O2 -c mods/chat/ux/chat_ui.c -o /tmp/site_wasm_build/chat_ui.o
-	@$(WASI_CC) $(WASM_CFLAGS) -Iexternal/libtransp/include -O2 -c external/libtransp/src/music.c -o /tmp/site_wasm_build/music.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Iexternal/libhyle-bud/include -Iexternal/libhyle/include -Iexternal/libhyle-source/include -O2 -c external/libhyle-bud/src/libhyle-bud.c -o /tmp/site_wasm_build/hyle_bud.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Iexternal/libhyle-bud/include -Iexternal/libhyle/include -Iexternal/libhyle-source/include -O2 -c external/libhyle-bud/src/filter.c -o /tmp/site_wasm_build/filter.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Iexternal/libhyle-bud/include -Iexternal/libhyle/include -Iexternal/libhyle-source/include -O2 -c external/libhyle-bud/src/table.c -o /tmp/site_wasm_build/table.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Iexternal/libhyle-bud/include -Iexternal/libhyle/include -Iexternal/libhyle-source/include -O2 -c external/libhyle-bud/src/picker.c -o /tmp/site_wasm_build/picker.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Iexternal/libhyle-bud/include -Iexternal/libhyle/include -Iexternal/libhyle-source/include -O2 -c external/libhyle-bud/src/form.c -o /tmp/site_wasm_build/form.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_COMMON_CFLAGS) -Iexternal/libhyle/include -O2 -c external/libhyle/src/url.c -o /tmp/site_wasm_build/url.o
-	@$(WASI_CC) $(WASM_CFLAGS) $(WASM_LDFLAGS) -o $@ /tmp/site_wasm_build/*.o
-	@sh external/mk/scripts/wasm-audit.sh $@
+.PHONY: $(MOD_DIRS) $(CLIENT_DIRS)
+mods: $(MOD_DIRS)
+$(MOD_DIRS):
+	$(ECHO_V) "  MOD     $@"
+	$(Q)$(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C $@ V="$(V)" WASI_CC="$(WASI_CC)" PROFILE="$(PROFILE)" $(SANITIZE_ARG)
 
-# Sync gitignored htdocs deploy assets. hyle.css is copied from external/libhyle/assets/hyle.css;
-# the remaining hashed assets are checked for presence so `make` fails clearly instead of
-# aborting silently on a missing prerequisite of mods/common/ux/version.gen.h.
-DEPLOY_ASSETS = styles.css hyle.css bud-client.js bud-hydrate.js hyle-fragments.js qsys-client.js
-assets-sync:
-	@if [ -f external/libqsys/npm/dist/client.js ]; then \
-		cp external/libqsys/npm/dist/client.js htdocs/qsys-client.js; \
+clients: $(CLIENT_DIRS)
+$(CLIENT_DIRS):
+	$(ECHO_V) "  CLIENT  $@"
+	$(Q)$(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C $@ V="$(V)" WASI_CC="$(WASI_CC)" PROFILE="$(PROFILE)" $(SANITIZE_ARG)
+
+SITE_WASM_HAVE_WASI != if printf '\043include <stdlib.h>\nint main(void){return 0;}\n' | $(WASI_CC) $(WASM_CFLAGS) -x c - -c -o /dev/null >/dev/null 2>&1; then echo 1; else echo 0; fi
+_SITE_WASM_TGT-1 = htdocs/site.wasm
+_SITE_WASM_TGT-0 = _site_wasm_skip
+site-wasm: $(_SITE_WASM_TGT-$(SITE_WASM_HAVE_WASI))
+
+_site_wasm_skip:
+	@echo "Skipping htdocs/site.wasm — WASI toolchain ($(WASI_CC)) unavailable"
+
+SITE_WASM_INCLUDES = -Iexternal/libstele/include -Iexternal/libbud/include \
+                     -Iexternal/libxylem/include -Iexternal/libpitch/include \
+                     -Iexternal/libhyle-bud/include -Iexternal/libhyle/include \
+                     -Iexternal/libhyle-source/include -Iexternal/libcorm/include \
+                     -Iexternal/axil/include -Iexternal/axil-hyle/include \
+                     -Imods/common -Imods/common/ux \
+                     -Imods/song/include -Imods/gig/include -Imods/index/include
+
+CX ?= $(REPO_DIR)/external/libbud/bin/cx
+include external/libstele/mk/cx.mk
+
+WASM_AUDIT_FLAGS = \
+	--allow-exports=external/libbud/wasm-allowed-exports.lst \
+	--allow-exports=external/libxylem/wasm-allowed-exports.lst \
+	--forbid-imports='corm_|source_|axil_|hyle_source|XY_|xy_call'
+
+SITE_WASM_BUILD_DIR = /tmp/site_wasm_build_$(REPO_CKSUM)
+SITE_WASM_SRCS = \
+	external/libstele/src/stele_wasm_kernel.c \
+	external/libstele/src/stele_event.c \
+	external/libbud/src/libbud.c \
+	external/libbud/src/bud_tpl.c \
+	external/libbud/src/bud_render.c \
+	external/libbud/src/bud_runtime.c \
+	external/libbud/src/bud_json.c \
+	external/libbud/src/bud_reconcile.c \
+	mods/common/site_wasm_app.c \
+	mods/common/ux/site_ui.c \
+	mods/common/ux/site_modules.c \
+	mods/common/ux/site_chrome.cx.c \
+	mods/site_chrome/ux/chrome.c \
+	mods/song/ux/detail.cx.c \
+	mods/gig/ux/detail.cx.c \
+	mods/index/ux/list_fe.c \
+	mods/chat/ux/chat_fe.c \
+	mods/chat/ux/chat_ui.cx.c \
+	mods/resume/ux/resume_fe.c \
+	mods/resume/ux/resume_core.c \
+	mods/resume/ux/resume_ui.c \
+	external/libpitch/src/music.c \
+	external/libhyle-bud/src/libhyle-bud.c \
+	external/libhyle-bud/src/filter.c \
+	external/libhyle-bud/src/table.c \
+	external/libhyle-bud/src/picker.c \
+	external/libhyle-bud/src/form.c \
+	external/libhyle-bud/src/hyle-bud-cache.c \
+	external/libhyle/src/url.c
+
+SITE_WASM_OBJ_PATHS = $(SITE_WASM_SRCS:%.c=$(SITE_WASM_BUILD_DIR)/%.o)
+SITE_WASM_DEPS = $(SITE_WASM_OBJ_PATHS:=.d)
+
+_SITE_WASM_RULES != mkdir -p $(SITE_WASM_BUILD_DIR) && { \
+	for f in $(SITE_WASM_SRCS); do o=$$(printf '%s' "$$f" | sed 's/\.c$$/.o/'); printf '%s/%s: %s\n' "$(SITE_WASM_BUILD_DIR)" "$$o" "$$f"; done; \
+} > $(SITE_WASM_BUILD_DIR)/srcs.mk.tmp && if cmp -s $(SITE_WASM_BUILD_DIR)/srcs.mk.tmp $(SITE_WASM_BUILD_DIR)/srcs.mk 2>/dev/null; then rm -f $(SITE_WASM_BUILD_DIR)/srcs.mk.tmp; else mv -f $(SITE_WASM_BUILD_DIR)/srcs.mk.tmp $(SITE_WASM_BUILD_DIR)/srcs.mk; fi && echo ok
+-include $(SITE_WASM_BUILD_DIR)/srcs.mk /dev/null
+
+$(SITE_WASM_BUILD_DIR)/mods/common/ux/site_ui.o: mods/common/ux/site_layout.cx.c mods/common/ux/site_forms.cx.c mods/common/ux/site_media.cx.c
+$(SITE_WASM_BUILD_DIR)/mods/gig/ux/detail.cx.o $(SITE_WASM_BUILD_DIR)/mods/index/ux/list_fe.o: mods/index/ux/list_filters.cx.c mods/index/ux/list_layout.cx.c mods/index/ux/list_render.cx.c
+
+-include $(SITE_WASM_DEPS) /dev/null
+
+$(SITE_WASM_OBJ_PATHS):
+	$(ECHO_V) "  WASM    $@"
+	$(Q)mkdir -p $(@D) && $(WASI_CC) $(WASM_CFLAGS) $(SITE_WASM_OPT_FLAGS) $(SITE_WASM_INCLUDES) -MMD -MP -MT $@ -MF $@.d -c $(@:$(SITE_WASM_BUILD_DIR)/%.o=%.c) -o $@.tmp && mv -f $@.tmp $@
+
+htdocs/site.wasm: $(SITE_WASM_OBJ_PATHS)
+	$(ECHO_V) "  LD.WASM $@"
+	$(Q)mkdir -p htdocs
+	$(Q)$(WASI_CC) $(WASM_CFLAGS) $(WASM_LDFLAGS) -o $@ $(SITE_WASM_OBJ_PATHS)
+	$(Q)if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $@; fi
+	$(Q)sh external/libstele/mk/scripts/wasm-audit.sh $(WASM_AUDIT_FLAGS) $@ || { rm -f $@; exit 1; }
+
+# Staged htdocs deploy assets. Exported from each library and module <pkg>/htdocs/.
+DEPLOY_ASSETS = styles.css hyle.css bud-cap.js hyle-cap.js axil-cap.js axil-tty-cap.js lamina-cap.js webgl-cap.js xylem-cap.js stele-client.js stele.wasm
+ASSET_SOURCES != for f in external/*/htdocs/* mods/*/htdocs/*; do [ -e "$$f" ] && echo "$$f"; done || true
+NPM_LINK_SPECS = \
+	stele:libstele corm:libcorm joint:libjoint islet:libislet lemma:liblemma sepal:libsepal \
+	hyle:libhyle bud:libbud xylem:libxylem hyle-bud:libhyle-bud hyle-source:libhyle-source \
+	lamina:liblamina pitch:libpitch transp:libpitch chaff:libchaff noise:libchaff \
+	areole:libareole chunk:libareole axil:axil
+
+stage-assets: htdocs/.assets-staged
+
+htdocs/.assets-staged: $(ASSET_SOURCES)
+	@mkdir -p htdocs node_modules/@tty-pt
+	@rm -rf node_modules/@ttypt
+	@for pair in $(NPM_LINK_SPECS); do \
+		pkg=$${pair%%:*}; dir=$${pair#*:}; \
+		ln -sfn "../../external/$$dir/npm" "node_modules/@tty-pt/$$pkg"; \
+	done
+	@if [ -d ../axil-auren/npm ]; then \
+		ln -sfn ../../../axil-auren/npm node_modules/@tty-pt/auren; \
+	elif [ -d "$(HOME)/.pi/agent/npm/node_modules/@tty-pt/auren" ]; then \
+		ln -sfn "$(HOME)/.pi/agent/npm/node_modules/@tty-pt/auren" node_modules/@tty-pt/auren; \
+	elif [ -h node_modules/@tty-pt/auren ] && [ ! -e node_modules/@tty-pt/auren ]; then \
+		rm -f node_modules/@tty-pt/auren; \
 	fi
-	@if [ -f external/libhyle/assets/hyle.css ]; then \
-		cp external/libhyle/assets/hyle.css htdocs/hyle.css; \
-	else \
-		cp external/libhyle/crates/hyle/assets/hyle.css htdocs/hyle.css; \
+	@for d in external/*/npm; do \
+		if [ -d "$$d/node_modules/@tty-pt" ]; then \
+			rm -rf "$$d/node_modules/@tty-pt/stele" && \
+			ln -sfn "$$PWD/external/libstele/npm" "$$d/node_modules/@tty-pt/stele"; \
+		fi; \
+	done
+	@for d in external/* mods/*; do \
+		[ -d "$$d/htdocs" ] || continue; \
+		if [ -e "$$d/.git" ]; then \
+			git -C "$$d" ls-files htdocs | sed 's|^htdocs/||'; \
+		elif [ -e .git ]; then \
+			git ls-files "$$d/htdocs" | sed "s|^$$d/htdocs/||"; \
+		else \
+			(cd "$$d/htdocs" && find . -type f | sed 's|^\./||'); \
+		fi | while IFS= read -r rel; do \
+			[ -n "$$rel" ] || continue; \
+			case "$$rel" in index.html|*.map) continue ;; esac; \
+			mkdir -p "htdocs/$$(dirname "$$rel")" && \
+			cp -f "$$d/htdocs/$$rel" "htdocs/$$rel"; \
+		done; \
+	done
+	@if [ -e htdocs/index.html ]; then \
+		echo "ERROR: forbidden static htdocs/index.html would shadow GET /" >&2; \
+		exit 1; \
 	fi
-	@if [ -f external/axil-tty/htdocs/axil-tty-bridge.js ]; then \
-		cp external/axil-tty/htdocs/axil-tty-bridge.js htdocs/axil-tty-bridge.js; \
-	fi
-	@if [ -f external/axil-tty/node_modules/@xterm/xterm/lib/xterm.js ]; then \
-		mkdir -p htdocs/vendor && cp external/axil-tty/node_modules/@xterm/xterm/lib/xterm.js htdocs/vendor/xterm.js; \
-	fi
-	@if [ -f external/axil-tty/node_modules/@xterm/xterm/css/xterm.css ]; then \
-		mkdir -p htdocs/vendor && cp external/axil-tty/node_modules/@xterm/xterm/css/xterm.css htdocs/vendor/xterm.css; \
-	fi
-	@if [ -f external/liblamina/htdocs/lamina-bridge.js ]; then \
-		cp external/liblamina/htdocs/lamina-bridge.js htdocs/lamina-bridge.js; \
-	fi
-	@if [ -f external/liblamina/htdocs/webgl-bridge.js ]; then \
-		cp external/liblamina/htdocs/webgl-bridge.js htdocs/webgl-bridge.js; \
-	fi
-	@if [ -f external/libxylem/htdocs/xylem-bridge.js ]; then \
-		cp external/libxylem/htdocs/xylem-bridge.js htdocs/xylem-bridge.js; \
-	fi
-	@if [ -f external/axil-nd/htdocs/app.css ]; then \
-		cp external/axil-nd/htdocs/app.css htdocs/nd.css; \
-	fi
-	@mkdir -p htdocs/nd
-	@if [ -d external/axil-nd/art ]; then \
-		rm -rf htdocs/nd/art && mkdir -p htdocs/nd/art && cp -RL external/axil-nd/art/. htdocs/nd/art/; \
-	fi
+	@for d in external/axil-nd external/nd-*; do \
+		if [ -d "$$d/art" ]; then \
+			mkdir -p htdocs/nd/art && cp -f -R "$$d/art/." htdocs/nd/art/; \
+		fi; \
+	done
 	@missing=""; \
 	for a in $(DEPLOY_ASSETS); do \
 		if [ ! -f "htdocs/$$a" ]; then missing="$$missing htdocs/$$a"; fi; \
 	done; \
 	if [ -n "$$missing" ]; then \
 		echo "ERROR: missing deploy assets:$$missing" >&2; \
-		echo "These are gitignored and removed by 'git clean'. Restore them:" >&2; \
-		echo "  htdocs/hyle.css  <- cp external/libhyle/assets/hyle.css htdocs/hyle.css" >&2; \
-		echo "  others          <- restore from the hyle submodule or a sibling worktree, or rebuild." >&2; \
 		exit 1; \
 	fi
+	@touch $@
 
-lemma-lib:
-	$(MAKE) -C external/liblemma
+assets-sync: stage-assets
 
-joint-lib:
-	$(MAKE) -C external/libjoint
+# External packages own their install into $(DESTDIR)$(PREFIX)/{lib,bin,include};
+# PREFIX and uname are inherited from external/libstele/mk/portable.mk.
+UNAME_S := $(uname)
 
-islet-lib:
-	$(MAKE) -C external/libislet
+SUDO_DEFAULT != if [ "$$(id -u)" -ne 0 ]; then \
+	case "$(PREFIX)" in /usr*|/opt*) \
+		if command -v sudo >/dev/null 2>&1; then echo sudo; \
+		elif command -v doas >/dev/null 2>&1; then echo doas; fi ;; \
+	esac; \
+fi
+SUDO ?= $(SUDO_DEFAULT)
 
-sepal-lib:
-	$(MAKE) -C external/libsepal
+HAVE_LAMINA_GL != if [ "$(UNAME_S)" = "Darwin" ]; then \
+	for d in "$(PREFIX)" /opt/homebrew /usr/local; do [ -f "$$d/include/GLFW/glfw3.h" ] && { echo 1; exit 0; }; done; echo 0; \
+else \
+	glew=0; glfw=0; \
+	for d in "$(PREFIX)" /usr /usr/local /usr/X11R6 /usr/X11R7; do \
+		[ -f "$$d/include/GL/glew.h" ] && glew=1; \
+		[ -f "$$d/include/GLFW/glfw3.h" ] && glfw=1; \
+	done; \
+	[ "$$glew" = 1 ] && [ "$$glfw" = 1 ] && echo 1 || echo 0; \
+fi
+
+EXT_RPATH_LINK != if [ "$(UNAME_S)" = "Linux" ]; then for d in $(REPO_DIR)/external/*; do [ -d "$$d" ] && printf '%s ' "-Wl,-rpath-link,$$d/lib"; done; fi
+EXT_MAKE_ARGS = add-prefix-glob="../*" LDFLAGS-Unix="$(EXT_RPATH_LINK)"
+_SAN_ARG-1 = SANITIZE=1
+SANITIZE_ARG = $(_SAN_ARG-$(SANITIZE))
+LIB_MAKE_ARGS = $(EXT_MAKE_ARGS) PREFIX="$(PREFIX)" PROFILE="$(PROFILE)" $(SANITIZE_ARG)
+
+LIB_STD_TARGETS = stele-lib corm-lib xylem-lib lemma-lib joint-lib islet-lib \
+	chaff-lib areole-lib corolla-lib sepal-lib hyle-lib pitch-lib bud-lib
+LIB_AXIL_TARGETS = axil-lib axil-auth-lib axil-tty-lib axil-nd-lib
+
+corm-lib:       stele-lib
+xylem-lib:      stele-lib corm-lib
+lemma-lib:      stele-lib corm-lib
+joint-lib:      stele-lib corm-lib
+islet-lib:      stele-lib corm-lib
+chaff-lib:      stele-lib
+areole-lib:     islet-lib
+corolla-lib:    chaff-lib
+sepal-lib:      stele-lib corm-lib
+hyle-lib:       lemma-lib corm-lib
+pitch-lib:      stele-lib
+bud-lib:        stele-lib
+lamina-lib:     stele-lib corm-lib
+	@if [ "$(HAVE_LAMINA_GL)" = "1" ]; then \
+		if [ "$(V)" = "0" ]; then echo "  LIB     liblamina"; fi; \
+		$(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C external/liblamina $(LIB_MAKE_ARGS); \
+	else \
+		echo "Skipping liblamina — GL/glew.h or GLFW/glfw3.h unavailable"; \
+	fi
+hyle-source:    hyle-lib corm-lib lemma-lib stele-lib
+hyle-bud:       hyle-lib bud-lib hyle-source
+axil-lib:       stele-lib corm-lib xylem-lib
+axil-auth-lib:  axil-lib corm-lib xylem-lib
+axil-hyle:      axil-lib hyle-source axil-auth-lib
+axil-tty-lib:   axil-lib corm-lib xylem-lib
+axil-nd-lib:    axil-tty-lib axil-lib corm-lib xylem-lib islet-lib stele-lib
+
+nd-native: lamina-lib bud-lib hyle-bud corm-lib stele-lib xylem-lib mods
+	@if [ "$(HAVE_LAMINA_GL)" != "1" ]; then \
+		echo "Skipping apps/nd-native — liblamina unavailable"; \
+	else \
+		bp=""; \
+		for d in "$(BARK_PREFIX)" "$(PREFIX)" "$(HOME)/.local" /usr/local /usr; do \
+			[ -n "$$d" ] || continue; \
+			if [ -f "$$d/include/bark/view.h" ] && { [ -f "$$d/lib/libbark.so" ] || [ -f "$$d/lib/libbark.dylib" ]; }; then \
+				bp="$$d"; break; \
+			fi; \
+		done; \
+		if [ -n "$$bp" ]; then \
+			if [ "$(V)" = "0" ]; then echo "  APP     apps/nd-native"; fi; \
+			$(MAKE) $(SUB_MAKE_FLAGS) -C apps/nd-native BARK_PREFIX="$$bp"; \
+		else \
+			echo "Skipping apps/nd-native — libbark (<bark/view.h>) unavailable"; \
+		fi; \
+	fi
+
+$(LIB_STD_TARGETS):
+	$(ECHO_V) "  LIB     $(@:%-lib=lib%)"
+	$(Q)$(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C external/$(@:%-lib=lib%) $(LIB_MAKE_ARGS)
+
+$(LIB_AXIL_TARGETS):
+	$(ECHO_V) "  LIB     $(@:%-lib=%)"
+	$(Q)$(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C external/$(@:%-lib=%) $(LIB_MAKE_ARGS)
+
+hyle-source hyle-bud:
+	$(ECHO_V) "  LIB     lib$@"
+	$(Q)$(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C external/lib$@ $(LIB_MAKE_ARGS)
+
+axil-hyle:
+	$(ECHO_V) "  LIB     $@"
+	$(Q)$(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C external/$@ $(LIB_MAKE_ARGS)
+
+qsys-lib: stele-lib
+noise-lib: chaff-lib
+chunk-lib: areole-lib
+transp-lib: pitch-lib
 
 pi-mm-zip:
-	$(MAKE) -C .pi/extensions/pi-mm zip
+	$(Q)$(MAKE) $(SUB_MAKE_FLAGS) -C .pi/extensions/pi-mm zip
 
-hyle-lib: lemma-lib corm-lib
-	$(MAKE) -C external/libhyle
-
-transp-lib:
-	$(MAKE) -C external/libtransp
-
-bud-lib:
-	$(MAKE) -C external/libbud
-
-hyle-bud: hyle-lib bud-lib hyle-source
-	$(MAKE) -C external/libhyle-bud EXTRA_CFLAGS="-I$$(pwd)/external/libhyle/include -I$$(pwd)/external/libhyle-source/include"
-
-hyle-source: hyle-lib corm-lib lemma-lib
-	$(MAKE) -C external/libhyle-source
-
-qsys-lib:
-	$(MAKE) -C external/libqsys
-
-axil-lib: qsys-lib corm-lib xylem-lib
-	$(MAKE) -C external/axil
-
-axil-auth-lib: axil-lib corm-lib xylem-lib
-	$(MAKE) -C external/axil-auth
-
-axil-hyle: axil-lib hyle-source axil-auth-lib
-	$(MAKE) -C external/axil-hyle
-
-axil-tty-lib: axil-lib corm-lib xylem-lib
-	$(MAKE) -C external/axil-tty
-
-axil-nd-lib: axil-tty-lib axil-lib corm-lib xylem-lib islet-lib qsys-lib
-	$(MAKE) -C external/axil-nd
-
-nd-libs: axil-nd-lib
+nd-libs: axil-nd-lib chaff-lib areole-lib corolla-lib
+	@$(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C external/nd-bus $(LIB_MAKE_ARGS) || exit 1
 	@for d in external/nd-*; do \
-		if [ -f "$$d/Makefile" ]; then $(MAKE) -C "$$d" || exit 1; fi; \
+		[ "$$d" = "external/nd-bus" ] && continue; \
+		if [ -f "$$d/Makefile" ]; then $(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C "$$d" $(LIB_MAKE_ARGS) || exit 1; fi; \
 	done
 
-corm-lib:
-	$(MAKE) -C external/libcorm
-
-# The external packages own their install: mk/include.mk's `install` target
-# copies ${LIB} (plus the bare-soname alias xy_load() addresses), headers and
-# the binary into ${DESTDIR}${PREFIX}/lib + bin, with PREFIX taken from
-# mk/portable.mk's table. There is no -L into the tree at link time either
-# (build.mk), so ${PREFIX}/lib is the one place a library exists: the file the
-# link inspects is the file the loader maps and xy_load() fetches. Run this
-# with sudo/doas after any library rebuild, then restart axil.
-# Keep the table in sync with external/mk/portable.mk:16-29.
-UNAME_S := $(shell uname -s)
-ARCH_M := $(shell uname -m)
-PREFIX ?= $(if $(filter Linux,$(UNAME_S)),/usr, \
-	$(if $(filter NetBSD,$(UNAME_S)),/usr/pkg, \
-	$(if $(and $(filter Darwin,$(UNAME_S)),$(filter arm64,$(ARCH_M))),/opt/homebrew, \
-	/usr/local)))
-SUDO ?=
-
-INSTALL_PKGS = libqsys libcorm libxylem liblemma libjoint libislet libsepal \
-	libhyle libtransp libbud libhyle-bud libhyle-source \
+INSTALL_ND_CORE = nd-bus nd-core nd-obj nd-region nd-world
+INSTALL_ND_OTHER != for d in external/nd-*; do [ -d "$$d" ] || continue; b=$$(basename "$$d"); case " $(INSTALL_ND_CORE) " in *" $$b "*) ;; *) echo "$$b" ;; esac; done
+INSTALL_PKGS = libstele libcorm libxylem liblemma libjoint libislet libsepal \
+	libhyle libpitch libbud libhyle-source libhyle-bud libchaff libareole libcorolla \
 	axil axil-auth axil-hyle axil-tty axil-nd \
-	$(patsubst external/%,%,$(wildcard external/nd-*))
+	$(INSTALL_ND_CORE) $(INSTALL_ND_OTHER)
+
+business: stele-lib corm-lib xylem-lib bud-lib lamina-lib axil-lib
+	@if [ "$(BUSINESS)" = "1" ] && [ -f .business/Makefile ]; then \
+		$(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C .business PREFIX="$(PREFIX)" V="$(V)" PROFILE="$(PROFILE)"; \
+	fi
+
+install: install-libs
 
 install-libs:
 	@for p in $(INSTALL_PKGS); do \
-		$(SUDO) $(MAKE) -C external/$$p PREFIX="$(PREFIX)" install || exit 1; \
+		$(SUDO) $(MAKE) $(SUB_MAKE_INC) -C external/$$p $(EXT_MAKE_ARGS) PREFIX="$(PREFIX)" install || exit 1; \
 	done
+	@if [ "$(BUSINESS)" = "1" ] && [ -f .business/Makefile ]; then \
+		$(SUDO) $(MAKE) $(SUB_MAKE_INC) -C .business PREFIX="$(PREFIX)" install || exit 1; \
+	fi
 	@echo "runtime libraries + axil installed under $(PREFIX)"
 
 # --- Monorepo Turnkey Node.js & WebAssembly Targets ---
-NPM_PACKAGES = external/libqsys external/libcorm external/libjoint external/libislet \
-               external/libhyle external/liblemma external/libsepal external/libtransp \
-               external/libbud external/libxylem external/liblamina external/libhyle-bud \
-               mods/common
+NPM_PACKAGES = external/libstele external/libcorm external/libjoint external/libislet \
+	external/libhyle external/liblemma external/libsepal external/libpitch \
+	external/libbud external/libxylem external/liblamina external/libhyle-bud \
+	external/libhyle-source external/libhyle-react external/libchaff external/libareole mods/common
+
+WASM_UNIT_TESTS = \
+	run-wasm-single-instantiation.mjs test_site_wasm_kernel.mjs \
+	test_wasm_event_bus.mjs test_wasm_optimistic.mjs \
+	test_wasm_lazy.mjs test_bud_binary_state.mjs
 
 npm-build-all:
 	@for p in $(NPM_PACKAGES); do \
 		echo "=== Building npm package in $$p ==="; \
-		$(MAKE) -C $$p npm-build || exit 1; \
+		$(MAKE) $(SUB_MAKE_INC) -C $$p npm-build || exit 1; \
 	done
 
 npm-test-all: npm-build-all
 	@for p in $(NPM_PACKAGES); do \
 		echo "=== Testing npm package in $$p ==="; \
-		$(MAKE) -C $$p npm-test || exit 1; \
+		$(MAKE) $(SUB_MAKE_INC) -C $$p npm-test || exit 1; \
 	done
-	@echo "=== Testing Single-Instantiation WASM Invariant ==="
-	@node --test tests/unit/run-wasm-single-instantiation.mjs || exit 1
-	@echo "=== Testing Unified site.wasm Kernel Multi-Slot Invariant ==="
-	@node --test tests/unit/test_site_wasm_kernel.mjs || exit 1
+	@for t in $(WASM_UNIT_TESTS); do \
+		echo "=== Testing $$t ==="; \
+		node --test "tests/unit/$$t" || exit 1; \
+	done
 	@if [ -d /home/quirinpa/duna ]; then \
 		echo "=== Testing consumer: ~/duna ==="; \
 		npm --prefix /home/quirinpa/duna run test:unit || exit 1; \
@@ -211,14 +366,7 @@ npm-test-all: npm-build-all
 		echo "=== Skipping ~/duna (not present in environment) ==="; \
 	fi
 
-
-# The `axil -C` chroot jail: seed what the engine resolves AFTER the chroot
-# (it fires on_axil_post_chroot between init_pre_bind() and the first bind),
-# then gate the restart on the result. JAIL is normally the site root itself
-# -- on prod /var/www both holds the checkout and is the chroot, which is what
-# keeps var/ and htdocs/ the same files before and after. The manifest and the
-# reason for every entry: scripts/jail-manifest.sh. Run after `make` +
-# `make install-libs`; check-jail.sh alone is the pre-restart gate.
+# The `axil -C` chroot jail (manifest: scripts/jail-manifest.sh).
 JAIL ?= /var/www
 
 install-jail:
@@ -228,22 +376,17 @@ install-jail:
 print-prefix:
 	@echo $(PREFIX)
 
-mm: ;
-
-xylem-lib:
-	$(MAKE) -C external/libxylem
-
 dev:
 	@./scripts/dev.sh
 
 run:
-	$(MAKE) DEV=1 all
+	$(Q)$(MAKE) DEV=1 all
 	./start.sh
 
 MODS != cat mods.load
 
 test-data-dirs:
-	mkdir -p var/poem var/song var/gig var/grp var/software var/chat/sessions var/song.types var/song.authors var/nd
+	mkdir -p var/poem var/song var/gig var/grp var/software var/song.types var/song.authors var/nd
 	@sh scripts/seed-software.sh >/dev/null 2>&1 || true
 
 unit-tests: all test-data-dirs
@@ -258,64 +401,54 @@ unit-tests: all test-data-dirs
 		done'
 	@$(MAKE) standalone-unit-tests
 
+STANDALONE_UNIT_SCRIPTS = \
+	run-mpfd-content-length.sh run-mpfd-multivalue.sh run-dsv-legacy.sh \
+	run-source-options.sh run-bud-picker-collect.sh run-bud-form.sh run-bud-table.sh \
+	run-source-utils.sh run-auth-disk-permissions.sh run-axil-auth-groups.sh \
+	run-axil-auth-account.sh run-axil-auth-privsep.sh run-axil-tty-privsep.sh \
+	run-xy-hook-default.sh run-auth-group-permissions.sh \
+	run-site-media.sh run-site-ui-helpers.sh run-index-helpers.sh \
+	run-externals-abstractions.sh run-ordered-sync.sh run-source-dataset-options.sh \
+	run-hyle-source-cache.sh run-viewer-prefs.sh run-slugify.sh run-i18n.sh \
+	run-nd-bcp.sh run-nd-table.sh run-nd-ext-state.sh run-test-bcp-meta.sh \
+	run-test-stone-roll.sh run-test-hyle-table-bin.sh run-nd-ui-slot.sh run-markdown-test.sh run-man-test.sh
+
+GRAPHICS_UNIT_SCRIPTS = \
+	run-test-nd-seven-scene.sh run-test-nd-seven-camera-math.sh \
+	run-test-nd-impostor-math.sh run-test-nd-seven-boot.sh run-test-nd-seven-telemetry.sh \
+	run-test-nd-flora-world.sh \
+	run-test-nd-biome-table.sh run-test-nd-room-objects.sh run-test-nd-plant-art-parity.sh \
+	run-test-scene-sync.sh run-test-ssr-hydration.sh run-test-seven-world.sh \
+	run-test-map-render.sh run-test-seven-render.sh run-test-seven-perf.sh \
+	run-test-seven-gl-ffi.sh run-test-lod-zoom-consistency.sh \
+	run-test-ground-zoom-lod.sh run-test-viewport-registry.sh run-test-seven-stage-html.sh \
+	run-test-lamina-bridge.sh run-test-axil-ws-multiplex.sh run-test-torus-planetary-renderer.sh \
+	run-test-areole-chaff-occlusion.sh run-test-field-simd.sh run-xylem-wasm.sh
+
+PAGES_TEST_SCRIPTS = \
+	10-pages-render.sh 20-song-search.sh 25-list-metadata.sh 26-binary-table-streaming.sh \
+	27-column-sorting.sh 30-song-multiselect.sh 40-traversal.sh 50-pickers.sh
+
 standalone-unit-tests:
 	@tmpdir=$$(mktemp -d); \
 	trap 'rm -rf "$$tmpdir"' EXIT HUP INT TERM; \
 	for test in mpfd_contract_test caller_contract_test; do \
 		echo "=== TESTING $$test ==="; \
-		$(CC) -Wall -Wextra -Werror -o "$$tmpdir/$$test" \
-			"tests/unit/$$test.c" || exit 1; \
+		$(CC) -Wall -Wextra -Werror -o "$$tmpdir/$$test" "tests/unit/$$test.c" || exit 1; \
 		"$$tmpdir/$$test" || exit 1; \
-	done
-	@sh tests/unit/run-mpfd-content-length.sh
-	@sh tests/unit/run-mpfd-multivalue.sh
-	@sh tests/unit/run-dsv-legacy.sh
-	@sh tests/unit/run-source-options.sh
-	@sh tests/unit/run-bud-picker-collect.sh
-	@sh tests/unit/run-bud-form.sh
-	@sh tests/unit/run-bud-table.sh
-	@sh tests/unit/run-source-utils.sh
-	@sh tests/unit/run-auth-disk-permissions.sh
-	@sh tests/unit/run-axil-auth-groups.sh
-	@sh tests/unit/run-axil-auth-account.sh
-	@sh tests/unit/run-xy-hook-default.sh
-	@sh tests/unit/run-auth-group-permissions.sh
-	@sh tests/unit/run-site-media.sh
-	@sh tests/unit/run-site-ui-helpers.sh
-	@sh tests/unit/run-index-helpers.sh
-	@sh tests/unit/run-externals-abstractions.sh
-	@sh tests/unit/run-ordered-sync.sh
-	@sh tests/unit/run-source-dataset-options.sh
-	@sh tests/unit/run-viewer-prefs.sh
-	@sh tests/unit/run-slugify.sh
-	@sh tests/unit/run-i18n.sh
-	@sh tests/unit/run-nd-bcp.sh
-	@sh tests/unit/run-nd-table.sh
-	@sh tests/unit/run-nd-ext-state.sh
-	@sh tests/unit/run-test-bcp-meta.sh
-	@sh tests/unit/run-test-scene-sync.sh
-	@sh tests/unit/run-test-ssr-hydration.sh
-	@sh tests/unit/run-test-seven-world.sh
-	@sh tests/unit/run-test-stone-roll.sh
-	@sh tests/unit/run-test-map-render.sh
-	@sh tests/unit/run-test-seven-render.sh
-	@sh tests/unit/run-test-viewport-registry.sh
-	@sh tests/unit/run-test-seven-stage-html.sh
-	@sh tests/unit/run-test-lamina-bridge.sh
-	@sh tests/unit/run-test-axil-ws-multiplex.sh
-	@sh tests/unit/run-xylem-wasm.sh
-	@sh tests/unit/run-nd-ui-slot.sh
-	@sh tests/unit/run-markdown-test.sh
+	done; \
+	echo "=== TESTING test_iso_json ==="; \
+	$(CC) -Wall -Wextra -Werror -Iexternal/libstele/include -o "$$tmpdir/test_iso_json" external/libstele/tests/test_iso_json.c || exit 1; \
+	"$$tmpdir/test_iso_json" || exit 1
+	@for s in $(STANDALONE_UNIT_SCRIPTS); do sh "tests/unit/$$s" || exit 1; done
+
+test-graphics:
+	@$(MAKE) $(SUB_MAKE_INC) -C external/libareole test
+	@for s in $(GRAPHICS_UNIT_SCRIPTS); do sh "tests/unit/$$s" || exit 1; done
 
 pages-test: all
 	@echo "Running pages smoke tests"
-	@./scripts/run-with-server.sh sh -c '\
-		sh tests/pages/10-pages-render.sh && \
-		sh tests/pages/20-song-search.sh && \
-		sh tests/pages/25-list-metadata.sh && \
-		sh tests/pages/30-song-multiselect.sh && \
-		sh tests/pages/40-traversal.sh && \
-		sh tests/pages/50-pickers.sh'
+	@./scripts/run-with-server.sh sh -c 'for s in $(PAGES_TEST_SCRIPTS); do sh "tests/pages/$$s" || exit 1; done'
 
 unit-c-tests:
 	@sh tests/scripts/repro-matrix.sh --build
@@ -335,18 +468,42 @@ test-mod: all test-data-dirs
 test-nd-harvest: test-data-dirs
 	@AUTH_SKIP_CONFIRM=1 ./scripts/run-with-server.sh deno test --allow-all tests/e2e/nd-multi-room-harvest.test.ts
 
-test-fast: boundary-check unit-c-tests standalone-unit-tests pages-test test-nd-harvest
+test-seven-regression:
+	@node tests/e2e/nd-seven-regression.mjs
+
+test-fast: boundary-check standalone-unit-tests
 	@echo "Fast test suite passed!"
+
+test-integration: unit-c-tests pages-test test-nd-harvest test-wasm test-graphics
+	@echo "Integration test suite passed!"
+
+test-wasm:
+	@echo "=== Running WebAssembly and NPM test suites across external/ ==="
+	@for d in stele bud corm joint islet lamina lemma sepal pitch hyle hyle-bud xylem noise chunk; do \
+		if [ -d "external/lib$$d/npm" ]; then \
+			echo "--> Testing @tty-pt/$$d..."; \
+			if command -v timeout >/dev/null 2>&1; then \
+				timeout 30s npm --prefix "external/lib$$d/npm" test || exit 1; \
+			else \
+				npm --prefix "external/lib$$d/npm" test || exit 1; \
+			fi; \
+		fi; \
+	done
+	@if [ -d "$$HOME/duna" ]; then \
+		echo "--> Verifying duna C99 & WASM unit tests..."; \
+		(cd "$$HOME/duna" && node --test scripts/unit.test.mjs) || exit 1; \
+	fi
+	@echo "All external WebAssembly packages and duna verified successfully!"
 
 test-e2e: test-data-dirs
 	@if [ -n "$(FILE)" ]; then \
 		AUTH_SKIP_CONFIRM=1 ./scripts/run-with-server.sh deno test --allow-all "tests/e2e/$(FILE)"; \
 	else \
-		AUTH_SKIP_CONFIRM=1 DENO_JOBS=$${DENO_JOBS:-4} ./scripts/run-with-server.sh deno test --allow-all --parallel $(E2E_ARGS) tests/e2e/; \
+		AUTH_SKIP_CONFIRM=1 ./scripts/run-with-server.sh deno test --allow-all $(E2E_ARGS) tests/e2e/; \
 	fi
 
 e2e-tests: test-data-dirs
-	AUTH_SKIP_CONFIRM=1 DENO_JOBS=$${DENO_JOBS:-4} deno test --allow-all --parallel $(E2E_ARGS) tests/e2e/
+	AUTH_SKIP_CONFIRM=1 deno test --allow-all $(E2E_ARGS) tests/e2e/
 
 restart:
 	@pkill -f 'axil -C .* mods/core/core' || true
@@ -361,7 +518,10 @@ test: boundary-check unit-c-tests unit-tests pages-test integration-tests test-e
 # depends on mods: check-no-tree-rpath inspects built artifacts, which must not
 # be mid-relink when the check runs under -j
 boundary-check: mods
-	sh scripts/check-module-boundaries.sh && sh scripts/check-ux-purity.sh && sh scripts/check-no-site-specific-js.sh && sh scripts/check-wasm-imports.sh && sh external/mk/scripts/wasm-audit.sh htdocs/*.wasm && sh scripts/check-no-tree-rpath.sh && sh scripts/check-no-impl-guards.sh && sh scripts/check-nd-encapsulation.sh && sh scripts/check-nd-no-static-load.sh
+	sh scripts/check-asset-sync.sh && sh scripts/check-module-boundaries.sh && sh scripts/check-ux-purity.sh && sh scripts/check-no-site-specific-js.sh && sh scripts/check-wasm-imports.sh && sh external/libstele/mk/scripts/wasm-audit.sh $(WASM_AUDIT_FLAGS) htdocs/*.wasm && sh external/libstele/mk/scripts/wasm-audit.sh --check-substrate --stele-wasm=external/libstele/npm/dist/stele.wasm external/*/npm/dist/*.wasm && sh scripts/check-no-tree-rpath.sh && sh scripts/check-no-impl-guards.sh && sh scripts/check-nd-encapsulation.sh && sh scripts/check-nd-no-static-load.sh && sh scripts/check-seven-architecture.sh && sh scripts/check-pkgconfig-versions.sh
+
+check-makefiles:
+	sh scripts/check-makefiles.sh
 
 watch:
 	./scripts/watch.sh
@@ -376,12 +536,16 @@ lint:
 		-Iexternal/libhyle/include \;
 
 clean:
-	$(MAKE) -C external/libbud clean
-	@for d in $(MOD_DIRS) $(CLIENT_DIRS); do $(MAKE) -C $$d clean; done
+	@for p in $(INSTALL_PKGS); do \
+		if [ -f "external/$$p/Makefile" ]; then $(MAKE) $(SUB_MAKE_INC) -C external/$$p wasmtarget= clean; fi; \
+	done
+	@for d in $(MOD_DIRS) $(CLIENT_DIRS); do $(MAKE) $(SUB_MAKE_INC) -C $$d clean; done
+	@$(MAKE) -C apps/nd-native clean
+	@$(MAKE) -C lib/bud-lamina clean
+	@if [ "$(BUSINESS)" = "1" ] && [ -f .business/Makefile ]; then $(MAKE) $(SUB_MAKE_INC) -C .business clean; fi
+	rm -rf $(SITE_WASM_BUILD_DIR) /tmp/site_wasm_build /tmp/site_unit_cache_$(REPO_CKSUM) htdocs/site.wasm
 
-distclean:
-	$(MAKE) -C external/libbud distclean
-	@for d in $(MOD_DIRS) $(CLIENT_DIRS); do $(MAKE) -C $$d distclean; done
+distclean: clean
 
 # Debug/compilation capture targets
 DEBUG_DIR := debug
@@ -395,7 +559,7 @@ build-capture:
 	@timestamp=$$(date +%Y-%m-%d_%H-%M-%S); \
 	touch $(BUILD_LOG_DIR)/build_$$timestamp.log; \
 	echo "=== Build started at $$(date) ===" >> $(BUILD_LOG_DIR)/build_$$timestamp.log; \
-	$(MAKE) 2>&1 | tee -a $(BUILD_LOG_DIR)/build_$$timestamp.log; \
+	$(Q)$(MAKE) 2>&1 | tee -a $(BUILD_LOG_DIR)/build_$$timestamp.log; \
 	echo "=== Build completed at $$(date) ===" >> $(BUILD_LOG_DIR)/build_$$timestamp.log
 	@echo "Build log saved to $(BUILD_LOG_DIR)/build_$$timestamp.log"
 
@@ -413,12 +577,12 @@ test-capture: test-data-dirs
 test-single-capture: test-data-dirs
 	@mkdir -p $(TEST_LOG_DIR)
 	@timestamp=$$(date +%Y-%m-%d_%H-%M-%S); \
-	test_file=${TEST}; \
-	touch $(TEST_LOG_DIR)/test_$$test_file_$$timestamp.log; \
-	echo "=== Test $(TEST) started at $$(date) ===" >> $(TEST_LOG_DIR)/test_$$test_file_$$timestamp.log; \
-	AUTH_SKIP_CONFIRM=1 deno test --allow-all tests/e2e/$(TEST) 2>&1 | tee -a $(TEST_LOG_DIR)/test_$$test_file_$$timestamp.log; \
-	echo "=== Test $(TEST) completed at $$(date) ===" >> $(TEST_LOG_DIR)/test_$$test_file_$$timestamp.log
-	@echo "Test log saved to $(TEST_LOG_DIR)/test_$(TEST)_$$timestamp.log"
+	test_file="$(TEST)"; \
+	log="$(TEST_LOG_DIR)/test_$${test_file}_$${timestamp}.log"; \
+	echo "=== Test $(TEST) started at $$(date) ===" > "$$log"; \
+	AUTH_SKIP_CONFIRM=1 deno test --allow-all tests/e2e/$(TEST) 2>&1 | tee -a "$$log"; \
+	echo "=== Test $(TEST) completed at $$(date) ===" >> "$$log"; \
+	echo "Test log saved to $$log"
 
 # Show recent debug logs
 debug-logs:
@@ -434,7 +598,7 @@ debug-logs:
 # Clean debug logs
 # Run hyle workspace crate tests (core, axil, source-corm)
 hyle-tests:
-	LIBRARY_PATH="$(CURDIR)/external/liblemma/lib:$${LIBRARY_PATH:-}" RUSTFLAGS="-l corm -l lemma" cargo test --workspace \
+	LIBRARY_PATH="$(REPO_DIR)/external/liblemma/lib:$${LIBRARY_PATH:-}" RUSTFLAGS="-l corm -l lemma" cargo test --workspace \
 		--manifest-path external/libhyle/Cargo.toml 2>&1
 
 debug-clean:
@@ -456,7 +620,7 @@ new-mod:
 # Deploy JS/WASM/CSS to remote server (build wasm locally, deploy to OpenBSD)
 DEPLOY_HOST ?= tty.pt
 DEPLOY_PATH ?= /var/www/htdocs
-PROD_ASSETS = styles.css hyle.css bud-client.js bud-hydrate.js hyle-fragments.js qsys-client.js site.wasm
+PROD_ASSETS = $(DEPLOY_ASSETS) site.wasm
 
 deploy-wasm: clients
 	scp $(PROD_ASSETS:%=htdocs/%) \
@@ -469,15 +633,15 @@ ND_PLANETS ?= 1
 ND_DB ?= var/nd/universe.db
 
 seed-universe:
-	@bash scripts/seed-nd-universe.sh "$(ND_DB)" $(ND_PLANETS)
+	@./scripts/seed-nd-universe.sh "$(ND_DB)" $(ND_PLANETS)
 
 test-universe:
-	@bash tests/e2e/test_full_universe.sh
+	@sh tests/e2e/test_full_universe.sh
 
 run-universe:
 	@if [ ! -f "$(ND_DB)" ] || [ "$${RESEED:-0}" = "1" ]; then \
 		echo "Seeding NeverDark universe into $(ND_DB) ($(ND_PLANETS) planets)..."; \
-		bash scripts/seed-nd-universe.sh "$(ND_DB)" $(ND_PLANETS); \
+		./scripts/seed-nd-universe.sh "$(ND_DB)" $(ND_PLANETS); \
 	fi
 	@echo "Starting NeverDark universe on single port http://localhost:$(ND_PORT)/nd (Press Ctrl+C to stop) ..."
 	@export PATH="$$PWD/external/axil/bin:$$PATH"; \
@@ -489,4 +653,21 @@ run-universe:
 run-sector32:
 	@$(MAKE) run-universe ND_PLANETS=32 ND_DB=var/nd/sector32.db
 
-.PHONY: all mods clients run dev clean distclean format lint test unit-c-tests unit-tests standalone-unit-tests pages-test integration-tests e2e-tests hyle-tests test-data-dirs build-capture test-capture test-single-capture debug-logs debug-clean deploy-wasm bud-lib hyle-lib transp-lib lemma-lib joint-lib islet-lib sepal-lib pi-mm-zip axil-lib axil-auth-lib axil-hyle axil-tty-lib axil-nd-lib nd-libs corm-lib xylem-lib install-libs install-jail print-prefix boundary-check doctor compile_commands.json new-mod test-mod test-fast test-e2e assets-sync seed-universe test-universe run-universe run-sector32
+PLANT_ICON_BAKER = /tmp/bake-plant-icons_$(REPO_CKSUM)
+plant-art:
+	$(ECHO_V) "  BAKE    plant-art (31 canonical species)"
+	$(Q)$(CC) -std=c99 -O2 -Wall -Wextra -Werror \
+		-Iexternal/nd-plant/include -Iexternal/nd-world/include -Iexternal/libchaff/include \
+		-o $(PLANT_ICON_BAKER) tools/bake-plant-icons.c \
+		$$(pkg-config --cflags --libs libpng 2>/dev/null || echo -lpng -lz) -lm
+	$(Q)rm -rf external/nd-plant/art/plant
+	$(Q)$(PLANT_ICON_BAKER) --out external/nd-plant/art/plant
+	$(Q)if [ -d external/axil-nd/art ]; then \
+		rm -rf external/axil-nd/art/plant && mkdir -p external/axil-nd/art/plant && \
+		cp -f -R external/nd-plant/art/plant/. external/axil-nd/art/plant/; \
+	fi
+	$(Q)rm -rf htdocs/nd/art/plant && mkdir -p htdocs/nd/art/plant && \
+		cp -f -R external/nd-plant/art/plant/. htdocs/nd/art/plant/
+	$(Q)rm -f $(PLANT_ICON_BAKER)
+
+.PHONY: all business mods clients site-wasm _site_wasm_skip nd-native lamina-lib run dev clean distclean format lint test unit-c-tests unit-tests standalone-unit-tests pages-test integration-tests e2e-tests hyle-tests test-data-dirs build-capture test-capture test-single-capture debug-logs debug-clean deploy-wasm $(LIB_STD_TARGETS) $(LIB_AXIL_TARGETS) hyle-source hyle-bud axil-hyle qsys-lib noise-lib chunk-lib transp-lib pi-mm-zip nd-libs install install-libs install-jail print-prefix boundary-check check-makefiles doctor compile_commands.json new-mod test-mod test-fast test-integration test-wasm test-graphics test-nd-harvest test-seven-regression test-e2e restart npm-build-all npm-test-all stage-assets assets-sync seed-universe test-universe run-universe run-sector32 plant-art

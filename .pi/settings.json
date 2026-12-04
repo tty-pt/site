@@ -1,126 +1,44 @@
 {
-  "defaultProvider": "quest",
-  "defaultModel": "auto",
-  "retry": {
-    "enabled": true,
-    "maxRetries": 5,
-    "baseDelayMs": 2000,
-    "provider": {
-      "maxRetries": 5,
-      "maxRetryDelayMs": 30000
+  "lastChangelogVersion": "1.5.2",
+  "theme": "tokyo-night-storm-improved",
+  "defaultProvider": "auren",
+  "defaultModel": "fast",
+  "packages": [
+    "npm:pi-theme-tokyo-night-storm-improved",
+    "npm:pi-thinking-box",
+    "npm:@juicesharp/rpiv-todo",
+    "npm:@mazli/pi-worktree",
+    "npm:pi-subagents",
+    "npm:pi-background-tasks",
+    "npm:pi-thinking-header"
+  ],
+  "showHardwareCursor": false,
+  "subagents": {
+    "agentOverrides": {
+      "reviewer": {
+        "thinking": false
+      }
+    },
+    "agentOverridesByProvider": {
+      "auren": {
+        "reviewer": {
+          "model": "auren/fast",
+          "thinking": false
+        }
+      }
     }
   },
-  "compaction": {
-    "enabled": true,
-    "reserveTokens": 4096,
-    "keepRecentTokens": 20000
+  "terminal": {
+    "showTerminalProgress": false
   },
-  "pi-quest": {
-    "askTimeoutMs": 60000,
-    "depthCap": 3,
-    "strictMode": true,
-    "draftThresholds": {
-      "requirements": 2,
-      "evidence": 7
-    },
-    "bindings": {
-      "reviewRunner": {
-        "tool": "subagent"
-      }
-    },
-    "reviewPolicy": "balanced",
-    "modelAccuracy": {
-      "anthropic/claude-sonnet-5-5*": 0.95,
-      "openai/gpt-4o*": 0.92,
-      "antigravity/gemini-3.8-flash*": 0.85,
-      "local/qwen2.5-coder-32b": 0.75,
-      "local/qwen*0.5b*": 0.35,
-      "*": 0.75
-    },
-    "judgeFallback": "skip",
-    "roles": {
-      "reviewer": [
-        "antigravity/gemini-3.8-flash",
-        "antigravity/claude-sonnet-5-5",
-        "anthropic/claude-sonnet-5-5:low"
-      ],
-      "validator": [
-        "antigravity/gemini-3.8-flash",
-        "antigravity/claude-sonnet-5-5"
-      ]
-    },
-    "router": {
-      "enabled": true,
-      "provider": "quest",
-      "id": "auto",
-      "default": "antigravity/gemini-3.8-flash",
-      "direct": "antigravity/gemini-3.8-flash:low",
-      "cooldownMs": 900000,
-      "matrix": {
-        "drafting": {
-          "complex": [
-            "anthropic/claude-sonnet-5-5:high",
-            "antigravity/gemini-3.8-flash"
-          ],
-          "*": "antigravity/gemini-3.8-flash"
-        },
-        "implementing": "antigravity/gemini-3.8-flash",
-        "validating": "antigravity/gemini-3.8-flash"
-      }
-    },
-    "lintRules": [
-      {
-        "id": "no-ux-compile-branch",
-        "filePattern": "/ux/[^/]*\\.c$",
-        "excludeFilePattern": "site_ui\\.c$",
-        "linePattern": "^\\s*#\\s*(?:if|ifdef|elif)\\b|^\\s*#\\s*ifndef\\b",
-        "excludeLinePattern": "^\\s*#\\s*ifndef\\s+[A-Za-z0-9_]+_C\\b",
-        "message": "UX avoids compile-time branching: forbidden macro branch '{line}' in {file}. Use runtime state branching instead."
-      },
-      {
-        "id": "no-ux-compile-branch",
-        "filePattern": "site_ui\\.c$",
-        "linePattern": "^\\s*#\\s*(?:if|ifdef|elif)\\b|^\\s*#\\s*ifndef\\b",
-        "excludeLinePattern": "^\\s*#\\s*ifndef\\s+(?:[A-Za-z0-9_]+_C|__wasm__)\\b",
-        "message": "UX avoids compile-time branching: forbidden macro branch '{line}' in {file}. Use runtime state branching instead."
-      },
-      {
-        "id": "no-ux-engine-symbols",
-        "filePattern": "/ux/[^/]*\\.c$",
-        "linePattern": "\\b(?:corm_|source_|axil_|lemma_|hyle_source|XY_)",
-        "message": "Forbidden engine symbol in isomorphic UX: {file} cannot reference XY_/corm_/source_/axil_/lemma_/hyle_source."
-      },
-      {
-        "id": "no-cross-module-c-include",
-        "excludeFilePattern": "(?:site_ui|list)\\.c$",
-        "linePattern": "^\\s*#\\s*include\\s+[\"<].*?\\.c[\">]",
-        "message": "Forbidden #include '*.c' in {file}. Cross-module calls must use XY boundaries."
-      }
-    ],
-    "steeringPhrases": [
-      "go on",
-      "carry on",
-      "keep going",
-      "proceed",
-      "ship it",
-      "looks good",
-      "confirm",
-      "continua",
-      "vai em frente",
-      "avança",
-      "pode avançar"
-    ]
+  "tuiMode": "fullscreen",
+  "hideThinkingBlock": true,
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:pi-models\",\"scope\":\"user\"}": "0.2.9",
+    "{\"source\":\"npm:pi-vcc\",\"scope\":\"user\"}": "0.4.1",
+    "{\"source\":\"npm:@mazli/pi-worktree\",\"scope\":\"user\"}": "0.1.1",
+    "{\"source\":\"npm:pi-free\",\"scope\":\"user\"}": "2.9.0",
+    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.89.0"
   },
-  "pi-early-compact": {
-    "tiers": [
-      {
-        "upTo": 200000,
-        "pct": 80
-      },
-      {
-        "upTo": 1000000,
-        "pct": 50
-      }
-    ]
-  }
+  "useG1Credits": true
 }

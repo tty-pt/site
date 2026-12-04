@@ -1,0 +1,8 @@
+# Public tty.pt route smoke contract (tab-separated)
+# METHOD	PATH	EXPECTED_STATUS	BODY_REGEX
+GET	/	200	<title>tty\.pt</title>
+GET	/poem/	200	-
+GET	/song/	200	-
+GET	/grp/	200	-
+GET	/gig/	200	-
+GET	/software/	200	-

@@ -4,12 +4,14 @@
 #include <stdarg.h>
 
 #include <ttypt/axil.h>
-#include <ttypt/auth.h>
 #include <hyle-source/hyle_source.h>
 #include <hyle-bud/hyle-bud.h>
 #include <hyle/url.h>
 
-#include "../common/common.h"
+/* Bound XY context lives in source.c (one static struct xy_ctx per .so). */
+const char *source_pick_user(int fd);
+int source_pick_respond_json(int fd, int status, const char *json);
+int source_pick_can_read(int fd, const char *dataset, const char *item_id);
 
 #define PICK_MAX_OPTS 128
 #define PICK_MAX_SEL 256
@@ -34,7 +36,7 @@ static int pick_json_error(int fd, int status, const char *msg)
 {
 	char buf[512];
 	snprintf(buf, sizeof(buf), "{\"error\":\"%s\"}", msg ? msg : "Error");
-	return respond_json(fd, status, buf);
+	return source_pick_respond_json(fd, status, buf);
 }
 
 static char *pick_json_escape(const char *s)
@@ -64,7 +66,7 @@ static int pick_respond_jsonf(int fd, const char *fmt, ...)
 	va_start(ap, fmt);
 	vsnprintf(json, (size_t)needed + 1, fmt, ap);
 	va_end(ap);
-	respond_json(fd, 200, json);
+	source_pick_respond_json(fd, 200, json);
 	free(json);
 	return 1;
 }
@@ -93,7 +95,7 @@ static int pick_options_handler(int fd, char *body)
 	if (!dataset[0])
 		return pick_json_error(fd, 400, "Missing dataset");
 
-	const char *user = get_request_user(fd);
+	const char *user = source_pick_user(fd);
 	if (!user || !user[0])
 		return pick_json_error(fd, 401, "Unauthorized");
 
@@ -148,10 +150,37 @@ static int pick_options_handler(int fd, char *body)
 	nsel = hyle_source_resolve_tokens(
 	        dataset, sel_raw, sel, PICK_MAX_SEL, pick_sel_ids,
 	        pick_sel_labels);
+	{
+		int w = 0;
+		for (int i = 0; i < nsel; i++) {
+			if (source_pick_can_read(fd, dataset, sel[i].id)) {
+				if (w != i)
+					sel[w] = sel[i];
+				w++;
+			}
+		}
+		nsel = w;
+	}
 
 	nopts = hyle_source_resolve_options(
 	        dataset, q_buf, page, per_page, opts, PICK_MAX_OPTS, &total,
 	        pick_opt_ids, pick_opt_labels);
+	{
+		int w = 0;
+		int dropped = 0;
+		for (int i = 0; i < nopts; i++) {
+			if (source_pick_can_read(fd, dataset, opts[i].id)) {
+				if (w != i)
+					opts[w] = opts[i];
+				w++;
+			} else {
+				dropped++;
+			}
+		}
+		nopts = w;
+		if (dropped > 0)
+			total = (total > dropped) ? (total - dropped) : 0;
+	}
 
 	if (is_append) {
 		hyle_bud_picker_desc_t d;

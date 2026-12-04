@@ -1,0 +1,113 @@
+#ifndef INDEX_UX_LIST_LAYOUT_C
+#define INDEX_UX_LIST_LAYOUT_C
+
+static int idx_has_active_filter(const list_state_t *state)
+{
+	int i;
+
+	if (!state)
+		return 0;
+	if (list_has_query(state))
+		return 1;
+	for (i = 0; i < state->ncols; i++) {
+		if (state->cols[i].current[0])
+			return 1;
+	}
+	return 0;
+}
+
+static bud_node *idx_list_layout(const list_state_t *state)
+{
+	char path[256];
+	char title[128];
+	char href_buf[256];
+	bud_node *filter_wrap;
+	bud_node *form;
+	bud_node *add_btn;
+
+	filter_wrap = idx_filter_chrome(state);
+
+	bud_node *sort_hidden = NULL;
+	if (state->sort_field[0]) {
+		char sort_val[128];
+		snprintf(sort_val, sizeof(sort_val), "%s:%s",
+		         state->sort_field, state->sort_asc ? "asc" : "desc");
+		sort_hidden = <input type="hidden" name="sort" value={sort_val} />;
+	}
+
+	if (state->nids == 0) {
+		bud_node *clear_link = idx_has_active_filter(state)
+		        ? <a href="?" class="btn btn-sm hyle-empty-clear">{ui_t("Clear filters")}</a>
+		        : NULL;
+		form = (
+			<form method="get" action="" class="list-form">
+				{filter_wrap}
+				<div class="hyle-empty-state">
+					<p>{ui_t("No items found")}</p>
+					{clear_link}
+				</div>
+				{sort_hidden}
+			</form>
+		);
+	} else {
+		const char *col_keys[LIST_MAX_COLS];
+		const char *col_labels[LIST_MAX_COLS];
+		hyle_bud_row_action_t act;
+		bud_node *table;
+		bud_node *pagination;
+		int i;
+
+		for (i = 0; i < state->ncols && i < LIST_MAX_COLS; i++) {
+			col_keys[i] = state->cols[i].key;
+			col_labels[i] = ui_t(state->cols[i].label);
+		}
+
+		act.kind = HYLE_ROW_ACTION_LINK;
+		act.css_class = NULL;
+		act.label = NULL;
+		act.aria_base = ui_t("Open");
+		act.href_base = NULL;
+		act.form_id = NULL;
+		act.field_name = NULL;
+		table = hyle_bud_table_actions(
+		        col_keys, col_labels, state->ncols,
+		        (const char **)state->ids, state->nids,
+		        (const char **)state->values, state->module,
+		        state->sort_field, state->sort_asc, state->query,
+		        &act);
+		pagination = hyle_bud_pagination(
+		        state->page, state->per_page, state->total,
+		        state->nids, state->query);
+
+		form = (
+			<form method="get" action="" class="list-form">
+				{filter_wrap}
+				{table}
+				{pagination}
+				{sort_hidden}
+			</form>
+		);
+	}
+
+	snprintf(title, sizeof(title), "%ss", state->display_name);
+	if (title[0] >= 'a')
+		title[0] -= 32;
+	site_ui_collection_path(state->module, path, sizeof(path));
+
+	snprintf(href_buf, sizeof(href_buf), "/%s/add", state->module);
+	add_btn = state->username[0]
+	        ? <a href={href_buf} class="btn">{"+ "}{ui_t("Add")}</a>
+	        : NULL;
+
+	return site_ui_layout(
+	        ui_t(title), path, site_ui_module_icon(state->module),
+	        state->username, add_btn,
+	        <div class="center">{form}</div>);
+}
+
+static inline bud_node *idx_list_empty_layout(const list_state_t *state)
+{
+	return idx_list_layout(state);
+}
+
+#endif

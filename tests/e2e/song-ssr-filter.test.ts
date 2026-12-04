@@ -67,12 +67,12 @@ Deno.test("song list: filter by type and paginate across pages", async () => {
     await page.waitForURL(/type=comunhao/, { timeout: 10000 });
     await page.waitForSelector("tr.hyle-row-clickable", { timeout: 10000 });
 
-    // ---- Page 1 filtered: 10 rows, total < unfiltered ----
+    // ---- Page 1 filtered: 20 rows, total < unfiltered ----
     const rowsP1 = page.locator("tr.hyle-row-clickable");
     const countP1 = await rowsP1.count();
-    if (countP1 !== 10) {
+    if (countP1 !== 20) {
       throw new Error(
-        `Expected exactly 10 filtered rows on page 1, got ${countP1}`,
+        `Expected exactly 20 filtered rows on page 1, got ${countP1}`,
       );
     }
 
@@ -124,9 +124,9 @@ Deno.test("song list: filter by type and paginate across pages", async () => {
     if (countP2 === 0) {
       throw new Error("Expected at least 1 filtered row on page 2");
     }
-    if (countP2 > 10) {
+    if (countP2 > 20) {
       throw new Error(
-        `Expected at most 10 filtered rows on page 2, got ${countP2}`,
+        `Expected at most 20 filtered rows on page 2, got ${countP2}`,
       );
     }
 

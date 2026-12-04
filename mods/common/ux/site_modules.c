@@ -6,19 +6,22 @@
  * copyright notice and this permission notice appear in all copies.
  */
 
-#include <ttypt/qsys_wasm.h>
+#include <ttypt/stele_wasm.h>
 
-extern const qsys_module_ops_t qsys_mod_site_chrome;
-extern const qsys_module_ops_t qsys_mod_song_detail;
-extern const qsys_module_ops_t qsys_mod_gig_detail;
-extern const qsys_module_ops_t qsys_mod_list_fe;
-extern const qsys_module_ops_t qsys_mod_chat_fe;
+extern const stl_module_ops_t stl_mod_site_chrome;
+extern const stl_module_ops_t stl_mod_song_detail;
+extern const stl_module_ops_t stl_mod_gig_detail;
+extern const stl_module_ops_t stl_mod_list_fe;
+extern const stl_module_ops_t stl_mod_chat;
+extern const stl_module_ops_t stl_mod_resume;
 
-const qsys_module_ops_t *g_site_modules[] = {
-	&qsys_mod_site_chrome,
-	&qsys_mod_song_detail,
-	&qsys_mod_gig_detail,
-	&qsys_mod_list_fe,
-	&qsys_mod_chat_fe,
+const stl_module_ops_t *g_stl_modules[] = {
+	&stl_mod_site_chrome,
+	&stl_mod_song_detail,
+	&stl_mod_gig_detail,
+	&stl_mod_list_fe,
+	&stl_mod_chat,
+	&stl_mod_resume,
 	NULL
 };
+

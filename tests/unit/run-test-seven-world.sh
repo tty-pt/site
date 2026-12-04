@@ -1,9 +1,4 @@
 #!/bin/sh
 set -eu
-REPO_ROOT="$(pwd)"
-out="$(mktemp -d)"
-trap 'rm -rf "$out"' EXIT HUP INT TERM
-gcc -Wall -Wextra -Werror -O1 \
-    -I"$REPO_ROOT/external/nd-seven/include" \
-    -o "$out/test_seven_world" tests/unit/test_seven_world.c
-"$out/test_seven_world"
+. "$(dirname "$0")/common.sh"
+unit_run_nd_seven_test tests/unit/test_seven_world.c "-Wall -Wextra -Werror -O1" "-lxxhash -lm -lpthread"

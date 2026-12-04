@@ -16,6 +16,7 @@ make compile_commands.json# generate LSP compilation database for clangd / IDEs
 make new-mod NAME=xyz DISPLAY="Xyz" # scaffold complete CRUD module in 1 second
 make test-mod MOD=song    # run targeted test suite for a specific module
 make test-fast            # run standalone unit + matrix + pages smoke tests
+make test-wasm            # run all 12 @tty-pt/* npm packages and ~/duna test suite
 make test-e2e FILE=...    # run targeted e2e test with auto-server
 make install-libs         # install libs + axil into $PREFIX (SUDO=doas/sudo)
 make lint                 # clang-tidy (max 4 indent levels enforced)
@@ -53,13 +54,18 @@ each module `Makefile` as explicit fallback. The `$(WASM_PATH)/%.wasm` rule depe
 `$($*-src)` + `$(WASM_COMMON_SRC)` via `.d` includes, so editing `filter.c`/`site_ui.c`
 rebuilds dependent WASMs automatically.
 
+For external standalone libraries (`external/*/`), `external/libstele/mk/include.mk` provides the
+centralized `make wasm` rule. It automatically applies standardized flags (`-ffreestanding -flto -O3 -D__wasm__ -fvisibility=hidden`),
+extracts symbols marked with `ISO_EXPORT` or `ISO_EXPORT_AS` from C sources, and runs `wasm-opt -O3`
+post-link optimization (reducing binary sizes by 15%–30%).
+
 The `make` probe still skips wasm silently if no WASI clang is available
 (silent 404 → pure SSR; harmless).
 
 ## Portable `make` / `bmake`
 
 Site `make` is **GNU make** (Linux). `external/*` libs use
-`$(HOME)/mk/portable.mk` which is BSD/`bmake` portable for `SYS`/`SO` detection.
+`external/libstele/mk/portable.mk` (also installed to `$(PREFIX)/share/ttypt/mk/portable.mk`) which is BSD/`bmake` portable for `SYS`/`SO` detection.
 `build.mk` itself is GNU (`ifeq`, `!=`, pattern rules); `bmake -C mods/core`
 will error on `ifeq` — use `make` for the site, `bmake` only for the
 external libs if needed.
@@ -74,12 +80,12 @@ defaults to `all: dirs $(TARGET) $(WASM_TARGETS)`. `VERSION_GEN`
 
 `PROFILE` (`dev` default, `release` → `-O2 -DNDEBUG`) in `Makefile:8` + `build.mk:22` (`CFLAGS` + `WASM_CFLAGS`). `make PROFILE=release`. Top-level `make all` bootstraps `external/liblemma`, `hyle`, `hyle-source`, `bud`, `hyle-bud`, `axil`, `corm`, `libxylem` (`axil-lib`/`corm-lib`/`xylem-lib`) before `mods`. Deploy uses allowlist `Makefile:173 PROD_ASSETS`.
 
-WASM allowlist `scripts/wasm-allowed-imports.lst` (`env.bud_host_*`) wired via `build.mk:37 WASM_LDFLAGS += -Wl,--allow-undefined-file=...` and enforced by `scripts/check-wasm-imports.sh` (blocking in `make all`).
+WASM import boundary is enforced by `scripts/check-wasm-imports.sh` (blocking in `make all`).
 
 ## CSS cache bust
 
 `mods/common/ux/version.gen.h` is content-hashed from `htdocs/styles.css` +
-`hyle.css` + `bud-client.js` + `bud-hydrate.js` + `hyle-fragments.js` via
+`hyle.css` + `stele-client.js` + `bud-hydrate.js` + `hyle-fragments.js` via
 `scripts/gen-asset-version.sh` (separate hashes for CSS, client, and fragments). 
 `mods/common/ux/site_page.c:108` includes it via `__has_include` fallback
 (`SITE_CSS_V`/`SITE_CLIENT_V`/`SITE_FRAGMENTS_V`). Editing CSS/JS updates the hash on next
@@ -103,7 +109,7 @@ Source of truth for the hash: run `sh scripts/gen-asset-version.sh && cat mods/c
 - Start: `axil -C /home/quirinpa/site -p 8080 -d -m mods/core/core` or `AUTH_SKIP_CONFIRM=1 make watch`. The
   `-m mods/core/core` flag is **required** — without it no handlers register.
 - C frontend and module changes need module rebuild **+ server restart** to take effect. If `axil` is already running when `.so` files are recompiled, kill the existing process (`ps aux | grep axil`, `kill -9 <pid>`) so `dlopen` loads the new binary objects.
-- When adding shared component libraries (like `libhyle-bud.so`), ensure native dependencies (e.g. `-ljson-c`) are listed in `LDLIBS` in `Makefile` so dynamic linking resolves all symbols cleanly upon startup (`ldd libhyle-bud.so`).
+- When adding shared component libraries (like `libhyle-bud.so`), ensure native dependencies (e.g. `-lstele`) are listed in `LDLIBS` in `Makefile` so dynamic linking resolves all symbols cleanly upon startup (`ldd libhyle-bud.so`).
 - Chroot prerequisites (`sh` + man toolchain + libs):
 
 ```bash
@@ -157,9 +163,9 @@ scripts/check-no-tree-rpath.sh`, wired into `boundary-check`, fails the build
 if one appears or if a shipped `.so` records a tree `DT_RUNPATH`), and **no
 `LD_LIBRARY_PATH`** in `start.sh` or `scripts/run-with-server.sh`. Modules link
 plain `-lhyle-bud -ltransp …` against the default system search path;
-`external/mk/portable.mk:16-29` picks that directory (`/usr` on Linux,
+`external/libstele/mk/portable.mk` picks that directory (`/usr` on Linux,
 `/usr/local` on OpenBSD), and `make install-libs` asks each package's own
-`install` target (from `external/mk/include.mk`) to publish there — libs, the
+`install` target (from `external/libstele/mk/include.mk`) to publish there — libs, the
 bare-soname aliases `xy_load()` addresses, headers and the `axil` binary.
 
 So the file the link inspects, the file the loader maps, the file

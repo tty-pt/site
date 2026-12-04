@@ -12,7 +12,16 @@ static const i18n_entry_t software_dict[] = {
 	{ "License", "Licença" },
 	{ "Category", "Categoria" },
 	{ "Maintainer", "Responsável" },
-	{ "Documentation", "Documentação" }
+	{ "Documentation", "Documentação" },
+	{ "Manual Pages", "Páginas de Manual" },
+	{ "Raw", "Original" },
+	{ "Overview", "Visão Geral" },
+	{ "Featured", "Destaques" },
+	{ "All", "Todos" },
+	{ "Distributed via Bark", "Distribuído via Bark" },
+	{ "Publisher Portal", "Portal de Publishers" },
+	{ "Ethical Covenant", "Compromisso Ético" },
+	{ "Pure-C libraries, tools & docs", "Bibliotecas, ferramentas e docs em C puro" }
 };
 
 #define SOFTWARE_DICT_COUNT (sizeof(software_dict) / sizeof(software_dict[0]))

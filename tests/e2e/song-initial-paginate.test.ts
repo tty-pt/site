@@ -33,9 +33,9 @@ Deno.test("song list: initial page shows 10 rows with pagination", async () => {
     const rows = page.locator("tr.hyle-row-clickable");
     const count = await rows.count();
 
-    if (count !== 10) {
+    if (count !== 20) {
       throw new Error(
-        `Expected exactly 10 song rows on initial page, got ${count}`,
+        `Expected exactly 20 song rows on initial page, got ${count}`,
       );
     }
 
@@ -76,9 +76,9 @@ Deno.test("song list: initial page shows 10 rows with pagination", async () => {
 
     const rows2 = page.locator("tr.hyle-row-clickable");
     const count2 = await rows2.count();
-    if (count2 !== 10) {
+    if (count2 !== 20) {
       throw new Error(
-        `Expected exactly 10 song rows on page 2, got ${count2}`,
+        `Expected exactly 20 song rows on page 2, got ${count2}`,
       );
     }
 

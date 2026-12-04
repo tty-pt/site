@@ -130,6 +130,28 @@ nd_seed_state_from_data(nd_client_state_t *st)
 	}
 }
 
+static int
+qs_get_double(const char *qs, const char *key, double *out)
+{
+	size_t klen = strlen(key);
+	const char *p = qs;
+	while (p && *p) {
+		if (strncmp(p, key, klen) == 0 && p[klen] == '=') {
+			char *end = NULL;
+			double v = strtod(p + klen + 1, &end);
+			if (end && end != p + klen + 1) {
+				*out = v;
+				return 1;
+			}
+			return 0;
+		}
+		p = strchr(p, '&');
+		if (p)
+			p++;
+	}
+	return 0;
+}
+
 XY_IMPL(int, nd_ssr_respond, socket_t, fd)
 {
 	char user[ENV_VALUE_LEN] = {0};
@@ -154,16 +176,58 @@ XY_IMPL(int, nd_ssr_respond, socket_t, fd)
 	}
 	nd_seed_state_from_data(&st);
 
+	char qs[1024] = {0};
+	axil_env_get(fd, qs, sizeof(qs), "QUERY_STRING");
+	if (strstr(qs, "layout=hybrid"))
+		st.layout_mode = ND_LAYOUT_STANDARD_HYBRID;
+	if (strstr(qs, "stage=tty"))
+		strncpy(st.preferred_driver, "tty", sizeof(st.preferred_driver) - 1);
+	if (strstr(qs, "stage=seven") || strstr(qs, "driver=seven") || strstr(qs, "stage=lamina-seven")) {
+		strncpy(st.preferred_driver, "lamina-seven", sizeof(st.preferred_driver) - 1);
+		strncpy(st.preferred_map_driver, "lamina", sizeof(st.preferred_map_driver) - 1);
+		st.layout_mode = ND_LAYOUT_GAME_2D;
+	}
+
 	size_t json_cap = 16384;
 	char *state_json = malloc(json_cap);
 	if (!state_json)
 		return -1;
 	nd_state_serialize(&st, state_json, json_cap);
 
+	/* Forward optional camera/time/telemetry query overrides into bud-state JSON */
+	{
+		char extra[256] = {0};
+		size_t elen = 0;
+		double v = 0.0;
+		if (qs_get_double(qs, "zoom", &v) && v > 0.0)
+			elen += (size_t)snprintf(extra + elen, sizeof(extra) - elen,
+			                         ",\"zoom_micro\":%lld", (long long)(v * 1e6 + 0.5));
+		if (qs_get_double(qs, "yaw", &v))
+			elen += (size_t)snprintf(extra + elen, sizeof(extra) - elen,
+			                         ",\"cam_yaw_mdeg\":%lld", (long long)(v * 1000.0));
+		if (qs_get_double(qs, "pitch", &v))
+			elen += (size_t)snprintf(extra + elen, sizeof(extra) - elen,
+			                         ",\"cam_pitch_mdeg\":%lld", (long long)(v * 1000.0));
+		if (qs_get_double(qs, "freeze_time", &v) && v >= 0.0)
+			elen += (size_t)snprintf(extra + elen, sizeof(extra) - elen,
+			                         ",\"freeze_time_ms\":%lld", (long long)(v * 1000.0 + 0.5));
+		if (qs_get_double(qs, "telemetry", &v) && v != 0.0)
+			elen += (size_t)snprintf(extra + elen, sizeof(extra) - elen,
+			                         ",\"telemetry_on\":1");
+		if (elen > 0) {
+			size_t slen = strlen(state_json);
+			if (slen > 1 && state_json[slen - 1] == '}' && slen + elen + 1 < json_cap) {
+				memcpy(state_json + slen - 1, extra, elen);
+				state_json[slen - 1 + elen] = '}';
+				state_json[slen + elen] = '\0';
+			}
+		}
+	}
+
 	char *extra_head = NULL;
 	if (asprintf(&extra_head,
 		"<link rel=\"stylesheet\" href=\"/nd.css\">\n"
-		"<script type=\"application/json\" id=\"bud-state\">%s</script>\n",
+		"<script type=\"application/json\" id=\"bud-state\" data-state=\"1\">%s</script>\n",
 		state_json) < 0 || !extra_head)
 	{
 		free(state_json);

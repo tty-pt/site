@@ -3,21 +3,100 @@ name: CI
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Initialize public submodules
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update --init --depth 1
       - name: Install dependencies
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang build-essential python3 python3-pip
-      - name: Start site
+          sudo apt-get install -y \
+            clang lld build-essential bmake pkg-config python3 curl netcat-openbsd \
+            wasi-libc wabt doxygen \
+            libxxhash-dev libssl-dev libzstd-dev zlib1g-dev libpng-dev libfreetype-dev \
+            libgl-dev libglew-dev libglfw3-dev libegl-dev libx11-dev libcrypt-dev
+          CLANG_MAJ=$(clang --version | sed -nE 's/.*version ([0-9]+)\..*/\1/p' | head -n1)
+          sudo apt-get install -y "libclang-rt-${CLANG_MAJ}-dev-wasm32" 2>/dev/null \
+            || sudo apt-get install -y 'libclang-rt-*-dev-wasm32' || true
+      - name: Build and install core libraries
         run: |
-          AUTH_SKIP_CONFIRM=1 ./start.sh &
-          sleep 1
+          make BUSINESS=0 stage-assets \
+            stele-lib corm-lib xylem-lib lemma-lib joint-lib islet-lib \
+            chaff-lib areole-lib corolla-lib sepal-lib hyle-lib pitch-lib bud-lib lamina-lib \
+            hyle-source hyle-bud axil-lib axil-auth-lib axil-hyle axil-tty-lib \
+            axil-nd-lib nd-libs
+          sudo make PREFIX=/usr install-libs
+          sudo ldconfig
+      - name: Build site modules, WASM, and native apps
+        run: make BUSINESS=0 all
       - name: Run test suite
-        run: AUTH_SKIP_CONFIRM=1 make test
+        run: |
+          sh scripts/check-makefiles.sh --require-bmake --no-business
+          AUTH_SKIP_CONFIRM=1 make BUSINESS=0 boundary-check unit-c-tests unit-tests
+          AUTH_SKIP_CONFIRM=1 ./scripts/run-with-server.sh sh -c '
+            set -e
+            for s in 10-pages-render.sh 25-list-metadata.sh 26-binary-table-streaming.sh 27-column-sorting.sh 40-traversal.sh 50-pickers.sh; do
+              sh "tests/pages/$s"
+            done
+            for t in 01-auth-poem-flow.sh 02-poem-listing-update.sh 03-generic-json.sh 04-source-crud.sh 05-home-module-buttons.sh; do
+              "tests/integration/$t"
+            done
+          '
+
+  publish-in-tree-docs:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Checkout tty-pt/ci
+        uses: actions/checkout@v4
+        with:
+          repository: tty-pt/ci
+          ref: main
+          path: .ci
+      - name: Install doxygen
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y doxygen curl
+      - name: Publish in-tree software docs
+        env:
+          HOST: ${{ secrets.HOST || secrets.OPENBSD_HOST }}
+          USER: ${{ secrets.USER || secrets.OPENBSD_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY || secrets.OPENBSD_SSH_KEY }}
+          SOFTWARE_RELOAD_TOKEN: ${{ secrets.SOFTWARE_RELOAD_TOKEN || '' }}
+        run: |
+          set -eu
+          if [ -z "$HOST" ] || [ -z "$USER" ]; then
+            echo "HOST/USER secrets not configured; skipping remote in-tree docs publish."
+            exit 0
+          fi
+          for dir in external/*; do
+            [ -d "$dir" ] || continue
+            [ -e "$dir/.git" ] && continue
+            [ -f "$dir/.ttypt-docs" ] || continue
+            sh .ci/scripts/publish-software-docs.sh --src "$dir"
+          done
+
+  mobile:
+    uses: tty-pt/ci/.github/workflows/all-in-one.yml@main
+    with:
+      name: site
+      publish_to: "android,ios"
+      run_tests: false
+      run_publish: false
+      publish_npm: false
+      publish_docs: false
+    secrets: inherit

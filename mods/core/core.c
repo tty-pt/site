@@ -137,8 +137,10 @@ void xy_install(void)
 	if (!source_ok)
 		fprintf(stderr, "warning: source module failed to load\n");
 
-	if (common_ok && source_ok)
+	if (common_ok && source_ok) {
 		load_modules_from_file("./mods.load");
+		load_modules_from_file("./.business/mods.load");
+	}
 
 	axil_register_handler("GET:/sb", gig_redirect_handler);
 	axil_register_handler("GET:/sb/*", gig_redirect_handler);

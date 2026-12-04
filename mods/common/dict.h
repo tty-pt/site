@@ -21,6 +21,7 @@ static const i18n_entry_t common_dict[] = {
 	{ "Category", "Categoria" },
 	{ "Clear", "Limpar" },
 	{ "Clear all", "Limpar tudo" },
+	{ "Clear filters", "Limpar filtros" },
 	{ "Close Menu", "Fechar menu" },
 	{ "Custom", "Personalizado" },
 	{ "Date", "Data" },

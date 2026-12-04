@@ -1,0 +1,165 @@
+#ifndef CHAT_UI_C
+#define CHAT_UI_C
+
+#include "site_cx.h"
+#include "chat_ui.h"
+
+static bud_node *render_msg(const chat_msg_t *msg)
+{
+	int is_user = (strcmp(msg->role, "user") == 0);
+	const char *role_class = is_user ? "msg-user" : "msg-assistant";
+	const char *role_label = is_user ? "You" : "Assistant";
+	char cls[64];
+	snprintf(cls, sizeof(cls), "chat-msg %s", role_class);
+
+	return (
+		<div class={cls}>
+			<div class="chat-msg-header">{role_label}</div>
+			<div class="chat-msg-body">{msg->content}</div>
+		</div>
+	);
+}
+
+bud_node *chat_ui_render_view(const chat_state_t *st)
+{
+	/* Build message list */
+	bud_node *msg_list = NULL;
+	if (st->msg_count > 0 || st->streaming) {
+		msg_list = bud_fragment();
+		for (size_t i = 0; i < st->msg_count; i++)
+			bud_append(msg_list, render_msg(&st->msgs[i]));
+
+		if (st->streaming) {
+			bud_append(
+			        msg_list,
+			        <div class="chat-msg msg-assistant streaming">
+			                <div class="chat-msg-header">
+			                        Assistant
+			                </div>
+			                <div class="chat-msg-body">
+			                        {st->current_response}
+			                        <span class="chat-cursor" />
+			                </div>
+			        </div>);
+		}
+	} else {
+		msg_list = (
+			<div class="chat-empty-state">
+				<p class="chat-empty-title">Private in-browser inference</p>
+				<p class="chat-empty-sub">Weights download directly from Hugging Face and stay cached in your browser. Ask anything or pick a prompt below.</p>
+			</div>
+		);
+	}
+
+	/* Build runtime status badge */
+	const char *badge_class = st->webgpu_available
+	        ? "chat-badge badge-gpu-on"
+	        : "chat-badge badge-gpu-wait";
+	const char *badge_text = st->webgpu_available
+	        ? "WebAssembly Active"
+	        : "Loading Model...";
+
+	/* Model option selection state */
+	const char *sel_lfm350 = (!st->model[0] || strcmp(st->model, "lfm2-350m") == 0) ? "" : NULL;
+	const char *sel_lfm700 = (strcmp(st->model, "lfm2-700m") == 0) ? "" : NULL;
+	const char *sel_qwen = (strcmp(st->model, "qwen") == 0) ? "" : NULL;
+
+	/* Progress bar if downloading */
+	bud_node *progress_node = NULL;
+	if (!st->cached) {
+		char pct_buf[32];
+		char style_buf[64];
+		snprintf(pct_buf, sizeof(pct_buf), "%d%%", st->percent);
+		snprintf(style_buf, sizeof(style_buf), "width: %s;", pct_buf);
+		progress_node = (
+			<div class="chat-progress-box">
+				<div class="chat-progress-head">
+					<span class="chat-progress-label">Preparing model weights...</span>
+					<span class="chat-progress-pct">{pct_buf}</span>
+				</div>
+				<div class="chat-progress-bar">
+					<div class="chat-progress-fill" style={style_buf} />
+				</div>
+			</div>
+		);
+	} else {
+		progress_node = (
+			<div class="chat-cache-pill">
+				<span class="cache-dot" />
+				<span>Model cached locally in browser storage</span>
+			</div>
+		);
+	}
+
+	return (
+		<div class="chat-container">
+			<div class="chat-header">
+				<div class="chat-title-row">
+					<div class="chat-title-group">
+						<h1>Chat</h1>
+						<span class="chat-subtitle">Local llama.cpp in WebAssembly</span>
+					</div>
+					<span class={badge_class}>
+						<span class="chat-badge-dot" />
+						<span class="chat-badge-text">{badge_text}</span>
+					</span>
+				</div>
+				<div class="chat-controls-row">
+					<div class="chat-model-bar">
+						<label for="chat-model-select">Model</label>
+						<select id="chat-model-select" class="chat-select">
+							<option value="lfm2-350m" selected={sel_lfm350}>
+								LFM2-350M (218 MB — Fast & Smart)
+							</option>
+							<option value="lfm2-700m" selected={sel_lfm700}>
+								LFM2-700M (446 MB — Higher Quality)
+							</option>
+							<option value="qwen" selected={sel_qwen}>
+								Qwen2.5-0.5B-Instruct (468 MB)
+							</option>
+						</select>
+					</div>
+					<button type="button" id="chat-clear-btn" class="chat-clear-btn">
+						New chat
+					</button>
+				</div>
+				{progress_node}
+			</div>
+			<div class="chat-viewport">
+				{msg_list}
+			</div>
+			<form class="chat-input-bar horizontal" id="chat-form" method="POST" action="/chat/prompt">
+				<input
+					type="text"
+					id="chat-input"
+					name="prompt"
+					placeholder="Ask anything..."
+					autocomplete="off"
+				/>
+				<button type="submit" id="chat-submit-btn" class="chat-submit-btn">
+					Send
+				</button>
+			</form>
+			<div class="chat-quick-prompts">
+				<span class="quick-label">Try:</span>
+				<button
+					type="button"
+					class="btn-chip"
+					data-prompt="Explain pointers in C in 5 words."
+				>Pointers in C</button>
+				<button
+					type="button"
+					class="btn-chip"
+					data-prompt="What is the benefit of isomorphic WebAssembly?"
+				>Isomorphic WASM</button>
+				<button
+					type="button"
+					class="btn-chip"
+					data-prompt="Write a short haiku about Linux."
+				>Linux Haiku</button>
+			</div>
+		</div>
+	);
+}
+
+#endif /* CHAT_UI_C */

@@ -19,6 +19,14 @@ typedef struct {
 	char owner[32];
 } software_cache_t;
 
+#define SOFTWARE_MAX_DOCS 128
+
+typedef struct {
+	char name[128];   /* filename in docs/ or man/, e.g. "mm.h.3" or "guide.md" */
+	char label[128];  /* display label, e.g. "mm.h(3)" or "guide" */
+	char section[16]; /* man section e.g. "3", "10", or "" for markdown docs */
+} software_doc_entry_t;
+
 /* ── Software record fields ────────────────────────────────────── */
 
 static const hyle_schema_desc_t software_fields[] = {
@@ -35,25 +43,5 @@ static const hyle_schema_desc_t software_fields[] = {
 };
 
 #define SOFTWARE_FIELD_COUNT (sizeof(software_fields) / sizeof(software_fields[0]) - 1)
-
-#ifndef __wasm__
-static const source_list_field_t software_list_fields[] = {
-	{ "title", "Software" },
-	{ "category", "Category" },
-	{ "version", "Version" },
-	{ "summary", "Summary" },
-	{ "owner", "Maintainer" },
-};
-
-static const source_list_view_t software_list_view = {
-	"software",
-	software_list_fields,
-	sizeof(software_list_fields) / sizeof(software_list_fields[0]),
-	NULL,
-	NULL,
-	NULL,
-	NULL,
-};
-#endif
 
 #endif /* SOFTWARE_FIELDS_H */

@@ -18,8 +18,52 @@
 
 void source_install_pick_routes(void);
 
+const char *source_pick_user(int fd)
+{
+	return get_request_user(fd);
+}
+
+int source_pick_respond_json(int fd, int status, const char *json)
+{
+	return respond_json(fd, status, json);
+}
+
+static int source_item_can_read_filter(
+        int fd, const char *dataset_id, const char *items_path,
+        const char *item_id, const char *username, void *user_data)
+{
+	char doc_root[256] = { 0 };
+	const char *root;
+	char item_dir[PATH_MAX];
+	struct stat st;
+
+	(void)dataset_id;
+	(void)user_data;
+	if (!items_path || !items_path[0] || !item_id || !item_id[0])
+		return 1;
+	root = resolve_doc_root(fd, doc_root, sizeof(doc_root));
+	if (snprintf(item_dir, sizeof(item_dir), "%s/%s/%s",
+	             root, items_path, item_id) >= (int)sizeof(item_dir))
+		return 0;
+	if (stat(item_dir, &st) != 0 || !S_ISDIR(st.st_mode))
+		return 1;
+	return item_can_read(item_dir, username ? username : "");
+}
+
+int source_pick_can_read(int fd, const char *dataset, const char *item_id)
+{
+	const hyle_source_def_t *def = hyle_source_find(dataset);
+	const char *user;
+	if (!def || !def->items_path || !def->items_path[0])
+		return 1;
+	user = get_request_user(fd);
+	return source_item_can_read_filter(
+	        fd, def->id, def->items_path, item_id, user ? user : "", NULL);
+}
+
 void source_install_routes(void)
 {
+	axil_hyle_set_item_read_filter(source_item_can_read_filter, NULL);
 	axil_hyle_install_routes();
 	source_install_pick_routes();
 }
@@ -91,7 +135,10 @@ XY_IMPL(int, source_clear_inverse_refs,
 XY_IMPL(int, source_refresh_row,
 	int, fd, const char *, dataset_id, const char *, id)
 {
-	return hyle_source_refresh_row(fd, dataset_id, id);
+	int rc = hyle_source_refresh_row(fd, dataset_id, id);
+	if (rc == 0)
+		hyle_source_cache_invalidate(dataset_id);
+	return rc;
 }
 
 static int
@@ -296,20 +343,20 @@ XY_IMPL(int, source_build_state_json,
 	const char *, dataset_id,
 	const char *, item_id,
 	const source_state_field_t *, specs,
-	json_object **, out)
+	stl_json_t **, out)
 {
 	return hyle_source_build_state_json(dataset_id, item_id, specs, out);
 }
 
 XY_IMPL(int, source_state_overlay,
-	json_object *, jo,
+	stl_json_t *, jo,
 	const source_state_kv_t *, kvs)
 {
 	return hyle_source_state_overlay(jo, kvs);
 }
 
 XY_IMPL(int, source_overlay_from_desc,
-	json_object *, jo,
+	stl_json_t *, jo,
 	const void *, state,
 	const source_desc_t *, fields,
 	int, int_kind,
@@ -319,7 +366,7 @@ XY_IMPL(int, source_overlay_from_desc,
 	        jo, state, fields, int_kind, str_kind);
 }
 
-XY_IMPL(json_object *, source_overlay_array,
+XY_IMPL(stl_json_t *, source_overlay_array,
     const void *, items, int, count, size_t, elem_size,
     const source_desc_t *, fields,
     int, int_kind, int, str_kind)
@@ -338,13 +385,13 @@ XY_IMPL(int, source_respond_page_state,
     void *, custom_overlay_fn_ptr,
     void *, user_data)
 {
-	void (*custom_overlay_fn)(struct json_object *, void *) =
+	void (*custom_overlay_fn)(struct stl_json *, void *) =
 	        custom_overlay_fn_ptr;
-	json_object *jo = NULL;
+	stl_json_t *jo = NULL;
 	int rc = source_build_state_json(dataset_id, item_id, specs, &jo);
 	if (rc != 0 || !jo) {
 		if (jo)
-			json_object_put(jo);
+			stl_json_free(jo);
 		return respond_error(fd, 404, "Not found");
 	}
 
@@ -357,9 +404,8 @@ XY_IMPL(int, source_respond_page_state,
 		custom_overlay_fn(jo, user_data);
 	}
 
-	const char *json_str = json_object_to_json_string_ext(jo, 0);
-	char *json = strdup(json_str ? json_str : "{}");
-	json_object_put(jo);
+	char *json = stl_json_stringify_ext(jo, STL_JSON_PLAIN);
+	stl_json_free(jo);
 
 	if (!json)
 		return respond_error(fd, 500, "OOM");

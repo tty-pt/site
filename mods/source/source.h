@@ -54,12 +54,12 @@ XY_DECL(int, source_build_state_json,
     const char *, dataset_id,
     const char *, item_id,
     const source_state_field_t *, specs,
-    json_object **, out);
+    stl_json_t **, out);
 XY_DECL(int, source_state_overlay,
-    json_object *, jo,
+    stl_json_t *, jo,
     const source_state_kv_t *, kvs);
 XY_DECL(int, source_overlay_from_desc,
-    json_object *, jo,
+    stl_json_t *, jo,
     const void *, state,
     const source_desc_t *, fields,
     int, int_kind,
@@ -73,7 +73,7 @@ XY_DECL(int, source_respond_page_state,
     const source_desc_t *, overlay_fields,
     void *, custom_overlay_fn,
     void *, user_data);
-XY_DECL(json_object *, source_overlay_array,
+XY_DECL(stl_json_t *, source_overlay_array,
     const void *, items, int, count, size_t, elem_size,
     const source_desc_t *, fields,
     int, int_kind, int, str_kind);

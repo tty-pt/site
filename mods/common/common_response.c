@@ -16,21 +16,152 @@
 #include "../mpfd/mpfd.h"
 #include "../auth/auth.h"
 
+static int s_csp_img_fd = -1;
+static char s_csp_img_extra[128] = { 0 };
+static int s_csp_connect_fd = -1;
+static char s_csp_connect_extra[512] = { 0 };
+
+static int is_safe_csp_origin(const char *s)
+{
+	if (!s || strncmp(s, "https://", 8) != 0)
+		return 0;
+	size_t len = strlen(s);
+	if (len <= 8 || len >= sizeof(s_csp_img_extra))
+		return 0;
+	for (size_t i = 8; i < len; i++) {
+		unsigned char c = (unsigned char)s[i];
+		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+		      (c >= '0' && c <= '9') || c == '.' || c == '-' || c == ':'))
+			return 0;
+	}
+	return 1;
+}
+
+static int is_safe_csp_connect_list(const char *s)
+{
+	if (!s || !s[0])
+		return 0;
+	size_t len = strlen(s);
+	if (len >= sizeof(s_csp_connect_extra))
+		return 0;
+	const char *p = s;
+	int count = 0;
+	while (*p) {
+		while (*p == ' ')
+			p++;
+		if (!*p)
+			break;
+		if (strncmp(p, "https://", 8) == 0) {
+			p += 8;
+			size_t host_len = 0;
+			if (p[0] == '*' && p[1] == '.') {
+				p += 2;
+			}
+			while (*p && *p != ' ') {
+				unsigned char c = (unsigned char)*p;
+				if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+				      (c >= '0' && c <= '9') || c == '.' || c == '-' || c == ':'))
+					return 0;
+				p++;
+				host_len++;
+			}
+			if (host_len == 0)
+				return 0;
+		} else if (strncmp(p, "http://localhost", 16) == 0 ||
+		           strncmp(p, "http://127.0.0.1", 16) == 0) {
+			p += 16;
+			if (*p == ':') {
+				p++;
+				if (*p == '*') {
+					p++;
+				} else {
+					size_t dlen = 0;
+					while (*p >= '0' && *p <= '9') {
+						p++;
+						dlen++;
+					}
+					if (dlen == 0 || dlen > 5)
+						return 0;
+				}
+			}
+			if (*p && *p != ' ')
+				return 0;
+		} else {
+			return 0;
+		}
+		count++;
+	}
+	return count > 0;
+}
+
+XY_IMPL(int, respond_allow_img_src, int, fd, const char *, extra_img_src)
+{
+	if (fd >= 0 && is_safe_csp_origin(extra_img_src)) {
+		s_csp_img_fd = fd;
+		snprintf(s_csp_img_extra, sizeof(s_csp_img_extra), "%s", extra_img_src);
+		return 0;
+	}
+	s_csp_img_fd = -1;
+	s_csp_img_extra[0] = '\0';
+	return -1;
+}
+
+XY_IMPL(int, respond_allow_connect_src, int, fd, const char *, extra_connect_src)
+{
+	if (fd >= 0 && is_safe_csp_connect_list(extra_connect_src)) {
+		s_csp_connect_fd = fd;
+		snprintf(s_csp_connect_extra, sizeof(s_csp_connect_extra), "%s",
+		         extra_connect_src);
+		return 0;
+	}
+	s_csp_connect_fd = -1;
+	s_csp_connect_extra[0] = '\0';
+	return -1;
+}
+
 static void set_html_security_headers(int fd)
 {
+	char csp[1024];
+	const char *img_sp = (s_csp_img_fd == fd && s_csp_img_extra[0]) ? " " : "";
+	const char *img_val = (s_csp_img_fd == fd && s_csp_img_extra[0])
+	                      ? s_csp_img_extra : "";
+	int has_conn = (s_csp_connect_fd == fd && s_csp_connect_extra[0]);
+
 	axil_header_set(fd, "X-Content-Type-Options", "nosniff");
 	axil_header_set(fd, "X-Frame-Options", "DENY");
 	axil_header_set(
 	        fd, "Referrer-Policy", "strict-origin-when-cross-origin");
-	axil_header_set(
-	        fd, "Content-Security-Policy",
-	        "default-src 'self'; "
-	        "script-src 'self' 'wasm-unsafe-eval'; "
-	        "style-src 'self' 'unsafe-inline'; "
-	        "img-src 'self' data:; "
-	        "media-src 'self'; "
-	        "frame-src 'self' https://www.youtube.com; "
-	        "frame-ancestors 'none'");
+	if (has_conn) {
+		snprintf(
+		        csp, sizeof(csp),
+		        "default-src 'self'; "
+		        "script-src 'self' 'wasm-unsafe-eval'; "
+		        "worker-src 'self' blob:; "
+		        "connect-src 'self' %s; "
+		        "style-src 'self' 'unsafe-inline'; "
+		        "img-src 'self' data:%s%s; "
+		        "media-src 'self'; "
+		        "frame-src 'self' https://www.youtube.com; "
+		        "frame-ancestors 'none'",
+		        s_csp_connect_extra, img_sp, img_val);
+	} else {
+		snprintf(
+		        csp, sizeof(csp),
+		        "default-src 'self'; "
+		        "script-src 'self' 'wasm-unsafe-eval'; "
+		        "worker-src 'self' blob:; "
+		        "style-src 'self' 'unsafe-inline'; "
+		        "img-src 'self' data:%s%s; "
+		        "media-src 'self'; "
+		        "frame-src 'self' https://www.youtube.com; "
+		        "frame-ancestors 'none'",
+		        img_sp, img_val);
+	}
+	s_csp_img_fd = -1;
+	s_csp_img_extra[0] = '\0';
+	s_csp_connect_fd = -1;
+	s_csp_connect_extra[0] = '\0';
+	axil_header_set(fd, "Content-Security-Policy", csp);
 }
 
 XY_IMPL(int, respond_error, int, fd, int, status, const char *, msg)
@@ -118,6 +249,22 @@ XY_IMPL(int, respond_json, int, fd, int, status, const char *, msg)
 	axil_header_set(fd, "Content-Type", "application/json");
 	axil_respond(fd, status, msg);
 	return 1;
+}
+
+XY_IMPL(int, respond_bin, int, fd, int, status, const void *, data, size_t, len)
+{
+	char len_buf[32];
+	snprintf(len_buf, sizeof(len_buf), "%zu", len);
+	axil_header_set(fd, "Content-Type", "application/octet-stream");
+	axil_header_set(fd, "Content-Length", len_buf);
+	axil_header_set(fd, "Cache-Control", "no-cache");
+	void *defer = axil_respond_defer(fd, status);
+	if (!defer)
+		return -1;
+	if (len > 0 && data)
+		axil_write(fd, (void *)data, len);
+	axil_respond_defer_done(defer);
+	return 0;
 }
 
 XY_IMPL(int, redirect_to_item,
@@ -305,7 +452,7 @@ XY_IMPL(int, site_ui_respond_isomorphic,
 		snprintf(
 		        state_script, sizeof(state_script),
 		        "<script type=\"application/json\" "
-		        "id=\"bud-state\">%s</script>",
+		        "id=\"bud-state\" data-state=\"1\">%s</script>",
 		        state_json);
 	else
 		state_script[0] = '\0';

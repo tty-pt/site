@@ -160,10 +160,10 @@ Deno.test({
 
       const rowsP1 = page.locator("tr.hyle-row-clickable");
       const countP1 = await rowsP1.count();
-      assert(countP1 === 10, `page 1 should have 10 rows, got ${countP1}`);
+      assert(countP1 === 20, `page 1 should have 20 rows, got ${countP1}`);
 
       const total = extractTotal(await page.content());
-      assert(total > 10, `total should be >10 for q=Deus, got ${total}`);
+      assert(total > 20, `total should be >20 for q=Deus, got ${total}`);
 
       const firstHrefP1 = await rowsP1.nth(0)
         .locator("td:first-child a:not(.hyle-row-action)")
@@ -185,7 +185,7 @@ Deno.test({
       const rowsP2 = page.locator("tr.hyle-row-clickable");
       const countP2 = await rowsP2.count();
       assert(countP2 > 0, "page 2 should have rows");
-      assert(countP2 <= 10, `page 2 should have ≤10 rows, got ${countP2}`);
+      assert(countP2 <= 20, `page 2 should have ≤20 rows, got ${countP2}`);
 
       const firstHrefP2 = await rowsP2.nth(0)
         .locator("td:first-child a:not(.hyle-row-action)")

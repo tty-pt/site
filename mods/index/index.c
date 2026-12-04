@@ -33,6 +33,7 @@ static unsigned module_hd;
 
 static char module_names[MAX_MODULES][256];
 static char module_titles[MAX_MODULES][256];
+static char module_subtitles[MAX_MODULES][128];
 static unsigned module_hds[MAX_MODULES];
 static void (*module_cleanups[MAX_MODULES])(const char *id);
 static size_t module_slot_count = 0;
@@ -162,14 +163,14 @@ XY_IMPL(int, index_add_item,
 	return 0;
 }
 
-#ifndef __wasm__
-XY_IMPL(int, list_respond_page,
-	int, fd,
-	list_state_t *, state,
-	const char *, module,
-	const char *, username)
+static int list_respond_page_impl(
+	int fd,
+	list_state_t *state,
+	const char *module,
+	const char *username,
+	const char *banner_html)
 {
-	bud_node *layout;
+	bud_node *layout = NULL;
 	char *json = NULL;
 	int rc = -1;
 
@@ -179,18 +180,52 @@ XY_IMPL(int, list_respond_page,
 		return -1;
 	}
 
-	size_t json_budget =
-		        8192 +
-		        (size_t)state->nids * (size_t)(state->ncols * 512 + 128) +
-		        (size_t)state->nopts * 256;
-	json = malloc(json_budget);
-	if (!json)
-		goto render;
+	if (fd >= 0) {
+		char accept[256] = { 0 };
+		char qs[512] = { 0 };
+		axil_header_get(fd, "Accept", accept, sizeof(accept));
+		axil_env_get(fd, qs, sizeof(qs), "QUERY_STRING");
 
-	if (list_state_to_json(state, json, json_budget) != 0)
-		goto render;
+		/* Binary table stream (HYLT wire protocol) */
+		if (strstr(qs, "format=bin") != NULL ||
+		    (accept[0] && strstr(accept, "application/octet-stream") != NULL)) {
+			size_t bin_budget = 65536 +
+			        (size_t)state->nids * (size_t)(state->ncols * 512 + 128) +
+			        (size_t)state->nopts * 512;
+			if (bin_budget < 262144)
+				bin_budget = 262144;
+			void *bin_buf = malloc(bin_budget);
+			if (bin_buf) {
+				int bin_sz = list_state_to_bin(state, bin_buf, bin_budget);
+				if (bin_sz > 0) {
+					rc = respond_bin(fd, 200, bin_buf, (size_t)bin_sz);
+					free(bin_buf);
+					goto cleanup;
+				}
+				free(bin_buf);
+			}
+			respond_error(fd, 500, "Binary Serialization Error");
+			rc = -1;
+			goto cleanup;
+		}
 
-render:
+		if (strstr(qs, "format=json") != NULL ||
+		    (accept[0] && strstr(accept, "application/json") != NULL)) {
+			size_t json_budget =
+			        8192 +
+			        (size_t)state->nids * (size_t)(state->ncols * 512 + 128) +
+			        (size_t)state->nopts * 256;
+			json = malloc(json_budget);
+			if (json && list_state_to_json(state, json, json_budget) == 0) {
+				rc = respond_json(fd, 200, json);
+				goto cleanup;
+			}
+			free(json);
+			json = NULL;
+		}
+	}
+
+	site_ui_set_locale(state->lang[0] ? state->lang : "en");
 	layout = list_render(state);
 	if (!layout) {
 		axil_respond(fd, 500, "Internal Server Error");
@@ -205,17 +240,95 @@ render:
 	char path[256];
 	snprintf(path, sizeof(path), "/%s/", module);
 
-	rc = site_ui_respond_with_state(
+	char bin_src[512];
+	char qs[512] = { 0 };
+	if (fd >= 0)
+		axil_env_get(fd, qs, sizeof(qs), "QUERY_STRING");
+
+	if (qs[0]) {
+		char clean_qs[512] = { 0 };
+		const char *p = qs;
+		size_t cpos = 0;
+		while (*p) {
+			const char *amp = strchr(p, '&');
+			size_t seg = amp ? (size_t)(amp - p) : strlen(p);
+			if (seg > 0 && strncmp(p, "format=", 7) != 0) {
+				if (cpos > 0 && cpos + 1 < sizeof(clean_qs))
+					clean_qs[cpos++] = '&';
+				size_t cp = (cpos + seg < sizeof(clean_qs) - 1) ? seg : (sizeof(clean_qs) - 1 - cpos);
+				memcpy(clean_qs + cpos, p, cp);
+				cpos += cp;
+				clean_qs[cpos] = '\0';
+			}
+			p += seg;
+			if (*p == '&') p++;
+		}
+		if (clean_qs[0])
+			snprintf(bin_src, sizeof(bin_src), "/%s/?%s&format=bin", module, clean_qs);
+		else
+			snprintf(bin_src, sizeof(bin_src), "/%s/?format=bin", module);
+	} else {
+		snprintf(bin_src, sizeof(bin_src), "/%s/?format=bin", module);
+	}
+
+	if (banner_html && banner_html[0]) {
+		char *list_html = bud_render_hydrated_html(layout);
+		bud_free(layout);
+		layout = NULL;
+		if (!list_html) {
+			axil_respond(fd, 500, "Internal Server Error");
+			goto cleanup;
+		}
+		size_t blen = strlen(banner_html);
+		size_t llen = strlen(list_html);
+		char *combined = malloc(blen + llen + 2);
+		if (!combined) {
+			bud_free_string(list_html);
+			axil_respond(fd, 500, "Internal Server Error");
+			goto cleanup;
+		}
+		memcpy(combined, banner_html, blen);
+		combined[blen] = '\n';
+		memcpy(combined + blen + 1, list_html, llen + 1);
+		bud_free_string(list_html);
+		bud_node *raw = bud_raw(combined);
+		rc = site_ui_respond_with_state_preload(
 		        fd, ui_t(title), path, site_ui_module_icon(module),
-		        username, json, "list", layout);
+		        username, bin_src, NULL, "list", raw);
+		bud_free(raw);
+		free(combined);
+	} else {
+		rc = site_ui_respond_with_state_preload(
+		        fd, ui_t(title), path, site_ui_module_icon(module),
+		        username, bin_src, NULL, "list", layout);
+		bud_free(layout);
+		layout = NULL;
+	}
 
 cleanup:
 	free(json);
 	list_fill_free(state);
 	return rc;
 }
-#endif
 
+XY_IMPL(int, list_respond_page,
+	int, fd,
+	list_state_t *, state,
+	const char *, module,
+	const char *, username)
+{
+	return list_respond_page_impl(fd, state, module, username, NULL);
+}
+
+XY_IMPL(int, list_respond_page_banner,
+	int, fd,
+	list_state_t *, state,
+	const char *, module,
+	const char *, username,
+	const char *, banner_html)
+{
+	return list_respond_page_impl(fd, state, module, username, banner_html);
+}
 
 static int idx_render_list_bud(
         int fd, const char *module, const char *query_str, const char *username)
@@ -454,12 +567,61 @@ XY_IMPL(unsigned, index_open,
 		snprintf(
 		        module_names[slot], sizeof(module_names[slot]), "%s",
 		        id);
+		module_subtitles[slot][0] = '\0';
 		module_hds[slot] = hd;
 		module_cleanups[slot] = cleanup;
 	}
 
 	corm_put(module_hd, id, &hd);
 	return hd;
+}
+
+XY_IMPL(int, index_register_nav,
+	const char *, slug,
+	const char *, title)
+{
+	size_t i;
+
+	if (!slug || !slug[0] || !title || !title[0])
+		return -1;
+
+	for (i = 0; i < module_slot_count; i++) {
+		if (strcmp(module_names[i], slug) == 0)
+			return 0;
+	}
+
+	if (module_slot_count >= MAX_MODULES || modules_count >= MAX_MODULES)
+		return -1;
+
+	if (index_update_json(slug, title) != 0)
+		return -1;
+
+	{
+		size_t slot = module_slot_count++;
+		snprintf(module_names[slot], sizeof(module_names[slot]), "%s", slug);
+		snprintf(module_titles[slot], sizeof(module_titles[slot]), "%s", title);
+		module_subtitles[slot][0] = '\0';
+		module_hds[slot] = 0;
+		module_cleanups[slot] = NULL;
+	}
+	return 0;
+}
+
+XY_IMPL(int, index_set_nav_subtitle,
+	const char *, slug,
+	const char *, subtitle)
+{
+	if (!slug || !slug[0])
+		return -1;
+
+	for (size_t i = 0; i < module_slot_count; i++) {
+		if (strcmp(module_names[i], slug) == 0) {
+			snprintf(module_subtitles[i], sizeof(module_subtitles[i]),
+			         "%s", subtitle ? subtitle : "");
+			return 0;
+		}
+	}
+	return -1;
 }
 
 XY_IMPL(int, core_get, int, fd, char *, body)
@@ -475,18 +637,24 @@ XY_IMPL(int, core_get, int, fd, char *, body)
 	const char *username = get_request_user(fd);
 	const char *mod_names[MAX_MODULES];
 	const char *mod_titles_p[MAX_MODULES];
-	size_t i;
-	for (i = 0; i < module_slot_count; i++) {
+	const char *mod_subs_p[MAX_MODULES];
+	for (size_t i = 0; i < module_slot_count; i++) {
 		mod_names[i] = module_names[i];
-		mod_titles_p[i] = module_titles[i];
+		mod_titles_p[i] = i18n_translate(lang, module_titles[i]);
+		mod_subs_p[i] = module_subtitles[i][0]
+		                        ? i18n_translate(lang, module_subtitles[i])
+		                        : "";
 	}
+
+	const char *icon = site_ui_module_icon(NULL);
 	bud_node *layout = idx_home_layout(
-	        username, mod_names, mod_titles_p, module_slot_count);
+	        username, mod_names, mod_titles_p, mod_subs_p,
+	        module_slot_count);
 
 	if (layout) {
 		return respond_html(
 		        fd, site_ui_page(
-		                    "tty.pt", "/", site_ui_module_icon(NULL),
+		                    "tty.pt", "/", icon,
 		                    username, NULL, NULL, layout));
 	}
 	axil_respond(fd, 500, "Internal Server Error");
@@ -816,6 +984,9 @@ XY_IMPL(uint32_t, index_module_init, const index_module_def_t *, def)
 	index_open(
 	        def->display_name ? def->display_name : def->name, dataset_id,
 	        NULL, NULL, NULL, NULL, NULL, NULL);
+
+	if (def->nav_subtitle && def->nav_subtitle[0])
+		index_set_nav_subtitle(def->name, def->nav_subtitle);
 
 	register_standard_item_handlers(def->name, &def->handlers);
 

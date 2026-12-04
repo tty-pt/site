@@ -1,7 +1,13 @@
 #ifndef SITE_UI_H
 #define SITE_UI_H
 
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
+
 #include "bud/bud.h"
+#include "bud/bud_reconcile.h"
+#include "../site_wasm_app.h"
 #include "site_chrome.h"
 #include "../../i18n/i18n_dict.h"
 #include <stddef.h>
@@ -29,7 +35,7 @@ static inline const char *ui_t(const char *msgid)
 #define SITE_FRAGMENTS_V "?v=1"
 #endif
 #define SITE_UI_FRAGMENTS_SCRIPT                                               \
-	"<script defer src=\"/hyle-fragments.js" SITE_FRAGMENTS_V "\"></"      \
+	"<script defer src=\"/hyle-cap.js" SITE_FRAGMENTS_V "\"></"            \
 	"script>"
 
 SITE_UI_WEAK char *site_ui_page(
@@ -161,9 +167,9 @@ SITE_UI_WEAK void site_ui_picker_state_from_json(
         int multi, const char *q, int page, site_ui_picker_buffer_t *buf,
         pick_view_t *pv_out);
 
-struct json_object;
+struct stl_json;
 SITE_UI_WEAK void site_ui_picker_state_to_json(
-        const pick_view_t *pv, struct json_object *j_root);
+        const pick_view_t *pv, struct stl_json *j_root);
 
 /* ── Shared checkbox builder ────────────────────── */
 SITE_UI_WEAK bud_node *site_ui_checkbox(
@@ -184,10 +190,25 @@ SITE_UI_WEAK char *site_ui_sanitize_html(const char *raw);
 
 /* ── WASM state helpers (D01) ─────────────────────────────────── */
 SITE_UI_WEAK char *site_ui_state_head(const char *json);
+SITE_UI_WEAK char *site_ui_state_head_bin(const void *bin, size_t len);
+SITE_UI_WEAK char *site_ui_state_head_src(const char *src_url);
+SITE_UI_WEAK char *site_ui_state_head_preload(const char *src_url, const char *fallback_json);
 SITE_UI_WEAK int site_ui_respond_with_state(
         int fd, const char *title, const char *path, const char *icon,
         const char *user, const char *state_json, const char *module,
         bud_node *body);
+SITE_UI_WEAK int site_ui_respond_with_state_bin(
+        int fd, const char *title, const char *path, const char *icon,
+        const char *user, const void *bin, size_t len, const char *module,
+        bud_node *body);
+SITE_UI_WEAK int site_ui_respond_with_state_src(
+        int fd, const char *title, const char *path, const char *icon,
+        const char *user, const char *src_url, const char *module,
+        bud_node *body);
+SITE_UI_WEAK int site_ui_respond_with_state_preload(
+        int fd, const char *title, const char *path, const char *icon,
+        const char *user, const char *src_url, const char *fallback_json,
+        const char *module, bud_node *body);
 
 /* ── WASM detail init helpers ───────────────────────────────────── */
 SITE_UI_WEAK void wasm_state_init(const char *json, int len, const bud_field_desc_t *fields, void *state);
