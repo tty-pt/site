@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-BASE="http://localhost:8080"
+BASE="http://localhost:${PORT:-8080}"
 COOKIE="/tmp/auth_test_cookie_$$"
 USER="testuser_$$"
 

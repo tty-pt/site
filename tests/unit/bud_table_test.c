@@ -39,9 +39,31 @@ static void test_table_render(void)
 	assert(strstr(html, "Song Two") != NULL);
 	assert(strstr(html, "/song/song2") != NULL);
 	assert(strstr(html, "hyle-sort-button") != NULL);
+	assert(strstr(html, "hyle-sort-active") != NULL);
+	assert(strstr(html, "aria-sort=\"ascending\"") != NULL);
 
 	bud_free_string(html);
 	printf("PASS table rendering with sorting and row actions\n");
+
+	/* Test sort toggling and clean query string without leading/double & */
+	bud_node *hdr = hyle_bud_table_header(
+		col_keys, col_labels, 3,
+		"title", 1, "sort=title:asc&type=comunhao&page=2"
+	);
+	assert(hdr != NULL);
+	char *hdr_html = bud_render_html(hdr);
+	assert(hdr_html != NULL);
+	/* Clicking active title should toggle to desc, preserving type and resetting page */
+	assert(strstr(hdr_html, "href=\"?type=comunhao&amp;sort=title:desc\"") != NULL ||
+	       strstr(hdr_html, "href=\"?type=comunhao&sort=title:desc\"") != NULL);
+	assert(strstr(hdr_html, "?&") == NULL);
+	assert(strstr(hdr_html, "&&") == NULL);
+	assert(strstr(hdr_html, "page=") == NULL);
+	/* Clicking inactive author should sort asc, preserving type and resetting page */
+	assert(strstr(hdr_html, "href=\"?type=comunhao&amp;sort=author:asc\"") != NULL ||
+	       strstr(hdr_html, "href=\"?type=comunhao&sort=author:asc\"") != NULL);
+	bud_free_string(hdr_html);
+	printf("PASS table header clean query string and sort toggling\n");
 }
 
 static void test_pagination_render(void)
@@ -53,7 +75,7 @@ static void test_pagination_render(void)
 	assert(html != NULL);
 
 	assert(strstr(html, "hyle-pagination") != NULL);
-	assert(strstr(html, "Page 2") != NULL);
+	assert(strstr(html, "Page 2 / 4") != NULL);
 	assert(strstr(html, "10 of 35 rows") != NULL);
 	assert(strstr(html, "value=\"1\"") != NULL); // Prev page
 	assert(strstr(html, "value=\"3\"") != NULL); // Next page

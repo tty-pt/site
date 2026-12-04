@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <json-c/json.h>
+#include <ttypt/stl_json.h>
 #include <ttypt/xy.h>
 #include <hyle/schema.h>
 #include <hyle-source/hyle_source.h>

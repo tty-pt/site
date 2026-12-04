@@ -1,0 +1,600 @@
+#include "nd_ui_internal.h"
+#include "nd_seven_customizer.h"
+
+static int s_cust_tab = 0; /* 0 = Identity, 1 = Face, 2 = Style & Gear */
+static int s_cust_entered_portrait = 0;
+
+static const char *cust_event_value(bud_event *ev)
+{
+	if (!ev)
+		return NULL;
+	const char *v = (const char *)ev->user;
+	if (v && v[0])
+		return v;
+	bud_node *n = ev->current_target ? ev->current_target : ev->target;
+	if (n) {
+		v = bud_get_attr(n, "value");
+		if (v && v[0])
+			return v;
+	}
+	return NULL;
+}
+
+static const char *cust_node_attr(bud_event *ev, const char *attr)
+{
+	if (!ev || !attr)
+		return NULL;
+	bud_node *n = ev->current_target ? ev->current_target : ev->target;
+	const char *v = n ? bud_get_attr(n, attr) : NULL;
+	if ((!v || !v[0]) && ev->target && ev->target != n)
+		v = bud_get_attr(ev->target, attr);
+	return v;
+}
+
+void nd_customizer_on_modal_closed(void)
+{
+	nd_seven_set_portrait_drawer_open(0);
+	if (s_cust_entered_portrait) {
+		s_cust_entered_portrait = 0;
+		nd_seven_set_portrait_mode(0, nd_seven_get_lamb_yaw_rad());
+	}
+}
+
+void nd_customizer_open(void)
+{
+	/* Switch from default Lamb (0) to Wanderer (1) on first open so face/gear sliders work immediately */
+	if (nd_seven_player_form() == 0)
+		nd_seven_customizer_select_preset(1);
+	else
+		nd_seven_customizer_ensure_init();
+
+	if (!nd_seven_portrait_mode()) {
+		s_cust_entered_portrait = 1;
+		nd_seven_set_portrait_mode(1, nd_seven_get_lamb_yaw_rad());
+	}
+	nd_seven_set_portrait_drawer_open(1);
+	nd_ui_set_active_modal("customizer");
+	nd_ui_seven_stage_redraw();
+	bud_app_set_state();
+}
+
+void nd_customizer_close(void)
+{
+	nd_customizer_on_modal_closed();
+	if (strcmp(nd_ui_get_active_modal(), "customizer") == 0)
+		nd_ui_set_active_modal("");
+	nd_ui_seven_stage_redraw();
+	bud_app_set_state();
+}
+
+void nd_customizer_toggle(void)
+{
+	if (strcmp(nd_ui_get_active_modal(), "customizer") == 0)
+		nd_customizer_close();
+	else
+		nd_customizer_open();
+}
+
+static int on_cust_close(bud_event *ev)
+{
+	if (ev) bud_event_stop_propagation(ev);
+	nd_customizer_close();
+	return 0;
+}
+
+static int on_cust_stop(bud_event *ev)
+{
+	if (ev) bud_event_stop_propagation(ev);
+	return 0;
+}
+
+static int on_cust_tab(bud_event *ev)
+{
+	if (ev) bud_event_stop_propagation(ev);
+	const char *t = cust_node_attr(ev, "data-cust-tab");
+	if (t && t[0]) {
+		int idx = atoi(t);
+		if (idx >= 0 && idx <= 2 && idx != s_cust_tab) {
+			s_cust_tab = idx;
+			bud_app_set_state();
+		}
+	}
+	return 0;
+}
+
+static int on_cust_randomize(bud_event *ev)
+{
+	if (ev) bud_event_stop_propagation(ev);
+	nd_seven_customizer_randomize_face();
+	nd_ui_seven_stage_redraw();
+	bud_app_set_state();
+	return 0;
+}
+
+static int on_cust_reset(bud_event *ev)
+{
+	if (ev) bud_event_stop_propagation(ev);
+	nd_seven_customizer_reset_preset();
+	nd_ui_seven_stage_redraw();
+	bud_app_set_state();
+	return 0;
+}
+
+static int on_cust_portrait_toggle(bud_event *ev)
+{
+	if (ev) bud_event_stop_propagation(ev);
+	int on = nd_seven_toggle_portrait_mode(nd_seven_get_lamb_yaw_rad());
+	s_cust_entered_portrait = on ? 1 : 0;
+	nd_seven_set_portrait_drawer_open(on ? 1 : 0);
+	nd_ui_seven_stage_redraw();
+	bud_app_set_state();
+	return 0;
+}
+
+static int on_cust_preset(bud_event *ev)
+{
+	if (ev) bud_event_stop_propagation(ev);
+	const char *v = cust_node_attr(ev, "data-cust-val");
+	if (v && v[0]) {
+		nd_seven_customizer_select_preset(atoi(v));
+		nd_ui_seven_stage_redraw();
+		bud_app_set_state();
+	}
+	return 0;
+}
+
+static int on_cust_age_stage(bud_event *ev)
+{
+	if (ev) bud_event_stop_propagation(ev);
+	const char *v = cust_node_attr(ev, "data-cust-val");
+	if (v && v[0]) {
+		float age = (float)atoi(v) * 0.01f;
+		creature_state_t *st = nd_seven_customizer_state_mut();
+		st->age = age;
+		nd_seven_set_player_age(age);
+		nd_seven_customizer_mark_dirty();
+		nd_ui_seven_stage_redraw();
+		bud_app_set_state();
+	}
+	return 0;
+}
+
+static int on_cust_swatch(bud_event *ev)
+{
+	if (ev) bud_event_stop_propagation(ev);
+	const char *slot_s = cust_node_attr(ev, "data-cust-slot");
+	const char *hex_s  = cust_node_attr(ev, "data-cust-hex");
+	if (!slot_s || !hex_s || !hex_s[0])
+		return 0;
+	uint32_t col = (uint32_t)strtoul(hex_s, NULL, 16);
+	creature_dna_t *dna = nd_seven_customizer_dna_mut();
+	int slot = atoi(slot_s);
+	if (slot >= 0 && slot < 4) {
+		dna->palette[slot] = col;
+	} else if (slot == 4) {
+		dna->arch.biped.face.eye_color = col;
+	}
+	nd_seven_customizer_mark_dirty();
+	nd_ui_seven_stage_redraw();
+	bud_app_set_state();
+	return 0;
+}
+
+static int on_cust_enum(bud_event *ev)
+{
+	if (ev) bud_event_stop_propagation(ev);
+	const char *field = cust_node_attr(ev, "data-cust-field");
+	const char *val_s = cust_node_attr(ev, "data-cust-val");
+	if (!field || !val_s || !val_s[0])
+		return 0;
+	uint8_t val = (uint8_t)atoi(val_s);
+	creature_dna_t *dna = nd_seven_customizer_dna_mut();
+	if (strcmp(field, "brow_style") == 0)          dna->arch.biped.face.brow_style = val;
+	else if (strcmp(field, "hair_style") == 0)     dna->arch.biped.hair_style = val;
+	else if (strcmp(field, "beard_style") == 0)    dna->arch.biped.beard_style = val;
+	else if (strcmp(field, "garment_top") == 0)    dna->arch.biped.garment_top = val;
+	else if (strcmp(field, "garment_bottom") == 0) dna->arch.biped.garment_bottom = val;
+	else if (strcmp(field, "headgear") == 0)       dna->arch.biped.headgear = val;
+	else if (strcmp(field, "cloak_len") == 0)      dna->arch.biped.cloak_len = val;
+	else if (strcmp(field, "weapon_r") == 0)       dna->arch.biped.weapon_r = val;
+	else if (strcmp(field, "weapon_l") == 0)       dna->arch.biped.weapon_l = val;
+	nd_seven_customizer_mark_dirty();
+	nd_ui_seven_stage_redraw();
+	bud_app_set_state();
+	return 0;
+}
+
+static int on_cust_slider(bud_event *ev)
+{
+	if (ev) bud_event_stop_propagation(ev);
+	const char *field = cust_node_attr(ev, "data-cust-field");
+	const char *val_s = cust_event_value(ev);
+	if (!field || !val_s || !val_s[0])
+		return 0;
+	int pct = atoi(val_s);
+	float f01 = (float)pct * 0.01f;
+	if (f01 < 0.0f) f01 = 0.0f;
+	if (f01 > 1.0f) f01 = 1.0f;
+
+	creature_dna_t *dna = nd_seven_customizer_dna_mut();
+	creature_state_t *st = nd_seven_customizer_state_mut();
+
+	if (strcmp(field, "age") == 0) {
+		float age = (float)pct * 0.01f;
+		if (age < 0.04f) age = 0.04f;
+		if (age > 0.96f) age = 0.96f;
+		st->age = age;
+		nd_seven_set_player_age(age);
+	} else if (strcmp(field, "scale") == 0) {
+		float sc = (float)pct * 0.01f;
+		if (sc < 1.05f) sc = 1.05f;
+		if (sc > 2.15f) sc = 2.15f;
+		dna->base_scale = sc;
+	} else if (strcmp(field, "weight") == 0) {
+		st->weight = f01;
+	} else if (strcmp(field, "shoulders") == 0) {
+		dna->shoulder_width = f01;
+	} else if (strcmp(field, "hair_length") == 0) {
+		dna->arch.biped.hair_length = f01;
+	} else if (strcmp(field, "jaw_width") == 0)    dna->arch.biped.face.jaw_width = f01;
+	else if (strcmp(field, "chin_proj") == 0)      dna->arch.biped.face.chin_proj = f01;
+	else if (strcmp(field, "cheekbone") == 0)      dna->arch.biped.face.cheekbone = f01;
+	else if (strcmp(field, "brow_depth") == 0)     dna->arch.biped.face.brow_depth = f01;
+	else if (strcmp(field, "nose_length") == 0)    dna->arch.biped.face.nose_length = f01;
+	else if (strcmp(field, "nose_width") == 0)     dna->arch.biped.face.nose_width = f01;
+	else if (strcmp(field, "nose_bridge") == 0)    dna->arch.biped.face.nose_bridge = f01;
+	else if (strcmp(field, "eye_size") == 0)       dna->arch.biped.face.eye_size = f01;
+	else if (strcmp(field, "eye_tilt") == 0)       dna->arch.biped.face.eye_tilt = f01;
+	else if (strcmp(field, "lip_fullness") == 0)   dna->arch.biped.face.lip_fullness = f01;
+	else if (strcmp(field, "ear_point") == 0)      dna->arch.biped.face.ear_point = f01;
+
+	nd_seven_customizer_mark_dirty();
+	nd_ui_seven_stage_redraw();
+	bud_app_set_state();
+	return 0;
+}
+
+static bud_node *cust_slider_row(const char *label, const char *field,
+                                 int min_v, int max_v, int cur_v, const char *val_txt)
+{
+	char id_buf[48], min_s[16], max_s[16], cur_s[16];
+	snprintf(id_buf, sizeof(id_buf), "cust-sl-%s", field);
+	snprintf(min_s, sizeof(min_s), "%d", min_v);
+	snprintf(max_s, sizeof(max_s), "%d", max_v);
+	snprintf(cur_s, sizeof(cur_s), "%d", cur_v);
+	return (
+		<div class="cust-row" data-bud-key={id_buf}>
+			<div class="cust-row-top">
+				<span class="cust-label">{label}</span>
+				<span class="cust-badge">{val_txt}</span>
+			</div>
+			<input id={id_buf}
+			       type="range"
+			       class="cust-slider"
+			       min={min_s}
+			       max={max_s}
+			       step="1"
+			       value={cur_s}
+			       data-cust-field={field}
+			       onInput={on_cust_slider}
+			       onChange={on_cust_slider} />
+		</div>
+	);
+}
+
+static bud_node *cust_enum_row(const char *label, const char *field,
+                               const char *const *opts, int count, int active_val)
+{
+	char key_buf[48];
+	snprintf(key_buf, sizeof(key_buf), "cust-en-%s", field);
+	bud_node *pills = <div class="cust-pills" />;
+	for (int i = 0; i < count; i++) {
+		char val_s[12];
+		snprintf(val_s, sizeof(val_s), "%d", i);
+		bud_node *btn = (
+			<button type="button"
+			        class={i == active_val ? "cust-pill cust-pill-active" : "cust-pill"}
+			        data-cust-field={field}
+			        data-cust-val={val_s}
+			        onClick={on_cust_enum}>
+				{opts[i]}
+			</button>
+		);
+		bud_append(pills, btn);
+	}
+	return (
+		<div class="cust-row" data-bud-key={key_buf}>
+			<span class="cust-label">{label}</span>
+			{pills}
+		</div>
+	);
+}
+
+static bud_node *cust_swatch_row(const char *label, int slot,
+                                 const uint32_t *colors, int count, uint32_t active_col)
+{
+	char key_buf[32], slot_s[12];
+	snprintf(key_buf, sizeof(key_buf), "cust-sw-%d", slot);
+	snprintf(slot_s, sizeof(slot_s), "%d", slot);
+	bud_node *row = <div class="cust-swatches" />;
+	for (int i = 0; i < count; i++) {
+		uint32_t c = colors[i];
+		char hex_s[16], style_s[48];
+		snprintf(hex_s, sizeof(hex_s), "%08X", c);
+		snprintf(style_s, sizeof(style_s), "background:#%02X%02X%02X;",
+		         (unsigned)((c >> 24) & 0xFFu),
+		         (unsigned)((c >> 16) & 0xFFu),
+		         (unsigned)((c >> 8) & 0xFFu));
+		int is_act = ((c & 0xFFFFFF00u) == (active_col & 0xFFFFFF00u));
+		bud_node *sw = (
+			<button type="button"
+			        class={is_act ? "cust-swatch cust-swatch-active" : "cust-swatch"}
+			        style={style_s}
+			        data-cust-slot={slot_s}
+			        data-cust-hex={hex_s}
+			        onClick={on_cust_swatch} />
+		);
+		bud_append(row, sw);
+	}
+	return (
+		<div class="cust-row" data-bud-key={key_buf}>
+			<span class="cust-label">{label}</span>
+			{row}
+		</div>
+	);
+}
+
+static bud_node *render_cust_identity_tab(const creature_dna_t *dna, const creature_state_t *st)
+{
+	static const uint32_t k_skin_sw[] = {
+		0xF4D5BCFFu, 0xE8BC9AFFu, 0xDDA47CFFu, 0xC68C62FFu,
+		0x9A623EFFu, 0x643E28FFu, 0x728A56FFu, 0xE6D8CCFFu
+	};
+	static const uint32_t k_hair_sw[] = {
+		0x1E1B18FFu, 0x3D2A1EFFu, 0x6A4326FFu, 0xA8421EFFu,
+		0xDFB858FFu, 0xC9B48CFFu, 0xD8DCE4FFu, 0x8E2924FFu
+	};
+	static const uint32_t k_garm_sw[] = {
+		0x546270FFu, 0x3A5E3CFFu, 0x9B2834FFu, 0x3A3F7AFFu,
+		0x8F4C2EFFu, 0x9AA6B4FFu, 0xD6CEBCFFu, 0x262830FFu
+	};
+	static const uint32_t k_acc_sw[] = {
+		0xC49B3CFFu, 0x8E2924FFu, 0x2B442EFFu, 0x242A54FFu,
+		0x8E6B3EFFu, 0x3A322CFFu, 0x6E3C74FFu, 0x2A6E74FFu
+	};
+	static const struct { const char *name; int pct; } k_ages[] = {
+		{ "Baby", 8 }, { "Child", 22 }, { "Youth", 40 }, { "Adult", 58 }, { "Elder", 86 }
+	};
+
+	int cur_form = nd_seven_player_form();
+	bud_node *presets = <div class="cust-pills" />;
+	for (int f = 1; f <= 8; f++) {
+		char fv[12];
+		snprintf(fv, sizeof(fv), "%d", f);
+		bud_node *pb = (
+			<button type="button"
+			        class={cur_form == f ? "cust-pill cust-pill-active" : "cust-pill"}
+			        data-cust-val={fv}
+			        onClick={on_cust_preset}>
+				{nd_seven_player_form_name(f)}
+			</button>
+		);
+		bud_append(presets, pb);
+	}
+
+	int age_pct = (int)(st->age * 100.0f + 0.5f);
+	if (age_pct < 4) age_pct = 4;
+	if (age_pct > 96) age_pct = 96;
+	const char *stage_name = nd_seven_player_age_stage_name(st->age);
+	bud_node *age_pills = <div class="cust-pills" />;
+	for (int i = 0; i < 5; i++) {
+		char av[12];
+		snprintf(av, sizeof(av), "%d", k_ages[i].pct);
+		int is_stage = (strcmp(stage_name, k_ages[i].name) == 0);
+		bud_node *ab = (
+			<button type="button"
+			        class={is_stage ? "cust-pill cust-pill-active" : "cust-pill"}
+			        data-cust-val={av}
+			        onClick={on_cust_age_stage}>
+				{k_ages[i].name}
+			</button>
+		);
+		bud_append(age_pills, ab);
+	}
+
+	char age_txt[32], scale_txt[24], weight_txt[16], sh_txt[16];
+	snprintf(age_txt, sizeof(age_txt), "%s (%d%%)", stage_name, age_pct);
+	int scale_cm = (int)(dna->base_scale * 100.0f + 0.5f);
+	if (scale_cm < 105) scale_cm = 105;
+	if (scale_cm > 215) scale_cm = 215;
+	snprintf(scale_txt, sizeof(scale_txt), "%.2fm", (double)dna->base_scale);
+	int wt_pct = (int)(st->weight * 100.0f + 0.5f);
+	snprintf(weight_txt, sizeof(weight_txt), "%d%%", wt_pct);
+	int sh_pct = (int)(dna->shoulder_width * 100.0f + 0.5f);
+	snprintf(sh_txt, sizeof(sh_txt), "%d%%", sh_pct);
+
+	return (
+		<div class="cust-tab-body" data-bud-key="cust-tab-identity">
+			<div class="cust-row">
+				<span class="cust-label">Preset</span>
+				{presets}
+			</div>
+			<div class="cust-row">
+				<span class="cust-label">Life Stage</span>
+				{age_pills}
+			</div>
+			{cust_slider_row("Age", "age", 4, 96, age_pct, age_txt)}
+			{cust_slider_row("Height", "scale", 105, 215, scale_cm, scale_txt)}
+			{cust_slider_row("Build / Weight", "weight", 10, 100, wt_pct, weight_txt)}
+			{cust_slider_row("Shoulders", "shoulders", 25, 95, sh_pct, sh_txt)}
+			{cust_swatch_row("Skin Tone", 0, k_skin_sw, 8, dna->palette[0])}
+			{cust_swatch_row("Hair & Beard", 1, k_hair_sw, 8, dna->palette[1])}
+			{cust_swatch_row("Primary Garment", 2, k_garm_sw, 8, dna->palette[2])}
+			{cust_swatch_row("Accent & Cloak", 3, k_acc_sw, 8, dna->palette[3])}
+		</div>
+	);
+}
+
+static bud_node *render_cust_face_tab(const creature_dna_t *dna)
+{
+	static const uint32_t k_eye_sw[] = {
+		0x5A3A20FFu, 0x3A6898FFu, 0x22A858FFu, 0xD47A18FFu,
+		0x2856A8FFu, 0x7852B8FFu, 0x7A4824FFu, 0x22262EFFu
+	};
+	static const char *const k_brows[] = { "Soft", "Bushy", "Arched", "Furrowed" };
+	const creature_face_genes_t *f = &dna->arch.biped.face;
+
+	char v_jaw[12], v_chin[12], v_chk[12], v_brw[12], v_nl[12], v_nw[12], v_nb[12];
+	char v_es[12], v_et[12], v_lip[12], v_ear[12];
+	int jaw  = (int)(f->jaw_width * 100.0f + 0.5f);    snprintf(v_jaw,  sizeof(v_jaw),  "%d%%", jaw);
+	int chin = (int)(f->chin_proj * 100.0f + 0.5f);    snprintf(v_chin, sizeof(v_chin), "%d%%", chin);
+	int chk  = (int)(f->cheekbone * 100.0f + 0.5f);    snprintf(v_chk,  sizeof(v_chk),  "%d%%", chk);
+	int brw  = (int)(f->brow_depth * 100.0f + 0.5f);   snprintf(v_brw,  sizeof(v_brw),  "%d%%", brw);
+	int nl   = (int)(f->nose_length * 100.0f + 0.5f);  snprintf(v_nl,   sizeof(v_nl),   "%d%%", nl);
+	int nw   = (int)(f->nose_width * 100.0f + 0.5f);   snprintf(v_nw,   sizeof(v_nw),   "%d%%", nw);
+	int nb   = (int)(f->nose_bridge * 100.0f + 0.5f);  snprintf(v_nb,   sizeof(v_nb),   "%d%%", nb);
+	int es   = (int)(f->eye_size * 100.0f + 0.5f);     snprintf(v_es,   sizeof(v_es),   "%d%%", es);
+	int et   = (int)(f->eye_tilt * 100.0f + 0.5f);     snprintf(v_et,   sizeof(v_et),   "%d%%", et);
+	int lip  = (int)(f->lip_fullness * 100.0f + 0.5f); snprintf(v_lip,  sizeof(v_lip),  "%d%%", lip);
+	int ear  = (int)(f->ear_point * 100.0f + 0.5f);    snprintf(v_ear,  sizeof(v_ear),  "%d%%", ear);
+
+	return (
+		<div class="cust-tab-body" data-bud-key="cust-tab-face">
+			{cust_swatch_row("Eye Color", 4, k_eye_sw, 8, f->eye_color)}
+			{cust_enum_row("Brow Style", "brow_style", k_brows, 4, (int)f->brow_style)}
+			{cust_slider_row("Jaw Width", "jaw_width", 0, 100, jaw, v_jaw)}
+			{cust_slider_row("Chin Projection", "chin_proj", 0, 100, chin, v_chin)}
+			{cust_slider_row("Cheekbones", "cheekbone", 0, 100, chk, v_chk)}
+			{cust_slider_row("Brow Depth", "brow_depth", 0, 100, brw, v_brw)}
+			{cust_slider_row("Nose Length", "nose_length", 0, 100, nl, v_nl)}
+			{cust_slider_row("Nose Width", "nose_width", 0, 100, nw, v_nw)}
+			{cust_slider_row("Nose Bridge", "nose_bridge", 0, 100, nb, v_nb)}
+			{cust_slider_row("Eye Size", "eye_size", 0, 100, es, v_es)}
+			{cust_slider_row("Eye Tilt", "eye_tilt", 0, 100, et, v_et)}
+			{cust_slider_row("Lip Fullness", "lip_fullness", 0, 100, lip, v_lip)}
+			{cust_slider_row("Ear Point", "ear_point", 0, 100, ear, v_ear)}
+		</div>
+	);
+}
+
+static bud_node *render_cust_style_tab(const creature_dna_t *dna)
+{
+	static const char *const k_hair[]   = { "Short", "Wavy", "Long", "Crown" };
+	static const char *const k_beard[]  = { "Clean", "Short", "Full" };
+	static const char *const k_top[]    = { "Tunic", "Leather", "Plate" };
+	static const char *const k_bot[]    = { "Trousers", "Robe" };
+	static const char *const k_head[]   = { "None", "Hood", "Helm" };
+	static const char *const k_cloak[]  = { "None", "Short", "Long" };
+	static const char *const k_weap_r[] = { "None", "Sword", "Staff", "Bow", "Axe", "Lantern" };
+	static const char *const k_weap_l[] = { "None", "Shield", "Quiver", "Pack", "Lantern" };
+
+	int hl = (int)(dna->arch.biped.hair_length * 100.0f + 0.5f);
+	if (hl < 15) hl = 15;
+	if (hl > 100) hl = 100;
+	char hl_txt[16];
+	snprintf(hl_txt, sizeof(hl_txt), "%d%%", hl);
+
+	return (
+		<div class="cust-tab-body" data-bud-key="cust-tab-style">
+			{cust_enum_row("Hair Style", "hair_style", k_hair, 4, (int)dna->arch.biped.hair_style)}
+			{cust_slider_row("Hair Length", "hair_length", 15, 100, hl, hl_txt)}
+			{cust_enum_row("Beard", "beard_style", k_beard, 3, (int)dna->arch.biped.beard_style)}
+			{cust_enum_row("Garment Top", "garment_top", k_top, 3, (int)dna->arch.biped.garment_top)}
+			{cust_enum_row("Garment Bottom", "garment_bottom", k_bot, 2, (int)dna->arch.biped.garment_bottom)}
+			{cust_enum_row("Headgear", "headgear", k_head, 3, (int)dna->arch.biped.headgear)}
+			{cust_enum_row("Cloak", "cloak_len", k_cloak, 3, (int)dna->arch.biped.cloak_len)}
+			{cust_enum_row("Right Hand", "weapon_r", k_weap_r, 6, (int)dna->arch.biped.weapon_r)}
+			{cust_enum_row("Offhand / Back", "weapon_l", k_weap_l, 5, (int)dna->arch.biped.weapon_l)}
+		</div>
+	);
+}
+
+bud_node *render_customizer_drawer(const nd_client_state_t *st)
+{
+	(void)st;
+	const char *active = nd_ui_get_active_modal();
+	int is_open = (active && strcmp(active, "customizer") == 0);
+	if (!is_open)
+		return <div id="customizer-drawer" data-bud-key="customizer-drawer" class="hidden" />;
+
+	const creature_dna_t *dna = nd_seven_customizer_dna();
+	const creature_state_t *cst = nd_seven_customizer_state();
+	int portrait_on = nd_seven_portrait_mode();
+
+	bud_node *tab_body = NULL;
+	if (s_cust_tab == 1)
+		tab_body = render_cust_face_tab(dna);
+	else if (s_cust_tab == 2)
+		tab_body = render_cust_style_tab(dna);
+	else
+		tab_body = render_cust_identity_tab(dna, cst);
+
+	return (
+		<div id="customizer-drawer"
+		     data-bud-key="customizer-drawer"
+		     class="cust-drawer select-none"
+		     onClick={on_cust_stop}
+		     onMouseDown={on_cust_stop}>
+			<div class="cust-header">
+				<span class="cust-title">🎭 Character Customizer</span>
+				<button id="customizer-close-btn"
+				        type="button"
+				        class="btn round"
+				        title="Close Customizer (c / Esc)"
+				        onClick={on_cust_close}>
+					✕
+				</button>
+			</div>
+			<div class="cust-quick-bar">
+				<button id="cust-rand-btn"
+				        type="button"
+				        class="cust-action-btn"
+				        title="Randomize facial features"
+				        onClick={on_cust_randomize}>
+					🎲 Random Face
+				</button>
+				<button id="cust-reset-btn"
+				        type="button"
+				        class="cust-action-btn"
+				        title="Reset to preset defaults"
+				        onClick={on_cust_reset}>
+					↺ Reset
+				</button>
+				<button id="cust-portrait-btn"
+				        type="button"
+				        class={portrait_on ? "cust-action-btn cust-action-active" : "cust-action-btn"}
+				        title="Toggle Close-Up Portrait Camera (p)"
+				        onClick={on_cust_portrait_toggle}>
+					📷 Portrait
+				</button>
+			</div>
+			<div class="cust-tabs">
+				<button id="cust-tab-btn-0"
+				        type="button"
+				        class={s_cust_tab == 0 ? "cust-tab cust-tab-active" : "cust-tab"}
+				        data-cust-tab="0"
+				        onClick={on_cust_tab}>
+					Identity
+				</button>
+				<button id="cust-tab-btn-1"
+				        type="button"
+				        class={s_cust_tab == 1 ? "cust-tab cust-tab-active" : "cust-tab"}
+				        data-cust-tab="1"
+				        onClick={on_cust_tab}>
+					Face
+				</button>
+				<button id="cust-tab-btn-2"
+				        type="button"
+				        class={s_cust_tab == 2 ? "cust-tab cust-tab-active" : "cust-tab"}
+				        data-cust-tab="2"
+				        onClick={on_cust_tab}>
+					Style &amp; Gear
+				</button>
+			</div>
+			<div class="cust-scroll">
+				{tab_body}
+			</div>
+			<div class="cust-hint">Drag canvas to orbit · Wheel to zoom · P Portrait · C Toggle</div>
+		</div>
+	);
+}

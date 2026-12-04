@@ -79,7 +79,7 @@ When Playwright E2E tests fail during hydration or WASM state initialization:
 1. **Isolate the single failing test**:
    `DEBUG=1 AUTH_SKIP_CONFIRM=1 deno test --allow-all tests/e2e/<file>.test.ts`
 2. **Check for WASM LinkError imports**:
-   Look for `LinkError: WebAssembly.instantiate(): Import ... function import requires a callable`. This indicates native C symbols (like `json-c`) leaked into WASM builds because of missing `#ifndef __wasm__` preprocessor guards in UX/component files.
+   Look for `LinkError: WebAssembly.instantiate(): Import ... function import requires a callable`. This indicates native C symbols (like `stl_json_*` DOM helpers) leaked into WASM builds because of missing `#ifndef __wasm__` preprocessor guards in UX/component files.
 3. **Inspect WASM vs DOM node count diffs**:
    Compare the WASM lookahead tree vs DOM lookahead tree in the `[error] WASM/SSR mismatch` log output. For example, if WASM renders `<select>` or `<div class="hyle-picker-empty">` while DOM renders 50 `<label class="hyle-picker-option">` elements, check:
    - Was `bud-state` JSON serialized correctly on the native SSR side?

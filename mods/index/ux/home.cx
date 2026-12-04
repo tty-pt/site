@@ -1,0 +1,24 @@
+#include "site_cx.h"
+
+bud_node *idx_home_layout(
+        const char *user, const char **mod_names, const char **mod_titles,
+        const char **mod_subtitles, size_t mod_count)
+{
+	bud_node *frag = (
+		<div class="home-nav">
+			{for (size_t i = 0; i < mod_count; i++) {
+				char href[256];
+				const char *sub = (mod_subtitles && mod_subtitles[i])
+					? mod_subtitles[i] : "";
+				site_ui_collection_path(mod_names[i], href, sizeof(href));
+				<a href={href} class="btn home-btn">
+					<span class="home-btn-title">{ui_t(mod_titles[i])}</span>
+					{if (sub[0]) <span class="home-btn-sub">{ui_t(sub)}</span>}
+				</a>;
+			}}
+		</div>
+	);
+
+	return site_ui_form_page(
+	        user, "tty.pt", "/", "🏠", NULL, NULL, frag);
+}

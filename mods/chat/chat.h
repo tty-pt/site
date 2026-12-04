@@ -1,11 +1,8 @@
-#ifndef CHAT_H
-#define CHAT_H
+#ifndef CHAT_MOD_H
+#define CHAT_MOD_H
 
-#include <ttypt/axil.h>
-#include <ttypt/axil-xy.h>
-#include "chat-types.h"
+#include <ttypt/xy-mod.h>
 
-XY_DECL(int, chat_get_session, const char *, id, chat_session_t *, out);
-XY_DECL(int, chat_save_session, const chat_session_t *, session);
+XY_DECL(int, chat_install, void);
 
-#endif
+#endif /* CHAT_MOD_H */

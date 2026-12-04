@@ -51,6 +51,9 @@ XY_DECL(int, item_group_read,
 XY_DECL(int, item_group_check,
 	const char *, item_path,
 	const char *, username);
+XY_DECL(int, item_user_check,
+	const char *, item_path,
+	const char *, username);
 XY_DECL(int, item_is_private,
 	const char *, item_path);
 XY_DECL(int, item_can_read,

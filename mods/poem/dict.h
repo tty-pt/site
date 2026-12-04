@@ -9,6 +9,7 @@ static const i18n_entry_t poem_dict[] = {
 	{ "Poem", "Poema" },
 	{ "Poem:", "Poema:" },
 	{ "Poems", "Poemas" },
+	{ "Poems & verses", "Poemas e versos" },
 	{ "Verses", "Versos" }
 };
 

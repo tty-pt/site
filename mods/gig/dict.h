@@ -11,6 +11,7 @@ static const i18n_entry_t gig_dict[] = {
 	{ "Gig:", "Atuação:" },
 	{ "Gigs", "Atuações" },
 	{ "Set", "Alinhamento" },
+	{ "Setlists, dates & songbooks", "Alinhamentos, datas e cancionários" },
 	{ "Sets", "Alinhamentos" },
 	{ "Songbooks", "Cancionários" }
 };

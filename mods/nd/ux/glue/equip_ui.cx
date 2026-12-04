@@ -1,0 +1,185 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <ttypt/xy-mod.h>
+#include <bud/bud.h>
+#include <bud/bud_jsx.h>
+#include <bud/bud_reconcile.h>
+#include <bud/bud_app.h>
+#include <bud/bud_slot.h>
+#include <bud/bud_state.h>
+#include <nd/ui-slot-types.h>
+#include <nd/scene.h>
+#include <nd/bcp-types.h>
+#include <nd/equip-bcp.h>
+#include <nd/equip-ui.h>
+
+#define ND_EQUIP_STATE_SCHEMA(F, st) \
+	F(UINT, st, head, 0, 0) \
+	F(UINT, st, neck, 0, 0) \
+	F(UINT, st, body, 0, 0) \
+	F(UINT, st, legs, 0, 0) \
+	F(UINT, st, feet, 0, 0) \
+	F(UINT, st, main, 0, 0) \
+	F(UINT, st, off,  0, 0)
+
+BUD_DEFINE_STATE(nd_equip_wire_state_t, ND_EQUIP_STATE_SCHEMA)
+
+XY_LISTENER_TAG(int, on_bcp_channel, equip, uint8_t, opcode, const uint8_t *, payload, size_t, len, void *, state)
+{
+	if (opcode == ND_BCP_EQUIPMENT) {
+		return nd_equip_bcp_unpack(opcode, payload, len, state);
+	}
+	int ret = 0;
+	return xy_last(&ret) == XY_OK ? ret : 0;
+}
+
+XY_LISTENER_TAG(int, on_nd_ui_action, equip, const char *, action_id)
+{
+	if (action_id && strcmp(action_id, "equip") == 0) {
+		nd_ui_toggle_modal("equip");
+		return 1;
+	}
+	int ret = 0;
+	return xy_last(&ret) == XY_OK ? ret : 0;
+}
+
+static const char *
+equip_slot_hint(const char *key)
+{
+	if (!key) return "·";
+	if (strcmp(key, "head") == 0)    return "🪖";
+	if (strcmp(key, "neck") == 0)    return "📿";
+	if (strcmp(key, "chest") == 0)   return "🦺";
+	if (strcmp(key, "back") == 0)    return "🧥";
+	if (strcmp(key, "pants") == 0)   return "👖";
+	if (strcmp(key, "rhand") == 0)   return "⚔";
+	if (strcmp(key, "lhand") == 0)   return "🛡";
+	if (strcmp(key, "rfinger") == 0) return "💍";
+	if (strcmp(key, "lfinger") == 0) return "💍";
+	return "·";
+}
+
+static bud_node *
+equip_make_socket(const nd_equip_slot_desc_t *d, uint32_t item_ref)
+{
+	if (!d)
+		return <div class="equip-socket-spacer" />;
+
+	char class_buf[200];
+	snprintf(class_buf, sizeof(class_buf),
+		"btn equip-socket %s cursor-pointer select-none",
+		(item_ref > 0) ? "equip-socket-filled" : "equip-socket-empty");
+
+	char cmd_buf[32];
+	snprintf(cmd_buf, sizeof(cmd_buf), "unequip %c", d->cmd);
+
+	char ref_buf[16];
+	if (item_ref > 0)
+		snprintf(ref_buf, sizeof(ref_buf), "#%u", item_ref);
+
+	return (
+		<div class={class_buf} data-slot={d->key} title={d->label} data-cmd={cmd_buf}>
+			{if (item_ref > 0)
+				<span class="equip-socket-ref pointer-events-none">{ref_buf}</span>
+			else
+				<span class="equip-socket-hint pointer-events-none">{equip_slot_hint(d->key)}</span>
+			}
+		</div>
+	);
+}
+
+static bud_node *
+equip_render_modal_enhanced(const void *st)
+{
+	static const uint32_t k_no_slots[ND_BP_MAX] = {0};
+	const nd_equipment_state_t *eq = (const nd_equipment_state_t *)
+		nd_client_ext_get((const nd_client_state_t *)st, ND_EQUIP_EXT_KEY);
+	const uint32_t *slots = eq ? eq->slots : k_no_slots;
+	const char *active = nd_ui_get_active_modal();
+	int is_open = (active && strcmp(active, "equip") == 0);
+
+	unsigned rows, cols;
+	nd_equip_grid_dims(&rows, &cols);
+
+	return (
+		<div id="equipment-modal"
+		     class={is_open
+		            ? "modal fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+		            : "hidden"}
+		     onClick={on_equip_modal_close}>
+			<div id="equipment"
+			     class="rpg-modal-card equip-card flex flex-col gap-3 p-4 border border-[#9589c5] bg-[#2c2c2c]/90 shadow-2xl select-none"
+			     onClick={on_equip_card_click}>
+				<div class="rpg-modal-header flex items-center justify-between gap-2 pb-2 border-b border-[#9589c5]/50">
+					<span class="text-xs font-bold text-neutral-100 tracking-wider uppercase">👕 Equipment Sockets</span>
+				</div>
+				<div class="equip-doll-grid flex flex-col gap-2.5 items-center py-1">
+					{for (unsigned r = 0; r < rows; r++)
+						<div class="equip-doll-row flex gap-2.5 items-center justify-center">
+							{for (unsigned c = 0; c < cols; c++) {
+								const nd_equip_slot_desc_t *d = NULL;
+								for (size_t i = 0; i < ND_EQUIP_SLOT_COUNT; i++)
+									if (nd_equip_slots[i].row == r && nd_equip_slots[i].col == c)
+										d = &nd_equip_slots[i];
+								<>{equip_make_socket(d, d ? slots[d->slot_id] : 0)}</>;
+							}}
+						</div>
+					}
+				</div>
+			</div>
+		</div>
+	);
+}
+
+static int
+equip_contribute(int slot, void *parent, const void *state)
+{
+	if (slot == ND_UI_SLOT_ACTIONS)
+		bud_append((bud_node *)parent, nd_ui_dock_button("👕", "Equipment", "equip"));
+	else if (slot == ND_UI_SLOT_MODALS)
+		bud_append((bud_node *)parent, equip_render_modal_enhanced(state));
+	return 0;
+}
+
+static void
+equip_scene_sync(void *scene, const void *state)
+{
+	nd_scene_t *sc = (nd_scene_t *)scene;
+	const nd_client_state_t *st = (const nd_client_state_t *)state;
+	const nd_equipment_state_t *eq = (const nd_equipment_state_t *)
+		nd_client_ext_get(st, ND_EQUIP_EXT_KEY);
+	nd_scene_entity_t *me = eq ? nd_scene_find(sc, st->me) : NULL;
+	if (!me)
+		return;
+	for (size_t i = 0; i < ND_EQUIP_SLOT_COUNT; i++) {
+		uint32_t ref = eq->slots[nd_equip_slots[i].slot_id];
+		if (ref)
+			nd_scene_attach(me, nd_equip_slots[i].key, ref);
+	}
+}
+
+ND_UI_GLUE(equip, .contribute = equip_contribute, .scene_sync = equip_scene_sync);
+
+static int equip_fill_action(int slot_id, bud_node *parent, const void *state)
+{
+	(void)state;
+	if (slot_id == BUD_SLOT_ACTIONS_DOCK) {
+		bud_append(parent, nd_ui_dock_button("👕", "Equipment", "equip"));
+		return 0;
+	}
+	return -1;
+}
+
+static int equip_fill_modal(int slot_id, bud_node *parent, const void *state)
+{
+	if (slot_id == BUD_SLOT_MODALS) {
+		bud_append(parent, equip_render_modal_enhanced(state));
+		return 0;
+	}
+	return -1;
+}
+
+BUD_SLOT_CONTRIBUTE(equip_actions, .slot_id = BUD_SLOT_ACTIONS_DOCK, .name = "equip", .fill = equip_fill_action);
+BUD_SLOT_CONTRIBUTE(equip_modals, .slot_id = BUD_SLOT_MODALS, .name = "equip", .fill = equip_fill_modal);

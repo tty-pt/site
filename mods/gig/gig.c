@@ -18,8 +18,8 @@
 #include "../auth/auth.h"
 #include "../mpfd/mpfd.h"
 #include "../song/song.h"
-#include <transp/transp_flags.h>
-#include <transp/music.h>
+#include <pitch/pitch_flags.h>
+#include <pitch/music.h>
 #include "../grp/grp.h"
 #include "fields.h"
 #include "dict.h"
@@ -129,11 +129,10 @@ static void grp_rand_match_cb(
 	const char *ftype = (format && format[0]) ? format : "any";
 
 	if (strcmp(ftype, ctx->type) == 0 || strcmp(ctx->type, "any") == 0) {
-		if (song_id &&
-		    ctx->id_pos + strlen(song_id) + 1 < sizeof(ctx->ids))
-		{
-			strcpy(ctx->ids + ctx->id_pos, song_id);
-			ctx->id_pos += strlen(song_id) + 1;
+		size_t slen = song_id ? strlen(song_id) : 0;
+		if (song_id && ctx->id_pos + slen + 1 < sizeof(ctx->ids)) {
+			memcpy(ctx->ids + ctx->id_pos, song_id, slen + 1);
+			ctx->id_pos += slen + 1;
 			ctx->match_count++;
 		}
 	}
@@ -342,9 +341,9 @@ static int handle_sb_add(int fd, char *body)
 	return axil_redirect(fd, location);
 }
 
-#include "ux/detail.c"
+#include "ux/detail.cx.c"
 #include "ux/add.c"
-#include "ux/edit.c"
+#include "ux/edit.cx.c"
 
 static const hyle_schema_desc_t sb_pick_song_schema[] = {
 	{ .key = "song_id",
@@ -398,18 +397,15 @@ static void sb_load_edit_song_picks(int fd, pick_view_t *pv_out)
 
 static char *sb_emit_state_json(void)
 {
-	json_object *j_root = json_object_new_object();
-	char pick_json[16384];
-	const char *json_str;
-	char *merged = NULL;
-	size_t mlen;
-	int req;
+	stl_json_t *j_root = stl_json_new_obj();
+	if (!j_root)
+		return NULL;
 
 	hyle_bud_state_overlay_from_desc(
 	        j_root, &sb_app_state, gig_app_fields, BUD_OVERLAY_INT,
 	        BUD_OVERLAY_STR);
 
-	json_object_object_add(
+	stl_json_obj_set(
 	        j_root, "songs",
 	        hyle_bud_state_overlay_array(
 	                g_sb_songs, sb_app_state.n_songs, sizeof(g_sb_songs[0]),
@@ -420,26 +416,14 @@ static char *sb_emit_state_json(void)
 	site_ui_picker_state_to_json(&g_sb_pick_state, j_root);
 	site_ui_picker_state_to_json(&g_sb_fmt_pick_state, j_root);
 
-	json_str = json_object_to_json_string_ext(j_root, 0);
-	if (!json_str) {
-		json_object_put(j_root);
-		return NULL;
-	}
-	mlen = strlen(json_str);
-
-	json_str = json_object_to_json_string_ext(j_root, 0);
-	if (!json_str) {
-		json_object_put(j_root);
-		return NULL;
-	}
-	char *sj = strdup(json_str);
-	free(merged);
-	json_object_put(j_root);
+	char *sj = stl_json_stringify_ext(j_root, STL_JSON_PLAIN);
+	stl_json_free(j_root);
 	return sj;
 }
 
 /* GET /api/gig/:id/transpose - Return transposed chord HTML for
- * song at index n (ephemeral — does not persist). Used by WASM bridge. */
+ * song at index n, and persist when t is supplied by the gig owner.
+ * Used by WASM bridge. */
 static int api_sb_transpose_get(int fd, char *body)
 {
 	(void)body;
@@ -473,7 +457,22 @@ static int api_sb_transpose_get(int fd, char *body)
 		return respond_error(fd, 404, "Song not found");
 
 	int transpose = t_str[0] ? atoi(t_str) : 0;
-	if (!t_str[0]) {
+	if (t_str[0]) {
+		const char *user = get_request_user(fd);
+		if (user && module_item_owner_check(fd, "gig", id, user)) {
+			const char *key =
+			        source_ordered_key_at("gig.songs", id, idx);
+			if (key) {
+				char norm_t[16];
+				const char *names[1] = { "transpose" };
+				const char *vals[1] = { norm_t };
+				snprintf(norm_t, sizeof(norm_t), "%d", transpose);
+				source_put_row("gig.songs", key, names, vals, 1);
+				source_ordered_save("gig.songs", id);
+				gig_sync_repertoire(id);
+			}
+		}
+	} else {
 		const char *db_tr =
 		        source_ordered_get_field("gig.songs", id, idx, "transpose");
 		if (db_tr)
@@ -489,20 +488,18 @@ static int api_sb_transpose_get(int fd, char *body)
 	const char *tgt_key = target_key_name(
 	        detected_key, transpose, (flags & TRANSP_LATIN) ? 1 : 0);
 
-	json_object *j_resp = json_object_new_object();
-	json_object_object_add(j_resp, "index", json_object_new_int(idx));
-	json_object_object_add(
-	        j_resp, "chord_html",
-	        json_object_new_string(chord_html ? chord_html : ""));
-	json_object_object_add(
-	        j_resp, "target_key", json_object_new_string(tgt_key));
-	json_object_object_add(
-	        j_resp, "original_key", json_object_new_int(detected_key));
-
-	const char *json_str = json_object_to_json_string(j_resp);
+	stl_json_buf_t jb;
+	stl_json_buf_init(&jb, STL_JSON_PLAIN);
+	stl_json_buf_obj_begin(&jb);
+	stl_json_buf_kv_int(&jb, "index", idx);
+	stl_json_buf_kv_str(&jb, "chord_html", chord_html ? chord_html : "");
+	stl_json_buf_kv_str(&jb, "target_key", tgt_key);
+	stl_json_buf_kv_int(&jb, "original_key", detected_key);
+	stl_json_buf_obj_end(&jb);
+	char *json_str = stl_json_buf_take(&jb);
 	free(chord_html);
-	axil_respond_json(fd, 200, json_str);
-	json_object_put(j_resp);
+	axil_respond_json(fd, 200, json_str ? json_str : "{}");
+	free(json_str);
 	return 1;
 }
 
@@ -556,7 +553,10 @@ static int sb_load_song_row(
 				        resolved_type);
 		}
 	}
-	sd->chord_html = ch;
+	if (ch) {
+		snprintf(sd->chord_html, sizeof(sd->chord_html), "%s", ch);
+		free(ch);
+	}
 	return 0;
 }
 
@@ -741,14 +741,6 @@ static void sb_populate_detail_state(
 	sb_app_state.pick_fmt_page = g_sb_fmt_pick_state.entries[0].page;
 }
 
-static void sb_free_detail_songs(void)
-{
-	for (int i = 0; i < sb_app_state.n_songs; i++) {
-		free(g_sb_songs[i].chord_html);
-		g_sb_songs[i].chord_html = NULL;
-	}
-}
-
 static int
 gig_detail_auth(int fd, char *body, const item_ctx_t *ctx, void *user)
 {
@@ -791,12 +783,11 @@ gig_detail_auth(int fd, char *body, const item_ctx_t *ctx, void *user)
 	sb_collect_detail_pickers(fd, state.is_owner);
 	sb_populate_detail_state(ctx, &state, &prefs, owner_buf, grp_id);
 
-	bud_node *layout = qsys_mod_gig_detail.render();
+	bud_node *layout = stl_mod_gig_detail.render();
 	state.state_json = sb_emit_state_json();
 	detail_respond_page(fd, &state, layout);
 	free(state.state_json);
 
-	sb_free_detail_songs();
 	free(grp_id);
 	return 0;
 }
@@ -838,7 +829,7 @@ static int gig_edit_auth(int fd, char *body, const item_ctx_t *ctx, void *user)
 		strncpy(song_source, sm.song_source, sizeof(song_source) - 1);
 	}
 	if (grp_id && !song_source[0])
-		strcpy(song_source, "repertoire");
+		snprintf(song_source, sizeof(song_source), "repertoire");
 
 	/* Load current songs via ordered source + compute original keys */
 	sb_edit_row_t songs[256];
@@ -1056,6 +1047,21 @@ static int gig_edit_post_handler(int fd, char *body)
 	        gig_edit_post_authorized, NULL);
 }
 
+static const source_list_field_t gig_list_fields[] = {
+	{ "title", "Title" },
+	{ "grp", "Group" },
+};
+
+static const source_list_view_t gig_list_view = {
+	"gig",
+	gig_list_fields,
+	sizeof(gig_list_fields) / sizeof(gig_list_fields[0]),
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+};
+
 void xy_install(void)
 {
 	char doc_root[256] = { 0 };
@@ -1098,6 +1104,7 @@ void xy_install(void)
 	}
 
 	index_open("Gig", "gig.items", NULL, NULL, NULL, NULL, NULL, NULL);
+	index_set_nav_subtitle("gig", "Setlists, dates & songbooks");
 
 	standard_item_handlers_t handlers = {
 		.detail = gig_detail_handler,

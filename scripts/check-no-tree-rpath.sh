@@ -7,7 +7,7 @@ set -eu
 # objects, only one of which gets the xy context bound into it. Calls made
 # through the other copy dispatch on a zero context and fault. Ship artifacts
 # must therefore resolve every library from the system path alone -- and the
-# site link inputs must not force a search path either (external/mk already
+# site link inputs must not force a search path either (external/libstele/mk already
 # adds ${prefix}/lib for the packages; a forced -L is how the second authority
 # gets back in).
 
@@ -34,7 +34,7 @@ done
 
 for f in "$root/build.mk" "$root/Makefile" "$root"/mods/*/Makefile; do
 	[ -f "$f" ] || continue
-	hit=$(grep -n -- '-L' "$f" | grep -v ':[[:space:]]*#' || true)
+	hit=$(grep -nE -- '(^|[[:space:]])-L' "$f" | grep -v ':[[:space:]]*#' || true)
 	[ -z "$hit" ] || {
 		printf '%s: forced library search path (link must use the system path):\n%s\n' \
 			"${f#"$root"/}" "$hit" >&2

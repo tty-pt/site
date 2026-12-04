@@ -12,6 +12,7 @@ static const i18n_entry_t song_dict[] = {
 	{ "Latin notation", "Notação latina" },
 	{ "Lines", "Versos" },
 	{ "Lyrics", "Letra" },
+	{ "Lyrics, chords & transposer", "Letras, acordes e transpositor" },
 	{ "Media", "Multimédia" },
 	{ "Song", "Música" },
 	{ "Song:", "Música:" },

@@ -1,201 +1,90 @@
 #ifndef INDEX_UX_LIST_JSON_C
 #define INDEX_UX_LIST_JSON_C
 
-typedef struct {
-	char *buf;
-	size_t size;
-	size_t pos;
-	int overflow;
-} list_json_w;
-
-static void ljw_reset(list_json_w *w, char *buf, size_t size)
-{
-	w->buf = buf;
-	w->size = size;
-	w->pos = 0;
-	w->overflow = 0;
-	buf[0] = '\0';
-}
-
-static void ljw_put(list_json_w *w, const char *s)
-{
-	size_t n;
-
-	if (w->overflow)
-		return;
-	n = strlen(s);
-	if (w->pos + n + 1 > w->size) {
-		w->overflow = 1;
-		return;
-	}
-	memcpy(w->buf + w->pos, s, n);
-	w->pos += n;
-	w->buf[w->pos] = '\0';
-}
-
-static void ljw_str(list_json_w *w, const char *s)
-{
-	const char *p;
-
-	ljw_put(w, "\"");
-	for (p = s ? s : ""; *p; p++) {
-		unsigned char c = (unsigned char)*p;
-		if (c == '"')
-			ljw_put(w, "\\\"");
-		else if (c == '\\')
-			ljw_put(w, "\\\\");
-		else if (c == '\n')
-			ljw_put(w, "\\n");
-		else if (c == '\r')
-			ljw_put(w, "\\r");
-		else if (c == '\t')
-			ljw_put(w, "\\t");
-		else if (c == '<')
-			ljw_put(w, "\\u003c");
-		else if (c == '/')
-			ljw_put(w, "\\/");
-		else if (c < 0x20) {
-			char esc[8];
-			snprintf(esc, sizeof(esc), "\\u%04x", c);
-			ljw_put(w, esc);
-		} else {
-			char tmp[2] = { (char)c, '\0' };
-			ljw_put(w, tmp);
-		}
-	}
-	ljw_put(w, "\"");
-}
-
-static void ljw_key(list_json_w *w, const char *key)
-{
-	ljw_str(w, key);
-	ljw_put(w, ":");
-}
-
-static void ljw_int(list_json_w *w, const char *key, int val)
-{
-	char tmp[32];
-
-	snprintf(tmp, sizeof(tmp), "\"%s\":%d", key, val);
-	ljw_put(w, tmp);
-}
-
-static void ljw_str_key(list_json_w *w, const char *key, const char *val)
-{
-	ljw_key(w, key);
-	ljw_str(w, val);
-}
+#include <ttypt/iso_json.h>
 
 /* Serialize the list state for the WASM enhancement bundle.
  * Returns 0 on success, -1 when the buffer was too small (caller should
  * fall back to pure SSR — the enhancement is additive). */
 int list_state_to_json(const list_state_t *state, char *out, size_t out_sz)
 {
-	list_json_w w;
+	iso_json_w_t w;
 	int i;
 
-	if (!out || out_sz == 0)
-		return -1;
-	if (!state)
+	if (!out || out_sz == 0 || !state)
 		return -1;
 
-	ljw_reset(&w, out, out_sz);
-	ljw_put(&w, "{");
-	ljw_str_key(&w, "module", state->module);
-	ljw_put(&w, ",");
-	ljw_str_key(&w, "display_name", state->display_name);
-	ljw_put(&w, ",");
-	ljw_str_key(&w, "content_field", state->content_field);
-	ljw_put(&w, ",");
-	ljw_str_key(&w, "content_label", state->content_label);
-	ljw_put(&w, ",");
-	ljw_str_key(&w, "content_placeholder", state->content_placeholder);
-	ljw_put(&w, ",");
-	ljw_str_key(&w, "username", state->username);
-	ljw_put(&w, ",");
-	ljw_str_key(&w, "query", state->query);
-	ljw_put(&w, ",");
-	ljw_int(&w, "custom", state->custom);
-	ljw_put(&w, ",");
-	ljw_str_key(&w, "q", state->q);
-	ljw_put(&w, ",");
-	ljw_str_key(&w, "sort_field", state->sort_field);
-	ljw_put(&w, ",");
-	ljw_str_key(&w, "lang", state->lang);
-	ljw_put(&w, ",");
-	ljw_int(&w, "sort_asc", state->sort_asc);
-	ljw_put(&w, ",");
-	ljw_int(&w, "page", state->page);
-	ljw_put(&w, ",");
-	ljw_int(&w, "per_page", state->per_page);
-	ljw_put(&w, ",");
-	ljw_int(&w, "total", state->total);
-	ljw_put(&w, ",");
-	ljw_int(&w, "has_page", state->has_page);
-	ljw_put(&w, ",");
-	ljw_int(&w, "ncols", state->ncols);
-	ljw_put(&w, ",\"cols\":[");
+	iso_json_w_init(&w, out, out_sz);
+	w.html_safe = 1;
+	iso_json_obj_begin(&w);
+	iso_json_kv_str(&w, "module", state->module);
+	iso_json_kv_str(&w, "display_name", state->display_name);
+	iso_json_kv_str(&w, "content_field", state->content_field);
+	iso_json_kv_str(&w, "content_label", state->content_label);
+	iso_json_kv_str(&w, "content_placeholder", state->content_placeholder);
+	iso_json_kv_str(&w, "username", state->username);
+	iso_json_kv_str(&w, "query", state->query);
+	iso_json_kv_int(&w, "custom", state->custom);
+	iso_json_kv_str(&w, "q", state->q);
+	iso_json_kv_str(&w, "sort_field", state->sort_field);
+	iso_json_kv_str(&w, "lang", state->lang);
+	iso_json_kv_int(&w, "sort_asc", state->sort_asc);
+	iso_json_kv_int(&w, "page", state->page);
+	iso_json_kv_int(&w, "per_page", state->per_page);
+	iso_json_kv_int(&w, "total", state->total);
+	iso_json_kv_int(&w, "has_page", state->has_page);
+	iso_json_kv_int(&w, "ncols", state->ncols);
+
+	iso_json_key(&w, "cols");
+	iso_json_arr_begin(&w);
 	for (i = 0; i < state->ncols; i++) {
 		const list_col_t *col = &state->cols[i];
-		if (i > 0)
-			ljw_put(&w, ",");
-		ljw_put(&w, "{");
-		ljw_str_key(&w, "key", col->key);
-		ljw_put(&w, ",");
-		ljw_str_key(&w, "label", col->label);
-		ljw_put(&w, ",");
-		ljw_int(&w, "type", col->type);
-		ljw_put(&w, ",");
-		ljw_str_key(&w, "target_source", col->target_source);
-		ljw_put(&w, ",");
-		ljw_str_key(&w, "filter", col->filter);
-		ljw_put(&w, ",");
-		ljw_str_key(&w, "current", col->current);
+		iso_json_obj_begin(&w);
+		iso_json_kv_str(&w, "key", col->key);
+		iso_json_kv_str(&w, "label", col->label);
+		iso_json_kv_int(&w, "type", col->type);
+		iso_json_kv_str(&w, "target_source", col->target_source);
+		iso_json_kv_str(&w, "filter", col->filter);
+		iso_json_kv_str(&w, "current", col->current);
 		if (col->opt_count > 0) {
 			int k;
-			ljw_put(&w, ",");
-			ljw_int(&w, "noptions", col->opt_count);
-			ljw_put(&w, ",\"opts\":[");
+			iso_json_kv_int(&w, "noptions", col->opt_count);
+			iso_json_key(&w, "opts");
+			iso_json_arr_begin(&w);
 			for (k = 0; k < col->opt_count; k++) {
 				const list_opt_t *o =
 				        &state->opts[col->opt_start + k];
-				if (k > 0)
-					ljw_put(&w, ",");
-				ljw_put(&w, "{");
-				ljw_str_key(&w, "id", o->id);
-				ljw_put(&w, ",");
-				ljw_str_key(&w, "label", o->label);
-				ljw_put(&w, "}");
+				iso_json_obj_begin(&w);
+				iso_json_kv_str(&w, "id", o->id);
+				iso_json_kv_str(&w, "label", o->label);
+				iso_json_obj_end(&w);
 			}
-			ljw_put(&w, "]");
+			iso_json_arr_end(&w);
 		}
-		ljw_put(&w, "}");
+		iso_json_obj_end(&w);
 	}
-	ljw_put(&w, "]");
-	ljw_put(&w, ",");
-	ljw_int(&w, "nids", state->nids);
-	ljw_put(&w, ",\"ids\":[");
-	for (i = 0; i < state->nids; i++) {
-		if (i > 0)
-			ljw_put(&w, ",");
-		ljw_str(&w, state->ids[i]);
-	}
-	ljw_put(&w, "],\"rows\":[");
+	iso_json_arr_end(&w);
+
+	iso_json_kv_int(&w, "nids", state->nids);
+	iso_json_key(&w, "ids");
+	iso_json_arr_begin(&w);
+	for (i = 0; i < state->nids; i++)
+		iso_json_str(&w, state->ids[i]);
+	iso_json_arr_end(&w);
+
+	iso_json_key(&w, "rows");
+	iso_json_arr_begin(&w);
 	for (i = 0; i < state->nids; i++) {
 		int j;
-		if (i > 0)
-			ljw_put(&w, ",");
-		ljw_put(&w, "[");
-		for (j = 0; j < state->ncols; j++) {
-			if (j > 0)
-				ljw_put(&w, ",");
-			ljw_str(&w, state->values[i * state->ncols + j]);
-		}
-		ljw_put(&w, "]");
+		iso_json_arr_begin(&w);
+		for (j = 0; j < state->ncols; j++)
+			iso_json_str(&w, state->values[i * state->ncols + j]);
+		iso_json_arr_end(&w);
 	}
-	ljw_put(&w, "]}");
+	iso_json_arr_end(&w);
 
-	return w.overflow ? -1 : 0;
+	iso_json_obj_end(&w);
+	return w.err ? -1 : 0;
 }
 
 /* ── JSON state reader (WASM side) ────────────────────────── */
@@ -385,7 +274,7 @@ void list_state_from_json_len(list_state_t *state, const char *json, size_t len)
 	        sizeof(state->lang));
 	state->sort_asc = bud_json_int_len(json, len, "sort_asc", 1);
 	state->page = bud_json_int_len(json, len, "page", 1);
-	state->per_page = bud_json_int_len(json, len, "per_page", 10);
+	state->per_page = bud_json_int_len(json, len, "per_page", LIST_DEFAULT_PER_PAGE);
 	state->total = bud_json_int_len(json, len, "total", 0);
 	state->has_page = bud_json_int_len(json, len, "has_page", 0);
 

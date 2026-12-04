@@ -65,4 +65,21 @@ XY_DECL(int, list_respond_page,
 	const char *, module,
 	const char *, username);
 
+XY_DECL(int, list_respond_page_banner,
+	int, fd,
+	list_state_t *, state,
+	const char *, module,
+	const char *, username,
+	const char *, banner_html);
+
+/* Register a standalone (non-CRUD) route on the homepage navigation list */
+XY_DECL(int, index_register_nav,
+	const char *, slug,
+	const char *, title);
+
+/* Set optional homepage button subtext for a registered module */
+XY_DECL(int, index_set_nav_subtitle,
+	const char *, slug,
+	const char *, subtitle);
+
 #endif /* INDEX_MOD_H */

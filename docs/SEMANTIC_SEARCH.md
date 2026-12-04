@@ -191,9 +191,9 @@ curl -s "http://localhost:4242/v1/collections/tech_docs/search?q=fast+disk+stora
 
 ---
 
-### 2. `axil-resume-search` (PDF Resumes & Job Matching)
+### 2. `axil-resume-search` (PDF Resumes & Job Matching — Proprietary)
 
-Located in `external/axil-resume-search/`. Specifically designed for PDF file ingestion, automatic text extraction under the hood, and matching candidates to natural-language job opportunity descriptions.
+Maintained in the private proprietary repository `tty-pt/axil-resume-search` (mounted at `.business/axil-resume-search` when available). Specifically designed for PDF file ingestion, automatic text extraction under the hood, and matching candidates to natural-language job opportunity descriptions.
 
 #### How It Works:
 1. **Uploads**: Accepts PDF files via `multipart/form-data` (browser file input), raw binary `application/pdf`, or base64 JSON.
@@ -204,14 +204,14 @@ Located in `external/axil-resume-search/`. Specifically designed for PDF file in
 
 #### Run the Service
 ```bash
-./external/axil-resume-search/run.sh
+./run.sh   # from inside the axil-resume-search repository
 ```
 *Starts on `http://localhost:8092` (custom port via `PORT=8095`).*
 
 #### Upload a PDF Resume
 ```bash
 curl -s -X POST http://localhost:8092/resume \
-  -F "file=@external/axil-resume-search/test_resumes/paulo_lead_frontend_systems_architect.pdf;type=application/pdf" | jq
+  -F "file=@test_resumes/paulo_lead_frontend_systems_architect.pdf;type=application/pdf" | jq
 ```
 Response:
 ```json

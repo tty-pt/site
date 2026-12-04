@@ -8,14 +8,17 @@ PORT=${PORT:-8080}
 # runs. `make install-libs` publishes a rebuilt library there.
 
 . "$SCRIPT_DIR/scripts/nd-kernel-mods.sh"
-export LD_LIBRARY_PATH="$(nd_local_ld_path "$SCRIPT_DIR")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+LOCAL_LD_PATH="$(nd_local_ld_path "$SCRIPT_DIR")"
+export LD_LIBRARY_PATH="$LOCAL_LD_PATH${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export CORM_AXIS_PATH="${CORM_AXIS_PATH:-$LOCAL_LD_PATH}"
 mkdir -p "$SCRIPT_DIR/var/nd"
 mkdir -p "$SCRIPT_DIR/var/software"
-if [ ! -d "$SCRIPT_DIR/var/software/corm" ]; then
-    bash "$SCRIPT_DIR/scripts/seed-software.sh"
+if [ ! -d "$SCRIPT_DIR/var/software/libcorm" ]; then
+    sh "$SCRIPT_DIR/scripts/seed-software.sh"
 fi
 export AXIL_ND_DB="${AXIL_ND_DB:-$SCRIPT_DIR/var/nd/universe.db}"
 export AXIL_ND_HTDOCS="${AXIL_ND_HTDOCS:-$SCRIPT_DIR/htdocs}"
+export AXIL_ND_ART="${AXIL_ND_ART:-$SCRIPT_DIR/htdocs/nd/art}"
 
 if [ ! -f "$AXIL_ND_DB" ]; then
     echo "NeverDark universe database not found at $AXIL_ND_DB. Auto-seeding default star sector..."
@@ -64,8 +67,13 @@ if [ ! -x "$AXIL_BIN" ]; then
     AXIL_BIN="axil"
 fi
 
+AXIL_MODS="mods/core/core:$ND_KERNEL_MODS"
+if [ -f "$SCRIPT_DIR/.business/scripts/start-hook.sh" ]; then
+    . "$SCRIPT_DIR/.business/scripts/start-hook.sh"
+fi
+
 if test ! -z "$GDB"; then
-  gdb --args "$AXIL_BIN" -C "$SCRIPT_DIR" -p 8080 -d -m "mods/core/core:$ND_KERNEL_MODS"
+  gdb --args "$AXIL_BIN" -C "$SCRIPT_DIR" -p "$PORT" -d -m "$AXIL_MODS"
 else
-  "$AXIL_BIN" -A -C "$SCRIPT_DIR" -p "$PORT" -d -m "mods/core/core:$ND_KERNEL_MODS" 2>&1 | tee "$LOG_OUT"
+  "$AXIL_BIN" -A -C "$SCRIPT_DIR" -p "$PORT" -d -m "$AXIL_MODS" 2>&1 | tee "$LOG_OUT"
 fi

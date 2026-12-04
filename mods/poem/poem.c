@@ -18,7 +18,8 @@
 #include "fields.h"
 #include "dict.h"
 
-#include "ux/all.c"
+#include "site_ui.h"
+bud_node *poem_render_detail_body(const char *content, const char *owner, const char *id);
 
 /* ── Meta reader ──────────────────────────────────────────────── */
 
@@ -67,6 +68,21 @@ static int poem_detail_handler(int fd, char *body)
 	        fd, body, "poem", 0, NULL, NULL, poem_detail_auth, NULL);
 }
 
+static const source_list_field_t poem_list_fields[] = {
+	{ "title", "Title" },
+	{ "owner", "Owner" },
+};
+
+static const source_list_view_t poem_list_view = {
+	"poem",
+	poem_list_fields,
+	sizeof(poem_list_fields) / sizeof(poem_list_fields[0]),
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+};
+
 void xy_install(void)
 {
 	xy_load("./mods/index/index");
@@ -84,5 +100,6 @@ void xy_install(void)
 	        .handlers = { .detail = poem_detail_handler },
 	        .body_file = "pt_PT.html",
 	        .media_exts = "jpeg,jpg,png",
+	        .nav_subtitle = "Poems & verses",
 	});
 }

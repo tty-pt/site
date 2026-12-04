@@ -4,8 +4,6 @@
  * song pickers). Compiled once into index and exposed through XY.
  * NEVER include from a WASM TU (axil/corm/source calls). */
 
-#ifndef __wasm__
-
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -212,7 +210,7 @@ static const char *idx_resolve_refs(const col_t *col, const char *raw)
  *    reserved single-letter pref keys. */
 
 static const char *const LF_PREF_KEYS[] = {
-	"t", "b", "f", "l", "m", "z", NULL
+	"t", "b", "f", "l", "m", "z", "format", NULL
 };
 
 static int lf_key_is(const char *k, size_t n, const char *name)
@@ -247,6 +245,67 @@ static void lf_qs_rewrite_per_page(char *qs, size_t cap, unsigned v)
 	memcpy(p, val, vl);
 }
 
+static int lf_str_case_cmp(const char *s1, const char *s2)
+{
+	if (!s1) s1 = "";
+	if (!s2) s2 = "";
+	while (*s1 && *s2) {
+		unsigned char c1 = (unsigned char)*s1;
+		unsigned char c2 = (unsigned char)*s2;
+		if (c1 >= 'A' && c1 <= 'Z') c1 += ('a' - 'A');
+		if (c2 >= 'A' && c2 <= 'Z') c2 += ('a' - 'A');
+		if (c1 != c2)
+			return (int)c1 - (int)c2;
+		s1++;
+		s2++;
+	}
+	return (int)(unsigned char)*s1 - (int)(unsigned char)*s2;
+}
+
+static void lf_sort_ids(const char **ids, int nids, unsigned fields_hd,
+                        const char *sort_field, int sort_asc)
+{
+	if (!ids || nids <= 1 || !sort_field || !sort_field[0] || !fields_hd)
+		return;
+
+	const char **vals = (const char **)malloc((size_t)nids * sizeof(char *));
+	if (!vals)
+		return;
+
+	for (int i = 0; i < nids; i++) {
+		if (!ids[i]) {
+			vals[i] = "";
+			continue;
+		}
+		char fkey[256];
+		snprintf(fkey, sizeof(fkey), "%s:%s", ids[i], sort_field);
+		const char *v = (const char *)corm_get(fields_hd, fkey);
+		vals[i] = (v && v[0]) ? v : ids[i];
+	}
+
+	for (int gap = nids / 2; gap > 0; gap /= 2) {
+		for (int i = gap; i < nids; i++) {
+			const char *temp_id = ids[i];
+			const char *temp_val = vals[i];
+			int j;
+			for (j = i; j >= gap; j -= gap) {
+				int cmp = lf_str_case_cmp(vals[j - gap], temp_val);
+				if (!sort_asc)
+					cmp = -cmp;
+				if (cmp > 0) {
+					ids[j] = ids[j - gap];
+					vals[j] = vals[j - gap];
+				} else {
+					break;
+				}
+			}
+			ids[j] = temp_id;
+			vals[j] = temp_val;
+		}
+	}
+	free(vals);
+}
+
 static void list_fill_qs_clean(const char *raw, char *out, size_t outlen)
 {
 	const char *p;
@@ -271,6 +330,7 @@ static void list_fill_qs_clean(const char *raw, char *out, size_t outlen)
 			       lf_key_is(p, klen, "page") ||
 			       lf_key_is(p, klen, "per_page") ||
 			       lf_key_is(p, klen, "data") ||
+			       lf_key_is(p, klen, "format") ||
 			       lf_key_is(p, klen, "type");
 		}
 		if (keep && plen > 0) {
@@ -354,7 +414,7 @@ XY_IMPL(int, list_fill_state,
 	const char *all_ids[1024];
 	char page_buf[64] = { 0 }, per_page_buf[64] = { 0 };
 	char sort_field[64] = { 0 }, custom_buf[8] = { 0 };
-	uint32_t page = 1, per_page = 10;
+	uint32_t page = 1, per_page = LIST_DEFAULT_PER_PAGE;
 	int sort_asc;
 	int ncols, nid_all = 0;
 	unsigned result_hd, fields_hd;
@@ -482,7 +542,34 @@ XY_IMPL(int, list_fill_state,
 	else
 		list_fill_qs_clean(raw_qs, state->query, sizeof(state->query));
 
-	result_hd = source_query(dataset_id, state->query);
+	char query_for_source[512] = { 0 };
+	const char *qp = state->query;
+	size_t qpos = 0;
+	int qfirst = 1;
+	while (*qp) {
+		const char *amp = strchr(qp, '&');
+		size_t seg_len = amp ? (size_t)(amp - qp) : strlen(qp);
+		if (seg_len > 0) {
+			int is_p = (seg_len >= 5 && strncmp(qp, "page=", 5) == 0) ||
+			           (seg_len >= 9 && strncmp(qp, "per_page=", 9) == 0);
+			if (!is_p) {
+				if (!qfirst && qpos + 1 < sizeof(query_for_source) - 1)
+					query_for_source[qpos++] = '&';
+				size_t cp = (qpos + seg_len < sizeof(query_for_source) - 1)
+				        ? seg_len
+				        : (sizeof(query_for_source) - 1 - qpos);
+				memcpy(query_for_source + qpos, qp, cp);
+				qpos += cp;
+				query_for_source[qpos] = '\0';
+				qfirst = 0;
+			}
+		}
+		qp += seg_len;
+		if (*qp == '&')
+			qp++;
+	}
+
+	result_hd = source_query(dataset_id, query_for_source);
 	if (!result_hd) {
 		state->nids = 0;
 		state->total = 0;
@@ -492,31 +579,63 @@ XY_IMPL(int, list_fill_state,
 	total_str = (const char *)corm_get(result_hd, "__total__");
 	state->total = total_str ? atoi(total_str) : 0;
 
-	cur = corm_iter(result_hd, NULL, 0);
-	while (nid_all < 1024 && corm_next(&key, &val, cur)) {
-		if (strcmp((const char *)key, "__total__") == 0)
-			continue;
-		all_ids[nid_all++] = (const char *)key;
-	}
-	corm_fin(cur);
+	{
+		const source_def_t *sdef = source_find(dataset_id);
+		const char *items_path =
+		        (sdef && sdef->items_path && sdef->items_path[0])
+		                ? sdef->items_path
+		                : NULL;
+		const char *doc_root = getenv("DOCUMENT_ROOT");
+		int filtered = 0;
 
-	/* Local slicing. When the request carries an explicit ?page=, the
-	 * source engine already applied the page/per_page window to the
-	 * result set (nid_all IS the page) — slicing again would empty it.
-	 * Without ?page=, nid_all is the full match set and we slice
-	 * locally. disp_count is clamped to LIST_MAX_ROWS either way:
-	 * state->ids/values are fixed-size arrays and a wider window
-	 * overflows into values[] and corrupts the heap (double free in
-	 * list_fill_free). */
+		if (!doc_root || !doc_root[0])
+			doc_root = ".";
+
+		cur = corm_iter(result_hd, NULL, 0);
+		while (nid_all < 1024 && corm_next(&key, &val, cur)) {
+			const char *item_id = (const char *)key;
+			if (strcmp(item_id, "__total__") == 0)
+				continue;
+			if (items_path) {
+				char item_dir[PATH_MAX];
+				struct stat st;
+				if (snprintf(item_dir, sizeof(item_dir),
+				             "%s/%s/%s", doc_root, items_path,
+				             item_id) < (int)sizeof(item_dir) &&
+				    stat(item_dir, &st) == 0 &&
+				    S_ISDIR(st.st_mode) &&
+				    !item_can_read(item_dir, state->username))
+				{
+					filtered++;
+					continue;
+				}
+			}
+			all_ids[nid_all++] = item_id;
+		}
+		corm_fin(cur);
+		if (filtered > 0)
+			state->total = (state->total > filtered)
+			                       ? (state->total - filtered)
+			                       : 0;
+	}
+
+	fields_hd = source_get_fields_hd(dataset_id);
+	if (state->sort_field[0] && nid_all > 1)
+		lf_sort_ids(all_ids, nid_all, fields_hd, state->sort_field, state->sort_asc);
+
+	/* Local slicing: apply page/per_page window over all matching ids.
+	 * disp_count is clamped to LIST_MAX_ROWS: state->ids/values are
+	 * fixed-size arrays and a wider window overflows into values[] and
+	 * corrupts the heap (double free in list_fill_free). */
 	if (per_page_clamped)
 		lf_qs_rewrite_per_page(
 		        state->query, sizeof(state->query), per_page);
-	offset = 0;
-	disp_count = (uint32_t)nid_all;
-	if (!state->has_page) {
-		offset = (page - 1) * per_page;
-		if (offset > (uint32_t)nid_all)
-			offset = 0;
+
+	offset = (page > 0 ? page - 1 : 0) * per_page;
+	if (offset >= (uint32_t)nid_all) {
+		offset = 0;
+		disp_count = 0;
+	} else {
 		disp_count = per_page;
 		if (offset + disp_count > (uint32_t)nid_all)
 			disp_count = (uint32_t)nid_all - offset;
@@ -525,7 +644,6 @@ XY_IMPL(int, list_fill_state,
 		disp_count = LIST_MAX_ROWS;
 
 	disp_nids = (int)disp_count;
-	fields_hd = source_get_fields_hd(dataset_id);
 	for (i = 0; i < disp_nids; i++) {
 		state->ids[i] = strdup(all_ids[offset + i]);
 		if (!state->ids[i])
@@ -576,5 +694,3 @@ XY_IMPL(int, list_fill_free, list_state_t *, state)
 	state->nids = 0;
 	return 0;
 }
-
-#endif /* !__wasm__ */

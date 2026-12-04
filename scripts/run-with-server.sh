@@ -30,15 +30,17 @@ mkdir -p "${REPO_ROOT}/var/poem" "${REPO_ROOT}/var/song" "${REPO_ROOT}/var/gig" 
 export AUTH_SKIP_CONFIRM=1
 export AXIL_ND_DB="${REPO_ROOT}/var/nd/universe.db"
 export AXIL_ND_HTDOCS="${REPO_ROOT}/htdocs"
+export AXIL_ND_ART="${AXIL_ND_ART:-${REPO_ROOT}/htdocs/nd/art}"
 
 if [ -f "$REPO_ROOT/scripts/nd-kernel-mods.sh" ]; then
   . "$REPO_ROOT/scripts/nd-kernel-mods.sh"
   export LD_LIBRARY_PATH="$(nd_local_ld_path "$REPO_ROOT")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 
-if [ ! -f "$AXIL_ND_DB" ]; then
-  bash "${REPO_ROOT}/scripts/seed-nd-universe.sh" "$AXIL_ND_DB" 1
+if [ ! -f "${AXIL_ND_DB}.pristine" ]; then
+  bash "${REPO_ROOT}/scripts/seed-nd-universe.sh" "${AXIL_ND_DB}.pristine" 1
 fi
+cp -f "${AXIL_ND_DB}.pristine" "$AXIL_ND_DB"
 
 AXIL_BIN="${REPO_ROOT}/external/axil/bin/axil"
 if [ ! -x "$AXIL_BIN" ]; then

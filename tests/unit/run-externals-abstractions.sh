@@ -1,34 +1,15 @@
 #!/bin/sh
 set -eu
+. "$(dirname "$0")/common.sh"
 
-repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-tmpdir=$(mktemp -d)
-trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
-bin=$tmpdir/externals_abstractions_test
+unit_tmpdir
+bin="$UNIT_TMPDIR/externals_abstractions_test"
 
-${CC:-clang} -Wall -Wextra -Werror \
-	-I"$repo/external/libhyle/include" \
-	-I"$repo/external/libhyle-source/include" \
-	-I"$repo/external/libhyle-bud/include" \
-	-I"$repo/external/libbud/include" \
-	-I"$repo/external/axil/include" \
-	-I"$repo/external/axil-auth/include" \
-	-I"$repo/external/libqsys/include" \
-	-I"$repo/external/libcorm/include" \
-	-I"$repo/external/libxylem/include" \
-	-I"$repo/mods/common" \
-	-I"$repo/mods/source" \
-	-I"$repo" \
-	-o "$bin" \
-	"$repo/tests/unit/externals_abstractions_test.c" \
-	-lhyle-bud \
-	-lhyle-source \
-	-lhyle \
-	-lbud \
-	-lqsys \
-	-lcorm \
-	-laxil \
-	-laxil-auth \
-	-lxylem \
+# shellcheck disable=SC2086
+"$UNIT_CC" -Wall -Wextra -Werror \
+	$UNIT_EXT_INCLUDES -I"$REPO_ROOT/mods/common" -I"$REPO_ROOT/mods/source" -I"$REPO_ROOT" \
+	-o "$bin" "$REPO_ROOT/tests/unit/externals_abstractions_test.c" \
+	$UNIT_EXT_LDFLAGS \
+	-lhyle-bud -lhyle-source -lhyle -lbud -lstele -lcorm -laxil -laxil-auth -lxylem
 
-"$bin"
+LD_LIBRARY_PATH="$UNIT_LD_LIBRARY_PATH" "$bin"

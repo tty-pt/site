@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 set -eu
 
 # test_full_universe.sh — End-to-end multi-module integration test for NeverDark.
@@ -23,7 +23,6 @@ TMP_PID=""
 cleanup() {
 	if [ -n "$TMP_PID" ]; then
 		echo "Tearing down daemon PID $TMP_PID..."
-		disown "$TMP_PID" 2>/dev/null || true
 		kill -TERM "$TMP_PID" 2>/dev/null || true
 		wait "$TMP_PID" 2>/dev/null || true
 	fi
@@ -34,7 +33,7 @@ trap cleanup EXIT INT TERM
 
 # 1. Seed Ephemeral Universe Database
 echo "[1/4] Seeding test universe with all 19 tenant modules on Planet 1..."
-bash "$REPO_ROOT/scripts/seed-nd-universe.sh" "$TMP_DB" 1 > "$TMP_DIR/seed.log" 2>&1
+"$REPO_ROOT/scripts/seed-nd-universe.sh" "$TMP_DB" 1 > "$TMP_DIR/seed.log" 2>&1
 if [ ! -s "$TMP_DB" ]; then
 	echo "FAIL: database $TMP_DB was not created" >&2
 	cat "$TMP_DIR/seed.log" >&2
@@ -43,7 +42,7 @@ fi
 echo "PASS: universe seeded ($(wc -c < "$TMP_DB") bytes)"
 
 # 2. Boot axil on a single port with full module set
-PORT=$((28750 + RANDOM % 1000))
+PORT=$(awk 'BEGIN{srand(); print 28750 + int(rand() * 1000)}')
 echo "[2/4] Booting single-port unified axil daemon on port $PORT..."
 
 export PATH="$AXIL_BIN_DIR:$PATH"

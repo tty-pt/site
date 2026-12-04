@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include <ttypt/xy.h>
 #include <ttypt/axil.h>
-#include <json-c/json.h>
+#include <ttypt/stl_json.h>
 #include "bud/bud.h"
 #include <hyle/schema.h>
 #include "hyle-bud/hyle-bud.h"

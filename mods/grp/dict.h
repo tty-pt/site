@@ -12,6 +12,7 @@ static const i18n_entry_t grp_dict[] = {
 	{ "Leader", "Líder" },
 	{ "Member", "Membro" },
 	{ "Members", "Membros" },
+	{ "Members, roles & shared access", "Membros, funções e acessos partilhados" },
 	{ "Repertoire", "Repertório" },
 	{ "Role", "Função" }
 };

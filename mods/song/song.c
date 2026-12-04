@@ -2,7 +2,7 @@
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
-#include <json-c/json.h>
+#include <ttypt/stl_json.h>
 #include <time.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -16,14 +16,29 @@
 #include "../i18n/i18n.h"
 #include "../source/source.h"
 #include "../auth/auth.h"
-#include <transp/transp.h>
-#include <transp/parse.h>
+#include <ttypt/pitch.h>
 #include "song-types.h"
 #include "fields.h"
 #include "dict.h"
 
-static transp_ctx_t *g_transp_ctx = NULL;
+static pitch_ctx_t *g_pitch_ctx = NULL;
 static char g_doc_root[256] = ".";
+
+static const source_list_field_t song_list_fields[] = {
+	{ "title", "Title" },
+	{ "type", "Type" },
+	{ "author", "Author" },
+};
+
+static const source_list_view_t song_list_view = {
+	"song",
+	song_list_fields,
+	sizeof(song_list_fields) / sizeof(song_list_fields[0]),
+	NULL,
+	"lyrics",
+	"Lyrics",
+	"e.g. \"a quiet place\"",
+};
 
 static void song_meta_read(const char *path, song_cache_t *m)
 {
@@ -45,9 +60,9 @@ XY_IMPL(int, song_transpose_root,
 	char *c = slurp_file(dp);
 	if (!c)
 		return -1;
-	transp_reset_key(g_transp_ctx);
-	*out = transp_buffer(g_transp_ctx, c, semi, fl);
-	int k = transp_get_key(g_transp_ctx);
+	pitch_reset_key(g_pitch_ctx);
+	*out = pitch_buffer(g_pitch_ctx, c, semi, fl);
+	int k = pitch_get_key(g_pitch_ctx);
 	if (key)
 		*key = k < 0 ? 0 : k;
 	free(c);
@@ -84,7 +99,7 @@ XY_IMPL(int, song_parse_viewer_prefs,
 		return -1;
 	char qs[1024] = { 0 };
 	out->transpose = 0;
-	out->flags = TRANSP_HTML;
+	out->flags = PITCH_HTML;
 	out->show_media = 0;
 	out->zoom = song_get_viewer_zoom(username);
 
@@ -93,7 +108,7 @@ XY_IMPL(int, song_parse_viewer_prefs,
 		if (user_pref_read(
 		            username, "chords-latin", buf, sizeof(buf)) == 0 &&
 		    atoi(buf))
-			out->flags |= TRANSP_LATIN;
+			out->flags |= PITCH_LATIN;
 		if (user_pref_read(
 		            username, "chords-media", buf, sizeof(buf)) == 0 &&
 		    atoi(buf))
@@ -104,11 +119,11 @@ XY_IMPL(int, song_parse_viewer_prefs,
 	if (axil_param(fd, "t", buf, sizeof(buf)) > 0)
 		out->transpose = axil_param_int(fd, "t", 0);
 	if (axil_param_bool(fd, "b", 0))
-		out->flags |= TRANSP_BEMOL;
+		out->flags |= PITCH_BEMOL;
 	if (axil_param_bool(fd, "l", 0))
-		out->flags |= TRANSP_LATIN;
+		out->flags |= PITCH_LATIN;
 	if (axil_param_bool(fd, "h", 0))
-		out->flags |= TRANSP_HTML;
+		out->flags |= PITCH_HTML;
 	if (axil_param_bool(fd, "m", 0))
 		out->show_media = 1;
 
@@ -126,7 +141,7 @@ XY_IMPL(int, song_parse_viewer_prefs,
 
 	if (username && username[0]) {
 		char pv[2];
-		pv[0] = (out->flags & TRANSP_LATIN) ? '1' : '0';
+		pv[0] = (out->flags & PITCH_LATIN) ? '1' : '0';
 		pv[1] = '\0';
 		user_pref_write(username, "chords-latin", pv);
 		pv[0] = out->show_media ? '1' : '0';
@@ -164,13 +179,11 @@ struct song_custom_overlay {
 	char *trans;
 };
 
-static void song_custom_overlay_fn(struct json_object *jo, void *user_data)
+static void song_custom_overlay_fn(struct stl_json *jo, void *user_data)
 {
 	struct song_custom_overlay *data =
 	        (struct song_custom_overlay *)user_data;
-	json_object_object_add(
-	        jo, "data",
-	        json_object_new_string(data->trans ? data->trans : ""));
+	stl_json_obj_set_str(jo, "data", data->trans ? data->trans : "");
 }
 
 static int
@@ -196,7 +209,7 @@ song_details_auth(int fd, char *body, const item_ctx_t *ctx, void *user)
 	                       : 0;
 	tmp.transpose = prefs.transpose;
 	tmp.zoom = prefs.zoom;
-	tmp.use_latin = (prefs.flags & TRANSP_LATIN) != 0;
+	tmp.use_latin = (prefs.flags & PITCH_LATIN) != 0;
 	tmp.show_media = prefs.show_media;
 	tmp.original_key = k;
 
@@ -261,12 +274,12 @@ static const char *derive_song_lyrics(
 	}
 
 	buf[0] = '\0';
-	transp_song_t song = { 0 };
+	pitch_song_t song = { 0 };
 	int key = -1;
-	if (transp_song_parse(data, &song, &key) == 0) {
+	if (pitch_song_parse(data, &song, &key) == 0) {
 		size_t pos = 0;
 		for (size_t i = 0; i < song.nlines; i++) {
-			transp_pline_t *pl = &song.lines[i];
+			pitch_pline_t *pl = &song.lines[i];
 			if (!pl->is_chord_line && !pl->is_comment &&
 			    !pl->is_empty && pl->len > 0)
 			{
@@ -280,7 +293,7 @@ static const char *derive_song_lyrics(
 		if (pos > 0)
 			pos--;
 		buf[pos] = '\0';
-		transp_song_free(&song);
+		pitch_song_free(&song);
 	}
 	free(data);
 	return buf;
@@ -311,7 +324,7 @@ XY_IMPL(int, source_after_update,
 	return 0;
 }
 
-#include "ux/detail.c"
+#include "ux/detail.cx.c"
 
 
 /* ── HTTP handlers ────────────────────────────────────────────── */
@@ -328,7 +341,7 @@ static void song_detail_populate_app_state(
 	        title);
 	snprintf(app_state.lang, sizeof(app_state.lang), "%s", lang);
 	app_state.transpose = prefs->transpose;
-	app_state.use_latin = (prefs->flags & TRANSP_LATIN) != 0;
+	app_state.use_latin = (prefs->flags & PITCH_LATIN) != 0;
 	app_state.show_media = prefs->show_media;
 	app_state.original_key = k;
 	app_state.is_owner = is_owner;
@@ -367,7 +380,7 @@ song_detail_auth(int fd, char *body, const item_ctx_t *ctx, void *user_data)
 	song_viewer_prefs_t prefs;
 	char *trans = NULL;
 	int k = 0;
-	json_object *jo = NULL, *jval = NULL;
+	stl_json_t *jo = NULL;
 	song_parse_viewer_prefs(fd, ctx->username, &prefs);
 	song_transpose_root(
 	        g_doc_root, ctx->id, prefs.transpose, prefs.flags, &trans, &k);
@@ -376,11 +389,9 @@ song_detail_auth(int fd, char *body, const item_ctx_t *ctx, void *user_data)
 	if (!jo)
 		return respond_error(fd, 404, "Song not found");
 
-	const char *title = json_object_object_get_ex(jo, "title", &jval)
-	                          ? json_object_get_string(jval)
-	                          : NULL;
+	const char *title = stl_json_obj_get_str(jo, "title");
 	if (!title || !title[0]) {
-		json_object_put(jo);
+		stl_json_free(jo);
 		return respond_error(fd, 404, "Song not found");
 	}
 
@@ -392,17 +403,21 @@ song_detail_auth(int fd, char *body, const item_ctx_t *ctx, void *user_data)
 	hyle_bud_state_overlay_from_desc(
 	        jo, &app_state, song_app_fields, BUD_OVERLAY_INT,
 	        BUD_OVERLAY_STR);
-	hyle_bud_state_apply(
-	        &app_state.cache, song_fields, json_object_to_json_string(jo));
-	bud_state_apply(
-	        &app_state, song_app_fields, json_object_to_json_string(jo));
+	char *jo_str = stl_json_stringify(jo);
+	if (!jo_str) {
+		free(trans);
+		stl_json_free(jo);
+		return respond_error(fd, 500, "OOM");
+	}
+	hyle_bud_state_apply(&app_state.cache, song_fields, jo_str);
+	bud_state_apply(&app_state, song_app_fields, jo_str);
 
-	bud_node *layout = qsys_mod_song_detail.render();
-	state.state_json = strdup(json_object_to_json_string(jo));
+	bud_node *layout = stl_mod_song_detail.render();
+	state.state_json = jo_str;
 	free(trans);
 	int rc = detail_respond_page(fd, &state, layout);
 	free(state.state_json);
-	json_object_put(jo);
+	stl_json_free(jo);
 	return rc;
 }
 static int song_detail_handler(int fd, char *body)
@@ -418,7 +433,7 @@ void xy_install(void)
 	srand((unsigned)time(NULL));
 	resolve_doc_root(0, dr, sizeof(dr));
 	strncpy(g_doc_root, dr, sizeof(g_doc_root) - 1);
-	g_transp_ctx = transp_init();
+	g_pitch_ctx = pitch_init();
 	xy_load("./mods/index/index");
 	xy_load("./mods/mpfd/mpfd");
 
@@ -450,6 +465,7 @@ void xy_install(void)
 	        song_fields, SONG_FIELD_COUNT, 0, &song_list_view);
 
 	index_open("Song", "song.items", NULL, NULL, NULL, NULL, NULL, NULL);
+	index_set_nav_subtitle("song", "Lyrics, chords & transposer");
 
 	standard_item_handlers_t handlers = {
 		.detail = song_detail_handler,

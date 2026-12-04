@@ -7,8 +7,8 @@ echo "========================================================"
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-echo "=== Wave 1: libqsys ==="
-make -C "$ROOT_DIR/external/libqsys" test
+echo "=== Wave 1: libstele ==="
+make -C "$ROOT_DIR/external/libstele" test
 
 echo "=== Wave 1: libbud ==="
 make -C "$ROOT_DIR/external/libbud" test
@@ -46,14 +46,18 @@ make -C /home/quirinpa/axil-auren/tests run
 echo "=== Tooling: pi-quest (workspace) ==="
 ( cd "$ROOT_DIR/.pi/extensions/pi-quest" && npm test )
 
-echo "=== Tooling: pi-quest (standalone) ==="
-( cd /home/quirinpa/pi-quest && npm test )
+if [ -d /home/quirinpa/pi-quest ]; then
+	echo "=== Tooling: pi-quest (standalone) ==="
+	( cd /home/quirinpa/pi-quest && npm test )
+fi
 
 echo "=== Tooling: pi-mm (workspace) ==="
 ( cd "$ROOT_DIR/.pi/extensions/pi-mm" && npm test )
 
-echo "=== Tooling: pi-mm (standalone) ==="
-( cd /home/quirinpa/pi-mm && npm test )
+if [ -d /home/quirinpa/pi-mm ]; then
+	echo "=== Tooling: pi-mm (standalone) ==="
+	( cd /home/quirinpa/pi-mm && npm test )
+fi
 
 echo "========================================================"
 echo "    ALL CORE LIBRARIES AND EXTENSIONS PASSED CLEANLY!    "

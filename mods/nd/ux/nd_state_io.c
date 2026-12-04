@@ -1,28 +1,11 @@
 #include "nd_ui_internal.h"
 #include <ttypt/axil-ws.h>
+#include <ttypt/iso_json.h>
 
 void nd_state_serialize(const nd_client_state_t *st, char *buf, size_t cap)
 {
 	if (!st || !buf || cap == 0)
 		return;
-
-	/* Worst case every byte of map_buf is escaped to two. */
-	const size_t esc_cap = sizeof(st->map_buf) * 2 + 4;
-	char *esc_map = calloc(1, esc_cap);
-	if (!esc_map)
-		return;
-	size_t em = 0;
-	for (size_t i = 0; st->map_buf[i] && em + 4 < esc_cap; i++) {
-		if (st->map_buf[i] == '\n') {
-			esc_map[em++] = '\\';
-			esc_map[em++] = 'n';
-		} else if (st->map_buf[i] == '"' || st->map_buf[i] == '\\') {
-			esc_map[em++] = '\\';
-			esc_map[em++] = st->map_buf[i];
-		} else {
-			esc_map[em++] = st->map_buf[i];
-		}
-	}
 
 	char map_hex[ND_MAP_HEX_CAP];
 	map_hex[0] = '\0';
@@ -36,219 +19,147 @@ void nd_state_serialize(const nd_client_state_t *st, char *buf, size_t cap)
 		map_hex[sizeof(nd_map_data_t) * 2] = '\0';
 	}
 
-	int offset = snprintf(buf, cap,
-		"{\"me\":%u,\"auth_failed\":%d,\"user\":\"%s\",\"map_buf\":\"%s\","
-		"\"map_hex\":\"%s\","
-		"\"active_modal\":\"%s\","
-		"\"selected_item_ref\":%u,"
-		"\"target_ref\":%u,"
-		"\"preferred_driver\":\"%s\","
-		"\"preferred_map_driver\":\"%s\","
-		"\"layout_mode\":%u,"
-		"\"pres_flags\":%u,"
-		"\"tod\":%u,"
-		"\"room\":{\"ref\":%u,\"name\":\"%s\",\"desc\":\"%s\",\"exits\":%u},"
-		"\"room_ref\":%u,\"room_name\":\"%s\",\"room_desc\":\"%s\",\"room_exits\":%u,\"room_art\":\"%s\","
-		"\"gauges\":[",
-		st->me, st->auth_failed, st->user, esc_map,
-		map_hex,
-		st->active_modal,
-		st->selected_item_ref,
-		st->target_ref,
-		st->preferred_driver,
-		st->preferred_map_driver[0] ? st->preferred_map_driver : "ascii-bud",
-		(unsigned)st->layout_mode,
-		(unsigned)st->pres_flags,
-		st->tod,
-		st->room.ref, st->room.name, st->room.desc, st->room.exits,
-		st->room.ref, st->room.name, st->room.desc, st->room.exits, st->room.art);
-	free(esc_map);
+	iso_json_w_t w;
+	iso_json_w_init(&w, buf, cap);
+	w.html_safe = 1;
+	iso_json_obj_begin(&w);
+	iso_json_kv_int(&w, "me", (int64_t)st->me);
+	iso_json_kv_int(&w, "auth_failed", st->auth_failed);
+	iso_json_kv_str(&w, "user", st->user);
+	iso_json_kv_str(&w, "map_buf", st->map_buf);
+	iso_json_kv_str(&w, "map_hex", map_hex);
+	iso_json_kv_str(&w, "active_modal", st->active_modal);
+	iso_json_kv_int(&w, "selected_item_ref", (int64_t)st->selected_item_ref);
+	iso_json_kv_int(&w, "target_ref", (int64_t)st->target_ref);
+	iso_json_kv_str(&w, "preferred_driver", st->preferred_driver);
+	iso_json_kv_str(&w, "preferred_map_driver",
+		st->preferred_map_driver[0] ? st->preferred_map_driver : "ascii-bud");
+	iso_json_kv_int(&w, "layout_mode", (int64_t)st->layout_mode);
+	iso_json_kv_int(&w, "pres_flags", (int64_t)st->pres_flags);
+	iso_json_kv_int(&w, "tod", (int64_t)st->tod);
 
-	if (offset > 0 && (size_t)offset < cap) {
-		size_t gcur = (size_t)offset;
-		int first = 1;
-		for (size_t i = 0; i < ND_MAX_GAUGES && gcur + 96 < cap; i++) {
-			if (!st->gauges[i].name[0])
-				continue;
-			int gn = snprintf(buf + gcur, cap - gcur,
-				"%s{\"n\":\"%s\",\"val\":%u,\"max\":%u}",
-				first ? "" : ",", st->gauges[i].name,
-				st->gauges[i].bar.val, st->gauges[i].bar.max);
-			if (gn > 0) gcur += (size_t)gn;
-			first = 0;
-		}
-		int en = snprintf(buf + gcur, cap - gcur, "],\"entities\":[");
-		if (en > 0) offset = (int)(gcur + (size_t)en);
+	iso_json_key(&w, "room");
+	iso_json_obj_begin(&w);
+	iso_json_kv_int(&w, "ref", (int64_t)st->room.ref);
+	iso_json_kv_str(&w, "name", st->room.name);
+	iso_json_kv_str(&w, "desc", st->room.desc);
+	iso_json_kv_int(&w, "exits", (int64_t)st->room.exits);
+	iso_json_obj_end(&w);
+
+	iso_json_kv_int(&w, "room_ref", (int64_t)st->room.ref);
+	iso_json_kv_str(&w, "room_name", st->room.name);
+	iso_json_kv_str(&w, "room_desc", st->room.desc);
+	iso_json_kv_int(&w, "room_exits", (int64_t)st->room.exits);
+	iso_json_kv_str(&w, "room_art", st->room.art);
+
+	iso_json_key(&w, "gauges");
+	iso_json_arr_begin(&w);
+	for (size_t i = 0; i < ND_MAX_GAUGES && !w.err; i++) {
+		if (!st->gauges[i].name[0])
+			continue;
+		iso_json_obj_begin(&w);
+		iso_json_kv_str(&w, "n", st->gauges[i].name);
+		iso_json_kv_int(&w, "val", (int64_t)st->gauges[i].bar.val);
+		iso_json_kv_int(&w, "max", (int64_t)st->gauges[i].bar.max);
+		iso_json_obj_end(&w);
 	}
+	iso_json_arr_end(&w);
 
-	if (offset < 0 || (size_t)offset >= cap)
-		return;
-
-	size_t cur = (size_t)offset;
-	for (size_t i = 0; i < st->entity_count && cur + 160 < cap; i++) {
+	iso_json_key(&w, "entities");
+	iso_json_arr_begin(&w);
+	for (size_t i = 0; i < st->entity_count && !w.err; i++) {
 		const nd_entity_desc_t *e = &st->entities[i];
-		int n = snprintf(buf + cur, cap - cur,
-			"%s{\"ref\":%u,\"name\":\"%s\",\"ch\":\"%c\",\"fg\":%u,\"loc\":%u,\"art\":\"%s\"}",
-			(i > 0) ? "," : "",
-			e->ref, e->name, e->ch ? e->ch : '?', e->fg, e->location, e->art);
-		if (n > 0) cur += (size_t)n;
+		char ch_s[2] = { e->ch ? e->ch : '?', '\0' };
+		iso_json_obj_begin(&w);
+		iso_json_kv_int(&w, "ref", (int64_t)e->ref);
+		iso_json_kv_str(&w, "name", e->name);
+		iso_json_kv_str(&w, "ch", ch_s);
+		iso_json_kv_int(&w, "fg", (int64_t)e->fg);
+		iso_json_kv_int(&w, "loc", (int64_t)e->location);
+		iso_json_kv_int(&w, "type", (int64_t)e->type);
+		iso_json_kv_int(&w, "flags", (int64_t)e->flags);
+		iso_json_kv_int(&w, "actions", (int64_t)e->actions);
+		iso_json_kv_str(&w, "art", e->art);
+		iso_json_obj_end(&w);
+	}
+	iso_json_arr_end(&w);
+
+	iso_json_key(&w, "actions");
+	iso_json_arr_begin(&w);
+	for (size_t i = 0; i < st->action_count && !w.err; i++) {
+		const nd_action_desc_t *a = &st->actions[i];
+		iso_json_obj_begin(&w);
+		iso_json_kv_int(&w, "id", (int64_t)a->id);
+		iso_json_kv_str(&w, "label", a->label);
+		iso_json_kv_str(&w, "icon", a->icon);
+		iso_json_obj_end(&w);
+	}
+	iso_json_arr_end(&w);
+
+	/* Allow tenant modules to contribute state slices */
+	char slice_buf[1024] = {0};
+	nd_ui_glue_state_serialize(st, slice_buf, sizeof(slice_buf));
+	size_t slen = strlen(slice_buf);
+	if (slen > 0) {
+		iso_json_key(&w, "slices");
+		iso_json_obj_begin(&w);
+		iso_json_raw(&w, slice_buf, slen);
+		iso_json_obj_end(&w);
 	}
 
-	if (cur + 3 < cap) {
-		buf[cur++] = ']';
-
-		/* Actions array */
-		if (cur + 16 < cap) {
-			int an = snprintf(buf + cur, cap - cur, ",\"actions\":[");
-			if (an > 0) cur += (size_t)an;
-			for (size_t i = 0; i < st->action_count && cur + 128 < cap; i++) {
-				const nd_action_desc_t *a = &st->actions[i];
-				int n = snprintf(buf + cur, cap - cur,
-					"%s{\"id\":%u,\"label\":\"%s\",\"icon\":\"%s\"}",
-					(i > 0) ? "," : "",
-					a->id, a->label, a->icon);
-				if (n > 0) cur += (size_t)n;
-			}
-			if (cur + 1 < cap) {
-				buf[cur++] = ']';
-			}
-		}
-
-		/* Allow tenant modules to contribute state slices */
-		char slice_buf[1024] = {0};
-		nd_ui_glue_state_serialize(st, slice_buf, sizeof(slice_buf));
-		size_t slen = strlen(slice_buf);
-		if (slen > 0 && cur + slen + 16 < cap) {
-			int n = snprintf(buf + cur, cap - cur, ",\"slices\":{%s}", slice_buf);
-			if (n > 0) cur += (size_t)n;
-		}
-
-		buf[cur++] = '}';
-		buf[cur] = '\0';
-	}
+	iso_json_obj_end(&w);
 }
 
-/* Compact JSON sequential scanner for entities array */
+static void parse_entity_elem(const char *elem, size_t elen, void *user)
+{
+	nd_client_state_t *st = (nd_client_state_t *)user;
+	if (st->entity_count >= ND_MAX_ENTITIES)
+		return;
+	nd_entity_desc_t *e = &st->entities[st->entity_count];
+	memset(e, 0, sizeof(*e));
+	e->ref = (uint32_t)bud_json_int_len(elem, elen, "ref", 0);
+	bud_json_str_len(elem, elen, "name", e->name, sizeof(e->name));
+	char ch_s[8] = {0};
+	bud_json_str_len(elem, elen, "ch", ch_s, sizeof(ch_s));
+	e->ch = ch_s[0];
+	e->fg = (uint16_t)bud_json_int_len(elem, elen, "fg", 0);
+	e->location = (uint32_t)bud_json_int_len(elem, elen, "loc", 0);
+	e->type = (uint32_t)bud_json_int_len(elem, elen, "type", 0);
+	e->flags = (uint16_t)bud_json_int_len(elem, elen, "flags", 0);
+	e->actions = (uint32_t)bud_json_int_len(elem, elen, "actions", 0);
+	bud_json_str_len(elem, elen, "art", e->art, sizeof(e->art));
+	st->entity_count++;
+}
+
 void parse_json_entities(const char *json, nd_client_state_t *st)
 {
 	if (!json || !st)
 		return;
-	const char *arr = strstr(json, "\"entities\":");
-	if (!arr)
+	st->entity_count = 0;
+	bud_json_array_for_each_key_len(json, strlen(json), "entities",
+		parse_entity_elem, st);
+}
+
+static void parse_action_elem(const char *elem, size_t elen, void *user)
+{
+	nd_client_state_t *st = (nd_client_state_t *)user;
+	if (st->action_count >= ND_MAX_ACTIONS)
 		return;
-	arr = strchr(arr, '[');
-	if (!arr)
-		return;
-	arr++;
-
-	size_t count = 0;
-	while (*arr && *arr != ']' && count < ND_MAX_ENTITIES) {
-		const char *obj = strchr(arr, '{');
-		if (!obj)
-			break;
-		const char *obj_end = strchr(obj, '}');
-		if (!obj_end)
-			break;
-
-		/* Extract ref */
-		const char *p = strstr(obj, "\"ref\":");
-		if (p && p < obj_end) {
-			st->entities[count].ref = (uint32_t)strtoul(p + 6, NULL, 10);
-		}
-		/* Extract name */
-		p = strstr(obj, "\"name\":\"");
-		if (p && p < obj_end) {
-			p += 8;
-			size_t nlen = 0;
-			while (p + nlen < obj_end && p[nlen] != '"' && nlen < sizeof(st->entities[count].name) - 1) {
-				st->entities[count].name[nlen] = p[nlen];
-				nlen++;
-			}
-			st->entities[count].name[nlen] = '\0';
-		}
-		/* Extract ch */
-		p = strstr(obj, "\"ch\":\"");
-		if (p && p < obj_end) {
-			st->entities[count].ch = p[6];
-		}
-		/* Extract fg */
-		p = strstr(obj, "\"fg\":");
-		if (p && p < obj_end) {
-			st->entities[count].fg = (uint16_t)strtoul(p + 5, NULL, 10);
-		}
-		/* Extract loc */
-		p = strstr(obj, "\"loc\":");
-		if (p && p < obj_end) {
-			st->entities[count].location = (uint32_t)strtoul(p + 6, NULL, 10);
-		}
-		/* Extract art */
-		p = strstr(obj, "\"art\":\"");
-		if (p && p < obj_end) {
-			p += 7;
-			size_t alen = 0;
-			while (p + alen < obj_end && p[alen] != '"' && alen < sizeof(st->entities[count].art) - 1) {
-				st->entities[count].art[alen] = p[alen];
-				alen++;
-			}
-			st->entities[count].art[alen] = '\0';
-		}
-
-		count++;
-		arr = obj_end + 1;
-	}
-	st->entity_count = count;
+	nd_action_desc_t *a = &st->actions[st->action_count];
+	memset(a, 0, sizeof(*a));
+	a->id = (uint32_t)bud_json_int_len(elem, elen, "id", 0);
+	bud_json_str_len(elem, elen, "label", a->label, sizeof(a->label));
+	bud_json_str_len(elem, elen, "icon", a->icon, sizeof(a->icon));
+	st->action_count++;
 }
 
 void parse_json_actions(const char *json, nd_client_state_t *st)
 {
 	if (!json || !st)
 		return;
-	const char *arr = strstr(json, "\"actions\":");
-	if (!arr)
-		return;
-	arr = strchr(arr, '[');
-	if (!arr)
-		return;
-	arr++;
-
-	size_t count = 0;
-	while (*arr && *arr != ']' && count < ND_MAX_ACTIONS) {
-		const char *obj = strchr(arr, '{');
-		if (!obj)
-			break;
-		const char *obj_end = strchr(obj, '}');
-		if (!obj_end)
-			break;
-
-		const char *p = strstr(obj, "\"id\":");
-		if (p && p < obj_end) {
-			st->actions[count].id = (uint32_t)strtoul(p + 5, NULL, 10);
-		}
-		p = strstr(obj, "\"label\":\"");
-		if (p && p < obj_end) {
-			p += 9;
-			size_t nlen = 0;
-			while (p + nlen < obj_end && p[nlen] != '"' && nlen < sizeof(st->actions[count].label) - 1) {
-				st->actions[count].label[nlen] = p[nlen];
-				nlen++;
-			}
-			st->actions[count].label[nlen] = '\0';
-		}
-		p = strstr(obj, "\"icon\":\"");
-		if (p && p < obj_end) {
-			p += 8;
-			size_t nlen = 0;
-			while (p + nlen < obj_end && p[nlen] != '"' && nlen < sizeof(st->actions[count].icon) - 1) {
-				st->actions[count].icon[nlen] = p[nlen];
-				nlen++;
-			}
-			st->actions[count].icon[nlen] = '\0';
-		}
-
-		count++;
-		arr = obj_end + 1;
-	}
-	st->action_count = count;
+	st->action_count = 0;
+	bud_json_array_for_each_key_len(json, strlen(json), "actions",
+		parse_action_elem, st);
 }
 
 static void parse_gauge_elem(const char *elem, size_t elen, void *user)
@@ -268,10 +179,13 @@ void nd_negotiate_regional_driver(const nd_client_state_t *st)
 	(void)st;
 }
 
-ISO_EXPORT(void, wasm_init, const char *json, int len)
+int g_user_driver_override = 0;
+
+int nd_stl_init(const char *json, int len)
 {
 	nd_ui_init_defaults();
 	memset(&client_state, 0, sizeof(client_state));
+	g_user_driver_override = 0;
 	client_state.pres_flags = ND_REGION_ALLOW_CHOICE;
 	snprintf(client_state.preferred_map_driver, sizeof(client_state.preferred_map_driver), "ascii-bud");
 	nd_ui_glue_state_default(&client_state);
@@ -295,10 +209,41 @@ ISO_EXPORT(void, wasm_init, const char *json, int len)
 					uint8_t b2 = (h2 >= 'a') ? (h2 - 'a' + 10) : (h2 >= 'A') ? (h2 - 'A' + 10) : (h2 - '0');
 					raw[i] = (uint8_t)((b1 << 4) | b2);
 				}
+			} else if (hex_len == (16 + ND_MAP_TILES_COUNT * 12) * 2) {
+				uint8_t leg[16 + ND_MAP_TILES_COUNT * 12];
+				for (size_t i = 0; i < sizeof(leg); i++) {
+					char h1 = map_hex[i * 2];
+					char h2 = map_hex[i * 2 + 1];
+					uint8_t b1 = (h1 >= 'a') ? (h1 - 'a' + 10) : (h1 >= 'A') ? (h1 - 'A' + 10) : (h1 - '0');
+					uint8_t b2 = (h2 >= 'a') ? (h2 - 'a' + 10) : (h2 >= 'A') ? (h2 - 'A' + 10) : (h2 - '0');
+					leg[i] = (uint8_t)((b1 << 4) | b2);
+				}
+				memcpy(&client_state.map_data, leg, 16);
+				for (size_t k = 0; k < ND_MAP_TILES_COUNT; k++)
+					memcpy(&client_state.map_data.tiles[k], leg + 16 + k * 12, 12);
 			}
 		}
 
 		client_state.tod = (uint32_t)bud_json_int(json, "tod", 0);
+		int zoom_micro = (int)bud_json_int(json, "zoom_micro", 0);
+		int zoom_milli = (int)bud_json_int(json, "zoom_milli", 0);
+		if (zoom_micro > 0)
+			nd_seven_set_zoom((float)zoom_micro * 1e-6f);
+		else if (zoom_milli > 0)
+			nd_seven_set_zoom((float)zoom_milli * 0.001f);
+		{
+			int yaw_mdeg = (int)bud_json_int(json, "cam_yaw_mdeg", 9999999);
+			int pitch_mdeg = (int)bud_json_int(json, "cam_pitch_mdeg", 9999999);
+			if (yaw_mdeg != 9999999 || pitch_mdeg != 9999999) {
+				float y = (yaw_mdeg != 9999999) ? ((float)yaw_mdeg * 0.001f) : nd_seven_get_yaw_deg();
+				float p = (pitch_mdeg != 9999999) ? ((float)pitch_mdeg * 0.001f) : nd_seven_get_pitch_deg();
+				nd_seven_set_cam_angles(y, p);
+			}
+			int freeze_ms = (int)bud_json_int(json, "freeze_time_ms", -1);
+			if (freeze_ms >= 0)
+				nd_seven_set_anim_time_freeze(1, (float)freeze_ms * 0.001f);
+			g_seven_telemetry_ui = (int)bud_json_int(json, "telemetry_on", 0);
+		}
 		client_state.selected_item_ref = (uint32_t)bud_json_int(json, "selected_item_ref", 0);
 		client_state.target_ref = (uint32_t)bud_json_int(json, "target_ref", 0);
 		bud_json_str(json, "active_modal", client_state.active_modal, sizeof(client_state.active_modal));
@@ -307,6 +252,8 @@ ISO_EXPORT(void, wasm_init, const char *json, int len)
 		bud_json_str(json, "preferred_map_driver", client_state.preferred_map_driver, sizeof(client_state.preferred_map_driver));
 		client_state.layout_mode = (uint8_t)bud_json_int(json, "layout_mode", 0);
 		client_state.pres_flags = (uint8_t)bud_json_int(json, "pres_flags", ND_REGION_ALLOW_CHOICE);
+		if (client_state.preferred_driver[0])
+			g_user_driver_override = 1;
 
 		/* Rehydrate room info */
 		client_state.room.ref = (uint32_t)bud_json_int(json, "room_ref", 0);
@@ -328,6 +275,7 @@ ISO_EXPORT(void, wasm_init, const char *json, int len)
 	nd_scene_sync(&g_scene, &client_state);
 
 	ws_connect("/nd", 3);
+	return 0;
 }
 
 ISO_EXPORT(void, wasm_term_on_input, const char *buf, size_t len)
@@ -345,18 +293,70 @@ ISO_EXPORT(void, wasm_ws_on_close, int code)
 	(void)code;
 }
 
+enum {
+	ND_DIRTY_SPATIAL = 1u << 0,
+	ND_DIRTY_SCENE   = 1u << 1,
+	ND_DIRTY_MINIMAP = 1u << 2,
+	ND_DIRTY_UI      = 1u << 3,
+};
+
+static unsigned
+nd_bcp_opcode_dirty_mask(uint8_t opcode, const nd_client_state_t *st)
+{
+	switch (opcode) {
+	case ND_BCP_TOD:
+	case ND_BCP_SPARSITY:
+	case ND_BCP_MACRO_VIEW:
+		return 0u;
+	case ND_BCP_VIEW:
+		return ND_DIRTY_SPATIAL | ND_DIRTY_SCENE | ND_DIRTY_MINIMAP |
+		       (nd_map_canvas_enabled(st) ? 0u : ND_DIRTY_UI);
+	case ND_BCP_VIEW_BUFFER:
+		return ND_DIRTY_MINIMAP |
+		       (nd_map_canvas_enabled(st) ? 0u : ND_DIRTY_UI);
+	case ND_BCP_ROOM:
+	case ND_BCP_ITEM:
+	case ND_BCP_ENTITY:
+	case ND_BCP_OUT:
+		return ND_DIRTY_SPATIAL | ND_DIRTY_SCENE | ND_DIRTY_MINIMAP | ND_DIRTY_UI;
+	case ND_BCP_AUTH_SUCCESS:
+	case ND_BCP_REGION:
+		return ND_DIRTY_SCENE | ND_DIRTY_MINIMAP | ND_DIRTY_UI;
+	default:
+		/* Action bar, auth failure, gauges (HP/MP/target), stats, spells, equip */
+		return ND_DIRTY_UI;
+	}
+}
+
 ISO_EXPORT(void, wasm_ws_on_channel, uint8_t channel, const uint8_t *buf, size_t len)
 {
 	if (!buf || len == 0)
 		return;
 
 	if (channel == 1 || (buf[0] == ND_BCP_MAGIC_0 && buf[1] == ND_BCP_MAGIC_1)) {
+		uint8_t opcode = (len >= 3) ? buf[2] : 0xFF;
+		char prev_driver[sizeof(client_state.preferred_driver)];
+		uint8_t prev_layout = client_state.layout_mode;
+		memcpy(prev_driver, client_state.preferred_driver, sizeof(prev_driver));
+
 		int ret = nd_bcp_decode(buf, len, &client_state);
 		if (ret > 0) {
-			nd_spatial_resolver_invalidate();
-			nd_scene_sync(&g_scene, &client_state);
-			bud_app_set_state();
-			nd_map_canvas_redraw(&client_state);
+			if (opcode == ND_BCP_REGION && g_user_driver_override && prev_driver[0] &&
+			    (client_state.pres_flags & ND_REGION_LOCKED) == 0 &&
+			    (client_state.pres_flags & ND_REGION_ALLOW_CHOICE) != 0) {
+				memcpy(client_state.preferred_driver, prev_driver,
+				       sizeof(client_state.preferred_driver));
+				client_state.layout_mode = prev_layout;
+			}
+			unsigned dirty = nd_bcp_opcode_dirty_mask(opcode, &client_state);
+			if (dirty & ND_DIRTY_SPATIAL)
+				nd_spatial_resolver_invalidate();
+			if (dirty & ND_DIRTY_SCENE)
+				nd_scene_sync(&g_scene, &client_state);
+			if (dirty & ND_DIRTY_MINIMAP)
+				g_map_dirty = 1;
+			if (dirty & ND_DIRTY_UI)
+				bud_app_set_state();
 		}
 		return;
 	}

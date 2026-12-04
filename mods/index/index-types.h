@@ -35,6 +35,7 @@ typedef struct {
 	standard_item_handlers_t handlers;   /* custom handler overrides (NULL = generic default) */
 	const char *media_exts;              /* allowlisted media file extensions, e.g. "jpeg,jpg,png" */
 	const char *body_file;               /* allowlisted public body file, e.g. "pt_PT.html" */
+	const char *nav_subtitle;            /* optional homepage button subtext */
 } index_module_def_t;
 
 typedef void (*index_cleanup_fn)(const char *id);
