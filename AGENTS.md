@@ -94,7 +94,7 @@ Incomplete report = task not complete.
    - `pi-quest` is deactivated; do NOT invoke `quest_*` tools or write `.pi/quest/` files. Track multi-step session tasks with `todo` and persist cross-session engineering lore with `pi-mm` (`memory_recall`, `memory_record`, `memory_review`).
    - **Cross-Agent & Worktree Discovery**: Before starting non-trivial mutations or restarting host-wide daemons (`axil` on `:8080`, `jarvisd`, `axil-auren`), check active worktrees and live swarm attention leases via `sh scripts/worktree.sh status` or `memory_recall({ scope: "session", session: "parallel", query: "<topic>" })`.
    - **Worktree Provisioning**: When creating or switching into a git worktree (`/worktree`, `subagent({ worktree: true })`, or `sh scripts/worktree.sh create <branch>`), always run `sh scripts/worktree.sh init` (links core `external/*` submodules zero-network and stages `node_modules/@tty-pt/*` headers; pass `--all` to also link multi-GB optional sibling repos like `axil-auren` / `libjarvis`).
-   - **Standing Operational Memory**: Persist newly discovered build/daemon/environment traps immediately with `memory_record({ ..., standing: true })` and resolve `[STALE_SUSPECT]` epistemic drift alerts with `memory_review`. See `.pi/skills/worktree-and-memory/SKILL.md`.
+   - **Standing Operational Memory**: Persist newly discovered build/daemon/environment traps immediately with `memory_record({ ..., standing: true })` and resolve `[STALE_SUSPECT]` epistemic drift alerts with `memory_review`. See `.agents/skills/worktree-and-memory/SKILL.md`.
 
 8. **Targeted Verification Hierarchy & Quality Gates.**
    - **Scope-Calibrated Actions First**: When code changes, perform ONLY the targeted rebuild and test actions corresponding to the modified files. Never run `make test` for single-module, UI, or client asset fixes.
@@ -116,6 +116,14 @@ Incomplete report = task not complete.
 ## Sibling Repositories & External Services
 
 Operational guides, build steps, and test instructions for sibling ports and auxiliary services (`axil-nd`, `axil-auren`, and `axil-resume-search`) are maintained in `docs/SIBLING_REPOS.md`.
+
+### Optional Private Workspace (`.business/`)
+
+`.business/` is an optional private submodule (`update = none` in `.gitmodules`) present only on authorized maintainer machines.
+
+- **If `.business/AGENTS.md` exists**, read it before touching any file under `.business/` — it documents private submodules, build/install/test targets, day-2 production runbooks, and confidentiality boundaries.
+- **Tooling integration**: When `.business/` is checked out, `pi-mm` (`memory_recall` code index, nested `diff`, and `.business/.agents/skills/`) and `scripts/worktree.sh` automatically discover it; when absent, all public `site` tooling works unchanged.
+- **Public/Private Boundary**: Never copy private `.business/` notes, secrets, or internal codenames into public `site` files or public commit messages. If `.business/scripts/check-no-internal-names.sh` is present, run `sh .business/scripts/check-no-internal-names.sh --all` before committing.
 
 ## Topic index
 
