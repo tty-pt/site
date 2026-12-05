@@ -26,6 +26,7 @@
 bud_node *software_render_detail_body(
 	const software_cache_t *meta, const char *rendered_html,
 	const char *owner, const char *id,
+	const char *forge_url,
 	const software_doc_entry_t *docs, size_t doc_count,
 	const software_doc_entry_t *mans, size_t man_count);
 
@@ -312,8 +313,36 @@ software_detail_auth(int fd, char *body, const item_ctx_t *ctx, void *user_data)
 	size_t doc_count = software_scan_dir(ctx->item_path, "docs", 0, docs, SOFTWARE_MAX_DOCS);
 	size_t man_count = software_scan_dir(ctx->item_path, "man", 1, mans, SOFTWARE_MAX_DOCS);
 
+	/* Check if a public bare repository exists in local forge */
+	char forge_url[256] = { 0 };
+	{
+		const char *groot = getenv("TTYPT_GIT_ROOT");
+		if (!groot || !groot[0])
+			groot = "var/git";
+		char mpath[PATH_MAX];
+		if (is_safe_doc_name(ctx->id) &&
+		    (size_t)snprintf(mpath, sizeof(mpath), "%s/tty-pt/%s.git/ttypt-meta",
+		                     groot, ctx->id) < sizeof(mpath))
+		{
+			FILE *mfp = fopen(mpath, "r");
+			if (mfp) {
+				char line[256];
+				int is_pub = 0;
+				while (fgets(line, sizeof(line), mfp)) {
+					if (strncmp(line, "private=0", 9) == 0 &&
+					    (line[9] == '\0' || line[9] == '\n' || line[9] == '\r'))
+						is_pub = 1;
+				}
+				fclose(mfp);
+				if (is_pub)
+					snprintf(forge_url, sizeof(forge_url), "/git/tty-pt/%s", ctx->id);
+			}
+		}
+	}
+
 	bud_node *frag = software_render_detail_body(
 	        &meta, rendered_html, owner, ctx->id,
+	        forge_url[0] ? forge_url : NULL,
 	        docs, doc_count, mans, man_count);
 	free(rendered_html);
 

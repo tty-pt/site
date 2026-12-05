@@ -1,0 +1,513 @@
+#include "site_cx.h"
+#include "forge_views.h"
+#include <stdio.h>
+#include <string.h>
+
+static const char *
+state_label(uint8_t st)
+{
+	if (st == FORGE_STATE_MERGED) return ui_t("Merged");
+	if (st == FORGE_STATE_CLOSED) return ui_t("Closed");
+	return ui_t("Open");
+}
+
+static const char *
+state_cls(uint8_t st)
+{
+	if (st == FORGE_STATE_MERGED) return "forge-badge forge-badge-merged";
+	if (st == FORGE_STATE_CLOSED) return "forge-badge forge-badge-closed";
+	return "forge-badge forge-badge-open";
+}
+
+static bud_node *
+render_comments_block(const forge_comment_t *comments,
+                      const char *const *comment_htmls,
+                      size_t comment_count)
+{
+	bud_node *wrap = bud_element("div");
+	bud_set_attr(wrap, "class", "forge-comment-list");
+
+	for (size_t i = 0; i < comment_count; i++) {
+		const forge_comment_t *c = &comments[i];
+		const char *html = (comment_htmls && comment_htmls[i]) ? comment_htmls[i] : "";
+		char loc_buf[320] = { 0 };
+		if (c->file_path[0]) {
+			if (c->line_num > 0)
+				snprintf(loc_buf, sizeof(loc_buf), "%s:%d", c->file_path, (int)c->line_num);
+			else
+				snprintf(loc_buf, sizeof(loc_buf), "%s", c->file_path);
+		}
+		const char *v_txt = NULL;
+		const char *v_cls = NULL;
+		if (c->verdict == FORGE_VERDICT_APPROVE) {
+			v_txt = ui_t("Approve");
+			v_cls = "forge-badge forge-badge-open";
+		} else if (c->verdict == FORGE_VERDICT_CHANGES) {
+			v_txt = ui_t("Request Changes");
+			v_cls = "forge-badge forge-badge-closed";
+		}
+
+		bud_append(wrap, (
+			<article class="forge-comment-card">
+				<header class="forge-comment-head">
+					<strong>{c->author}</strong>
+					{if (v_txt) <span class={v_cls}>{v_txt}</span>}
+					{if (loc_buf[0]) <code class="forge-ref-pill">{loc_buf}</code>}
+				</header>
+				<div class="software-readme forge-comment-body">{bud_raw(html)}</div>
+			</article>
+		));
+	}
+	return wrap;
+}
+
+/* ------------------------------------------------------------------ */
+/* Issues Views                                                        */
+/* ------------------------------------------------------------------ */
+
+bud_node *
+forge_render_issues_list(const forge_repo_meta_t *meta, const char *user,
+                         int state_filter, const char *query,
+                         const char *label_filter,
+                         const forge_issue_t *issues, size_t issue_count)
+{
+	bud_node *hdr = forge_repo_header(meta, "issues", meta->default_branch, NULL, NULL);
+	char base[280], new_href[300], open_href[300], closed_href[300], all_href[300];
+	snprintf(base, sizeof(base), "/git/%s/%s/issues", meta->org, meta->name);
+	snprintf(new_href, sizeof(new_href), "%s/new", base);
+	snprintf(open_href, sizeof(open_href), "%s?state=open", base);
+	snprintf(closed_href, sizeof(closed_href), "%s?state=closed", base);
+	snprintf(all_href, sizeof(all_href), "%s?state=all", base);
+
+	bud_node *list = bud_element("ul");
+	bud_set_attr(list, "class", "forge-commit-list");
+
+	for (size_t i = 0; i < issue_count; i++) {
+		const forge_issue_t *is = &issues[i];
+		char ihref[320], num[24];
+		snprintf(ihref, sizeof(ihref), "%s/%u", base, is->id);
+		snprintf(num, sizeof(num), "#%u", is->id);
+		bud_append(list, (
+			<li class="forge-commit-item">
+				<div class="forge-commit-item-main">
+					<div class="forge-repo-card-top">
+						<span class={state_cls(is->state)}>{state_label(is->state)}</span>
+						<a href={ihref}><strong>{is->title}</strong></a>
+						{if (is->labels[0]) <span class="forge-ref-pill">{is->labels}</span>}
+					</div>
+					<span class="text-muted">
+						{num}{" · "}{is->author}
+						{if (is->assignee[0]) <span>{" · @"} {is->assignee}</span>}
+					</span>
+				</div>
+			</li>
+		));
+	}
+
+	bud_node *out = (
+		<div class="forge-container">
+			{hdr}
+			<div class="forge-toolbar">
+				<div class="forge-ref-bar">
+					<a href={open_href} class={state_filter == FORGE_STATE_OPEN ? "forge-ref-pill active" : "forge-ref-pill"}>{ui_t("Open")}</a>
+					<a href={closed_href} class={state_filter == FORGE_STATE_CLOSED ? "forge-ref-pill active" : "forge-ref-pill"}>{ui_t("Closed")}</a>
+					<a href={all_href} class={state_filter < 0 ? "forge-ref-pill active" : "forge-ref-pill"}>{ui_t("All")}</a>
+				</div>
+				<form action={base} method="GET" class="forge-search-form">
+					<input type="search" name="q" value={query ? query : ""} placeholder={ui_t("Search issues...")} />
+					{if (label_filter && label_filter[0])
+						<input type="hidden" name="label" value={label_filter} />
+					}
+					<button type="submit" class="btn forge-btn-sm">{ui_t("Search")}</button>
+				</form>
+				{if (user && user[0])
+					<a href={new_href} class="btn forge-btn-sm">{ui_t("New Issue")}</a>
+				}
+			</div>
+			{if (issue_count == 0) <p class="text-muted">{ui_t("No issues found.")}</p>}
+			{if (issue_count > 0) list}
+		</div>
+	);
+	if (issue_count == 0)
+		bud_free(list);
+	return out;
+}
+
+bud_node *
+forge_render_issue_new(const forge_repo_meta_t *meta, const char *csrf,
+                       const char *error)
+{
+	bud_node *hdr = forge_repo_header(meta, "issues", meta->default_branch, NULL, NULL);
+	char action[300];
+	snprintf(action, sizeof(action), "/git/%s/%s/issues/new", meta->org, meta->name);
+
+	return (
+		<div class="forge-container">
+			{hdr}
+			<h3>{ui_t("New Issue")}</h3>
+			{if (error && error[0]) <p class="error">{error}</p>}
+			<form action={action} method="POST" class="forge-form">
+				<input type="hidden" name="csrf_token" value={csrf} />
+				<label>
+					{ui_t("Title:")}
+					<input required name="title" maxlength="240" />
+				</label>
+				<label>
+					{ui_t("Labels (comma-separated):")}
+					<input name="labels" placeholder="bug, docs" maxlength="200" />
+				</label>
+				<label>
+					{ui_t("Assignee:")}
+					<input name="assignee" maxlength="31" />
+				</label>
+				<label>
+					{ui_t("Description (Markdown):")}
+					<textarea name="body" rows="8"></textarea>
+				</label>
+				<button type="submit" class="btn">{ui_t("New Issue")}</button>
+			</form>
+		</div>
+	);
+}
+
+bud_node *
+forge_render_issue_detail(const forge_repo_meta_t *meta, const char *user,
+                          const char *csrf, int can_toggle_state,
+                          const forge_issue_t *issue, const char *body_html,
+                          const forge_comment_t *comments,
+                          const char *const *comment_htmls,
+                          size_t comment_count)
+{
+	bud_node *hdr = forge_repo_header(meta, "issues", meta->default_branch, NULL, NULL);
+	char c_act[320], s_act[320], num[24];
+	snprintf(c_act, sizeof(c_act), "/git/%s/%s/issues/%u/comment", meta->org, meta->name, issue->id);
+	snprintf(s_act, sizeof(s_act), "/git/%s/%s/issues/%u/state", meta->org, meta->name, issue->id);
+	snprintf(num, sizeof(num), "#%u", issue->id);
+
+	bud_node *cblock = render_comments_block(comments, comment_htmls, comment_count);
+	const char *next_state = (issue->state == FORGE_STATE_CLOSED) ? "open" : "closed";
+	const char *toggle_lbl = (issue->state == FORGE_STATE_CLOSED) ? ui_t("Reopen") : ui_t("Close");
+
+	bud_node *out = (
+		<div class="forge-container">
+			{hdr}
+			<div class="forge-commit-card">
+				<div class="forge-repo-title-row">
+					<div class="forge-repo-card-top">
+						<span class={state_cls(issue->state)}>{state_label(issue->state)}</span>
+						<h3>{num}{" "}{issue->title}</h3>
+					</div>
+					{if (can_toggle_state && csrf && csrf[0])
+						<form action={s_act} method="POST" class="inline-form">
+							<input type="hidden" name="csrf_token" value={csrf} />
+							<input type="hidden" name="state" value={next_state} />
+							<button type="submit" class="btn forge-btn-sm">{toggle_lbl}</button>
+						</form>
+					}
+				</div>
+				<div class="forge-commit-details text-muted">
+					<span><strong>{issue->author}</strong></span>
+					{if (issue->labels[0]) <span class="forge-ref-pill">{issue->labels}</span>}
+					{if (issue->assignee[0]) <span>{ui_t("Assignee:")}{" "}<strong>{issue->assignee}</strong></span>}
+				</div>
+				{if (body_html && body_html[0])
+					<div class="software-readme forge-comment-body">{bud_raw(body_html)}</div>
+				}
+			</div>
+			{if (comment_count > 0) cblock}
+			{if (user && user[0] && csrf && csrf[0])
+				<form action={c_act} method="POST" class="forge-form">
+					<input type="hidden" name="csrf_token" value={csrf} />
+					<label>
+						{ui_t("Comment")}
+						<textarea required name="body" rows="4"></textarea>
+					</label>
+					<button type="submit" class="btn forge-btn-sm">{ui_t("Comment")}</button>
+				</form>
+			}
+		</div>
+	);
+	if (comment_count == 0)
+		bud_free(cblock);
+	return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Pull Request Views                                                  */
+/* ------------------------------------------------------------------ */
+
+bud_node *
+forge_render_pulls_list(const forge_repo_meta_t *meta, const char *user,
+                        int state_filter, const forge_pr_t *prs, size_t pr_count)
+{
+	bud_node *hdr = forge_repo_header(meta, "pulls", meta->default_branch, NULL, NULL);
+	char base[280], new_href[300], open_href[300], merged_href[300], closed_href[300], all_href[300];
+	snprintf(base, sizeof(base), "/git/%s/%s/pulls", meta->org, meta->name);
+	snprintf(new_href, sizeof(new_href), "%s/new", base);
+	snprintf(open_href, sizeof(open_href), "%s?state=open", base);
+	snprintf(merged_href, sizeof(merged_href), "%s?state=merged", base);
+	snprintf(closed_href, sizeof(closed_href), "%s?state=closed", base);
+	snprintf(all_href, sizeof(all_href), "%s?state=all", base);
+
+	bud_node *list = bud_element("ul");
+	bud_set_attr(list, "class", "forge-commit-list");
+
+	for (size_t i = 0; i < pr_count; i++) {
+		const forge_pr_t *pr = &prs[i];
+		char phref[320], num[24], branch_desc[320];
+		snprintf(phref, sizeof(phref), "%s/%u", base, pr->id);
+		snprintf(num, sizeof(num), "#%u", pr->id);
+		if (pr->is_patch)
+			snprintf(branch_desc, sizeof(branch_desc), "%s <- format-patch", pr->base_ref);
+		else
+			snprintf(branch_desc, sizeof(branch_desc), "%s <- %s/%s:%s",
+			         pr->base_ref, pr->head_org, pr->head_repo, pr->head_ref);
+
+		bud_append(list, (
+			<li class="forge-commit-item">
+				<div class="forge-commit-item-main">
+					<div class="forge-repo-card-top">
+						<span class={state_cls(pr->state)}>{state_label(pr->state)}</span>
+						<a href={phref}><strong>{pr->title}</strong></a>
+					</div>
+					<span class="text-muted">
+						{num}{" · "}{pr->author}{" · "}<code>{branch_desc}</code>
+					</span>
+				</div>
+			</li>
+		));
+	}
+
+	bud_node *out = (
+		<div class="forge-container">
+			{hdr}
+			<div class="forge-toolbar">
+				<div class="forge-ref-bar">
+					<a href={open_href} class={state_filter == FORGE_STATE_OPEN ? "forge-ref-pill active" : "forge-ref-pill"}>{ui_t("Open")}</a>
+					<a href={merged_href} class={state_filter == FORGE_STATE_MERGED ? "forge-ref-pill active" : "forge-ref-pill"}>{ui_t("Merged")}</a>
+					<a href={closed_href} class={state_filter == FORGE_STATE_CLOSED ? "forge-ref-pill active" : "forge-ref-pill"}>{ui_t("Closed")}</a>
+					<a href={all_href} class={state_filter < 0 ? "forge-ref-pill active" : "forge-ref-pill"}>{ui_t("All")}</a>
+				</div>
+				{if (user && user[0])
+					<a href={new_href} class="btn forge-btn-sm">{ui_t("New Pull Request")}</a>
+				}
+			</div>
+			{if (pr_count == 0) <p class="text-muted">{ui_t("No pull requests found.")}</p>}
+			{if (pr_count > 0) list}
+		</div>
+	);
+	if (pr_count == 0)
+		bud_free(list);
+	return out;
+}
+
+bud_node *
+forge_render_pull_new(const forge_repo_meta_t *meta, const char *user,
+                      const char *csrf, const char *default_base,
+                      const char *error)
+{
+	bud_node *hdr = forge_repo_header(meta, "pulls", default_base, NULL, NULL);
+	char ref_act[300], patch_act[300];
+	snprintf(ref_act, sizeof(ref_act), "/git/%s/%s/pulls/new", meta->org, meta->name);
+	snprintf(patch_act, sizeof(patch_act), "/git/%s/%s/pulls/patch", meta->org, meta->name);
+	const char *base_def = (default_base && default_base[0]) ? default_base : "main";
+
+	return (
+		<div class="forge-container">
+			{hdr}
+			{if (error && error[0]) <p class="error">{error}</p>}
+			<h3>{ui_t("New Pull Request")}</h3>
+			<form action={ref_act} method="POST" class="forge-form">
+				<input type="hidden" name="csrf_token" value={csrf} />
+				<label>
+					{ui_t("Title:")}
+					<input required name="title" maxlength="240" />
+				</label>
+				<div class="forge-form-grid">
+					<label>
+						Base branch:
+						<input required name="base_ref" value={base_def} maxlength="120" />
+					</label>
+					<label>
+						Head org (your username for fork):
+						<input name="head_org" value={user ? user : meta->org} maxlength="63" />
+					</label>
+					<label>
+						Head repo:
+						<input name="head_repo" value={meta->name} maxlength="127" />
+					</label>
+					<label>
+						Head branch:
+						<input required name="head_ref" placeholder="feat-branch" maxlength="120" />
+					</label>
+				</div>
+				<label>
+					{ui_t("Description (Markdown):")}
+					<textarea name="body" rows="5"></textarea>
+				</label>
+				<button type="submit" class="btn">{ui_t("New Pull Request")}</button>
+			</form>
+
+			<hr />
+			<h3>{ui_t("Submit Patch")} (<code>git format-patch</code> — no fork required)</h3>
+			<form action={patch_act} method="POST" class="forge-form">
+				<input type="hidden" name="csrf_token" value={csrf} />
+				<label>
+					{ui_t("Title:")}
+					<input required name="title" maxlength="240" />
+				</label>
+				<label>
+					Base branch:
+					<input required name="base_ref" value={base_def} maxlength="120" />
+				</label>
+				<label>
+					{ui_t("Description (Markdown):")}
+					<textarea name="body" rows="3"></textarea>
+				</label>
+				<label>
+					Unified / <code>git format-patch</code> diff:
+					<textarea required name="patch" rows="10" placeholder="diff --git a/... b/..."></textarea>
+				</label>
+				<button type="submit" class="btn">{ui_t("Submit Patch")}</button>
+			</form>
+		</div>
+	);
+}
+
+bud_node *
+forge_render_pull_detail(const forge_repo_meta_t *meta, const char *user,
+                         const char *csrf, int can_write, int can_toggle_state,
+                         const forge_pr_t *pr, const char *body_html,
+                         int mergeable, const char *conflicts,
+                         const forge_commit_t *commits, size_t commit_count,
+                         const char *diff_html,
+                         const forge_comment_t *comments,
+                         const char *const *comment_htmls,
+                         size_t comment_count)
+{
+	bud_node *hdr = forge_repo_header(meta, "pulls", pr->base_ref, NULL, NULL);
+	char c_act[320], m_act[320], s_act[320], num[24], branch_desc[320];
+	snprintf(c_act, sizeof(c_act), "/git/%s/%s/pulls/%u/comment", meta->org, meta->name, pr->id);
+	snprintf(m_act, sizeof(m_act), "/git/%s/%s/pulls/%u/merge", meta->org, meta->name, pr->id);
+	snprintf(s_act, sizeof(s_act), "/git/%s/%s/pulls/%u/state", meta->org, meta->name, pr->id);
+	snprintf(num, sizeof(num), "#%u", pr->id);
+	if (pr->is_patch)
+		snprintf(branch_desc, sizeof(branch_desc), "%s <- format-patch", pr->base_ref);
+	else
+		snprintf(branch_desc, sizeof(branch_desc), "%s <- %s/%s:%s",
+		         pr->base_ref, pr->head_org, pr->head_repo, pr->head_ref);
+
+	bud_node *clist = bud_element("ul");
+	bud_set_attr(clist, "class", "forge-commit-list");
+	for (size_t i = 0; i < commit_count; i++) {
+		char chref[320];
+		snprintf(chref, sizeof(chref), "/git/%s/%s/commit/%s",
+		         meta->org, meta->name, commits[i].sha);
+		bud_append(clist, (
+			<li class="forge-commit-item">
+				<div class="forge-commit-item-main">
+					<a href={chref}><strong>{commits[i].subject}</strong></a>
+					<span class="text-muted">{commits[i].author}{" · "}{commits[i].date}</span>
+				</div>
+				<a href={chref} class="forge-sha"><code>{commits[i].short_sha}</code></a>
+			</li>
+		));
+	}
+
+	bud_node *cblock = render_comments_block(comments, comment_htmls, comment_count);
+	const char *next_state = (pr->state == FORGE_STATE_CLOSED) ? "open" : "closed";
+	const char *toggle_lbl = (pr->state == FORGE_STATE_CLOSED) ? ui_t("Reopen") : ui_t("Close");
+
+	bud_node *out = (
+		<div class="forge-container">
+			{hdr}
+			<div class="forge-commit-card">
+				<div class="forge-repo-title-row">
+					<div class="forge-repo-card-top">
+						<span class={state_cls(pr->state)}>{state_label(pr->state)}</span>
+						<h3>{num}{" "}{pr->title}</h3>
+					</div>
+					{if (can_toggle_state && pr->state != FORGE_STATE_MERGED && csrf && csrf[0])
+						<form action={s_act} method="POST" class="inline-form">
+							<input type="hidden" name="csrf_token" value={csrf} />
+							<input type="hidden" name="state" value={next_state} />
+							<button type="submit" class="btn forge-btn-sm">{toggle_lbl}</button>
+						</form>
+					}
+				</div>
+				<div class="forge-commit-details text-muted">
+					<span><strong>{pr->author}</strong></span>
+					<code>{branch_desc}</code>
+					{if (pr->merge_sha[0]) <span>{"Merge SHA: "}<code>{pr->merge_sha}</code></span>}
+				</div>
+				{if (body_html && body_html[0])
+					<div class="software-readme forge-comment-body">{bud_raw(body_html)}</div>
+				}
+				{if (pr->state == FORGE_STATE_OPEN && !pr->is_patch)
+					<div class="forge-merge-box">
+						{if (mergeable)
+							<span class="forge-badge forge-badge-open">{ui_t("Ready to merge cleanly")}</span>
+						else
+							<span class="forge-badge forge-badge-closed">{ui_t("Merge conflicts detected")}</span>
+						}
+						{if (!mergeable && conflicts && conflicts[0])
+							<pre class="forge-conflict-list"><code>{conflicts}</code></pre>
+						}
+						{if (can_write && mergeable && csrf && csrf[0])
+							<div class="forge-release-assets">
+								<form action={m_act} method="POST" class="inline-form">
+									<input type="hidden" name="csrf_token" value={csrf} />
+									<input type="hidden" name="mode" value="merge" />
+									<button type="submit" class="btn forge-btn-sm">{ui_t("Merge")}</button>
+								</form>
+								<form action={m_act} method="POST" class="inline-form">
+									<input type="hidden" name="csrf_token" value={csrf} />
+									<input type="hidden" name="mode" value="squash" />
+									<button type="submit" class="btn forge-btn-sm">{ui_t("Squash & Merge")}</button>
+								</form>
+							</div>
+						}
+					</div>
+				}
+			</div>
+
+			{if (commit_count > 0) clist}
+			{bud_raw(diff_html ? diff_html : "")}
+			{if (comment_count > 0) cblock}
+
+			{if (user && user[0] && csrf && csrf[0])
+				<form action={c_act} method="POST" class="forge-form">
+					<input type="hidden" name="csrf_token" value={csrf} />
+					<div class="forge-form-grid">
+						<label>
+							Review verdict:
+							<select name="verdict">
+								<option value="comment">{ui_t("Comment")}</option>
+								<option value="approve">{ui_t("Approve")}</option>
+								<option value="request_changes">{ui_t("Request Changes")}</option>
+							</select>
+						</label>
+						<label>
+							File path (optional):
+							<input name="file_path" placeholder="src/main.c" maxlength="240" />
+						</label>
+						<label>
+							Line # (optional):
+							<input type="number" name="line_num" min="0" value="0" />
+						</label>
+					</div>
+					<label>
+						{ui_t("Comment")}
+						<textarea required name="body" rows="4"></textarea>
+					</label>
+					<button type="submit" class="btn forge-btn-sm">{ui_t("Comment")}</button>
+				</form>
+			}
+		</div>
+	);
+	if (commit_count == 0)
+		bud_free(clist);
+	if (comment_count == 0)
+		bud_free(cblock);
+	return out;
+}

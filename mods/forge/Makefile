@@ -1,5 +1,7 @@
-SRC = forge.c
-DIRS = var/forge var/git
+EXTRA_LDLIBS = -lbud -lhyle-bud
+SRC = forge.c forge_acl.c forge_git.c forge_hl.c forge_collab.c ../software/markdown.c ux/forge_views.cx ux/forge_collab_views.cx
+USE_SITE_UI = 1
+DIRS = var/forge var/forge/state var/git var/releases
 
 include ../../build.mk
 
