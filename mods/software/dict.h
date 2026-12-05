@@ -21,6 +21,9 @@ static const i18n_entry_t software_dict[] = {
 	{ "Distributed via Bark", "Distribuído via Bark" },
 	{ "Publisher Portal", "Portal de Publishers" },
 	{ "Ethical Covenant", "Compromisso Ético" },
+	{ "Browse Code", "Explorar Código" },
+	{ "Releases", "Lançamentos" },
+	{ "Source", "Código Fonte" },
 	{ "Pure-C libraries, tools & docs", "Bibliotecas, ferramentas e docs em C puro" }
 };
 

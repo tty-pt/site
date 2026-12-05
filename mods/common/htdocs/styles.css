@@ -2814,4 +2814,472 @@ form.list-form .hyle-empty-clear:hover {
   }
 }
 
+/* ── Self-Hosted Git Forge (mods/forge) ─────────────────────── */
+
+.forge-container {
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.forge-index-bar,
+.forge-repo-title-row,
+.forge-toolbar,
+.forge-blob-bar,
+.forge-release-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.forge-repo-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.9rem 1.1rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.forge-repo-title {
+  margin: 0;
+  font-size: 1.25rem;
+  text-transform: none;
+  text-align: left;
+}
+
+.forge-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.5rem;
+}
+
+.forge-tab {
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.forge-tab.active,
+.forge-tab:hover {
+  background: color-mix(in srgb, var(--link) 14%, transparent);
+  color: var(--link);
+  font-weight: 600;
+}
+
+.forge-clone-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.forge-ssh-hint {
+  color: var(--text-muted);
+}
+
+.forge-badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+}
+
+.forge-badge-public {
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+  color: var(--link);
+}
+
+.forge-badge-private {
+  background: color-mix(in srgb, #d97706 16%, transparent);
+  color: #b45309;
+}
+
+.forge-ref-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.forge-ref-pill {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.forge-ref-pill.active {
+  border-color: var(--link);
+  color: var(--link);
+  font-weight: 600;
+}
+
+.forge-breadcrumbs {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9rem;
+  padding: 0.35rem 0.25rem;
+}
+
+.forge-latest-commit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0.85rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.875rem;
+}
+
+.forge-commit-subj {
+  flex: 1 1 200px;
+}
+
+.forge-tree-wrap,
+.forge-code-wrap {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.forge-tree {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.forge-tree td {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.forge-tree tr:last-child td {
+  border-bottom: none;
+}
+
+.forge-tree-mode,
+.forge-tree-size {
+  text-align: right;
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+
+.forge-code {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.forge-code tr:target {
+  background: color-mix(in srgb, var(--link) 16%, transparent);
+}
+
+.forge-ln {
+  width: 1%;
+  min-width: 3rem;
+  padding: 0 0.65rem;
+  text-align: right;
+  user-select: none;
+  color: var(--text-muted);
+  border-right: 1px solid var(--border);
+}
+
+.forge-ln a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.forge-lc {
+  padding: 0 0.85rem;
+  white-space: pre;
+}
+
+.hl-kw  { color: #c678dd; font-weight: 600; }
+.hl-ty  { color: #e5a00d; }
+.hl-str { color: #2e8b57; }
+.hl-num { color: #d19a66; }
+.hl-com { color: var(--text-muted); font-style: italic; }
+.hl-pp  { color: #3b82f6; }
+.hl-fn  { color: var(--link); font-weight: 600; }
+
+.forge-repo-list,
+.forge-release-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.forge-repo-card,
+.forge-commit-card,
+.forge-release-card,
+.forge-binary-box {
+  padding: 0.9rem 1.1rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.forge-repo-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.forge-commit-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+}
+
+.forge-commit-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.forge-commit-item:last-child {
+  border-bottom: none;
+}
+
+.forge-commit-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.forge-commit-details,
+.forge-blob-actions,
+.forge-release-assets,
+.forge-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.forge-btn-sm {
+  padding: 0.25rem 0.65rem;
+  font-size: 0.825rem;
+  text-decoration: none;
+}
+
+.forge-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.forge-diff-file {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.forge-diff-hdr {
+  padding: 0.45rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--link) 6%, var(--bg-surface));
+  font-size: 0.85rem;
+}
+
+.forge-diff-body {
+  margin: 0;
+  padding: 0.5rem 0;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.forge-diff-line {
+  display: block;
+  padding: 0 0.85rem;
+}
+
+.forge-diff-hunk {
+  background: color-mix(in srgb, #3b82f6 12%, transparent);
+  color: #3b82f6;
+}
+
+.forge-diff-add {
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+}
+
+.forge-diff-del {
+  background: color-mix(in srgb, #dc2626 14%, transparent);
+}
+
+.forge-diff-meta {
+  color: var(--text-muted);
+}
+
+.forge-sums pre {
+  margin: 0.35rem 0 0 0;
+  padding: 0.65rem 0.85rem;
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 0.8rem;
+}
+
+/* Forge Phase 3: Issues, Reviews & Pull Requests */
+.forge-badge-open {
+  background: color-mix(in srgb, #16a34a 15%, transparent);
+  color: #16a34a;
+  border: 1px solid color-mix(in srgb, #16a34a 35%, transparent);
+}
+
+.forge-badge-closed {
+  background: color-mix(in srgb, #dc2626 15%, transparent);
+  color: #dc2626;
+  border: 1px solid color-mix(in srgb, #dc2626 35%, transparent);
+}
+
+.forge-badge-merged {
+  background: color-mix(in srgb, #7c3aed 15%, transparent);
+  color: #7c3aed;
+  border: 1px solid color-mix(in srgb, #7c3aed 35%, transparent);
+}
+
+.forge-search-form {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.forge-search-form input[type="search"] {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-size: 0.85rem;
+}
+
+.forge-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.forge-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.forge-form input,
+.forge-form select,
+.forge-form textarea {
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font: inherit;
+}
+
+.forge-form textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+}
+
+.forge-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.forge-comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.forge-comment-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.forge-comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-page);
+  font-size: 0.85rem;
+}
+
+.forge-comment-body {
+  padding: 0.75rem 0.95rem;
+}
+
+.forge-merge-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.forge-conflict-list {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  background: color-mix(in srgb, #dc2626 8%, transparent);
+  border: 1px solid color-mix(in srgb, #dc2626 30%, transparent);
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 0.8rem;
+}
+
+
 

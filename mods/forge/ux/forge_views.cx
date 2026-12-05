@@ -1,0 +1,651 @@
+#include "site_cx.h"
+#include "forge_views.h"
+#include <stdio.h>
+#include <string.h>
+
+static void
+format_size(int64_t sz, char *out, size_t out_sz)
+{
+	if (sz < 0) {
+		out[0] = '\0';
+		return;
+	}
+	if (sz < 1024)
+		snprintf(out, out_sz, "%lld B", (long long)sz);
+	else if (sz < 1024 * 1024)
+		snprintf(out, out_sz, "%.1f KiB", (double)sz / 1024.0);
+	else
+		snprintf(out, out_sz, "%.1f MiB", (double)sz / (1024.0 * 1024.0));
+}
+
+bud_node *
+forge_repo_header(const forge_repo_meta_t *meta, const char *active_tab,
+                  const char *cur_ref, const char *user, const char *csrf)
+{
+	char base_href[256], commits_href[320], refs_href[280], rel_href[280],
+	     issues_href[280], pulls_href[280], fork_act[280],
+	     soft_href[256], http_clone[320], ssh_clone[320], org_href[128];
+
+	snprintf(org_href, sizeof(org_href), "/git/%s", meta->org);
+	snprintf(base_href, sizeof(base_href), "/git/%s/%s", meta->org, meta->name);
+	if (cur_ref && cur_ref[0])
+		snprintf(commits_href, sizeof(commits_href), "/git/%s/%s/commits/%s",
+		         meta->org, meta->name, cur_ref);
+	else
+		snprintf(commits_href, sizeof(commits_href), "/git/%s/%s/commits",
+		         meta->org, meta->name);
+	snprintf(refs_href, sizeof(refs_href), "/git/%s/%s/refs", meta->org, meta->name);
+	snprintf(rel_href, sizeof(rel_href), "/git/%s/%s/releases", meta->org, meta->name);
+	snprintf(issues_href, sizeof(issues_href), "/git/%s/%s/issues", meta->org, meta->name);
+	snprintf(pulls_href, sizeof(pulls_href), "/git/%s/%s/pulls", meta->org, meta->name);
+	snprintf(fork_act, sizeof(fork_act), "/git/%s/%s/fork", meta->org, meta->name);
+	snprintf(http_clone, sizeof(http_clone), "git clone https://tty.pt/git/%s/%s.git",
+	         meta->org, meta->name);
+	snprintf(ssh_clone, sizeof(ssh_clone), "git@tty.pt:%s/%s.git",
+	         meta->org, meta->name);
+	if (meta->software_id[0])
+		snprintf(soft_href, sizeof(soft_href), "/software/%s", meta->software_id);
+	else
+		soft_href[0] = '\0';
+
+	const char *vis = meta->is_private ? ui_t("Private") : ui_t("Public");
+	const char *vis_cls = meta->is_private ? "forge-badge forge-badge-private"
+	                                       : "forge-badge forge-badge-public";
+	int can_fork = (user && user[0] && csrf && csrf[0] &&
+	                strcmp(user, meta->org) != 0);
+
+	return (
+		<div class="forge-repo-head">
+			<div class="forge-repo-title-row">
+				<h2 class="forge-repo-title">
+					<a href="/git">git</a>
+					{" / "}
+					<a href={org_href}>{meta->org}</a>
+					{" / "}
+					<a href={base_href}><strong>{meta->name}</strong></a>
+				</h2>
+				<div class="forge-repo-card-top">
+					<span class={vis_cls}>{vis}</span>
+					{if (can_fork)
+						<form action={fork_act} method="POST" class="inline-form">
+							<input type="hidden" name="csrf_token" value={csrf} />
+							<button type="submit" class="btn forge-btn-sm">{ui_t("Fork")}</button>
+						</form>
+					}
+				</div>
+			</div>
+			<nav class="forge-tabs">
+				<a href={base_href} class={strcmp(active_tab, "code") == 0 ? "forge-tab active" : "forge-tab"}>
+					{ui_t("Code")}
+				</a>
+				<a href={issues_href} class={strcmp(active_tab, "issues") == 0 ? "forge-tab active" : "forge-tab"}>
+					{ui_t("Issues")}
+				</a>
+				<a href={pulls_href} class={strcmp(active_tab, "pulls") == 0 ? "forge-tab active" : "forge-tab"}>
+					{ui_t("Pull Requests")}
+				</a>
+				<a href={commits_href} class={strcmp(active_tab, "commits") == 0 ? "forge-tab active" : "forge-tab"}>
+					{ui_t("Commits")}
+				</a>
+				<a href={refs_href} class={strcmp(active_tab, "refs") == 0 ? "forge-tab active" : "forge-tab"}>
+					{ui_t("Refs")}
+				</a>
+				<a href={rel_href} class={strcmp(active_tab, "releases") == 0 ? "forge-tab active" : "forge-tab"}>
+					{ui_t("Releases")}
+				</a>
+				{if (soft_href[0])
+					<a href={soft_href} class="forge-tab">
+						{ui_t("Docs")}
+					</a>
+				}
+			</nav>
+			<div class="forge-clone-row">
+				<div class="software-clone-box">
+					<span class="software-clone-prompt" aria-hidden="true">$</span>
+					<code class="software-clone-cmd">{http_clone}</code>
+				</div>
+				<span class="forge-ssh-hint">SSH: <code>{ssh_clone}</code></span>
+			</div>
+		</div>
+	);
+}
+
+static bud_node *
+forge_breadcrumbs(const forge_repo_meta_t *meta, const char *ref,
+                  const char *path, int is_blob)
+{
+	bud_node *nav = bud_element("nav");
+	bud_set_attr(nav, "class", "forge-breadcrumbs");
+
+	char root_href[320];
+	snprintf(root_href, sizeof(root_href), "/git/%s/%s/tree/%s",
+	         meta->org, meta->name, ref);
+	bud_node *root_a = (<a href={root_href}><strong>{meta->name}</strong></a>);
+	bud_append(nav, root_a);
+
+	if (!path || !path[0])
+		return nav;
+
+	char accum[FORGE_MAX_PATH] = { 0 };
+	const char *p = path;
+	while (*p) {
+		const char *sl = strchr(p, '/');
+		size_t slen = sl ? (size_t)(sl - p) : strlen(p);
+		char seg[256];
+		if (slen >= sizeof(seg))
+			slen = sizeof(seg) - 1;
+		memcpy(seg, p, slen);
+		seg[slen] = '\0';
+
+		if (accum[0]) {
+			size_t al = strlen(accum);
+			snprintf(accum + al, sizeof(accum) - al, "/%s", seg);
+		} else {
+			snprintf(accum, sizeof(accum), "%s", seg);
+		}
+
+		bud_append(nav, (<span>{" / "}</span>));
+		if (!sl && is_blob) {
+			bud_append(nav, (<strong>{seg}</strong>));
+		} else {
+			char href[768];
+			snprintf(href, sizeof(href), "/git/%s/%s/tree/%s/%s",
+			         meta->org, meta->name, ref, accum);
+			bud_append(nav, (<a href={href}>{seg}</a>));
+		}
+
+		if (!sl)
+			break;
+		p = sl + 1;
+	}
+	return nav;
+}
+
+bud_node *
+forge_render_index(const char *org_filter,
+                   const forge_repo_summary_t *repos, size_t repo_count)
+{
+	bud_node *list = bud_element("div");
+	bud_set_attr(list, "class", "forge-repo-list");
+
+	for (size_t i = 0; i < repo_count; i++) {
+		const forge_repo_summary_t *r = &repos[i];
+		char repo_href[256], soft_href[256], rel_href[280], label[256];
+		snprintf(repo_href, sizeof(repo_href), "/git/%s/%s", r->org, r->repo);
+		snprintf(rel_href, sizeof(rel_href), "/git/%s/%s/releases", r->org, r->repo);
+		snprintf(label, sizeof(label), "%s/%s", r->org, r->repo);
+		if (r->software_id[0])
+			snprintf(soft_href, sizeof(soft_href), "/software/%s", r->software_id);
+		else
+			soft_href[0] = '\0';
+
+		const char *vis = r->is_private ? ui_t("Private") : ui_t("Public");
+		const char *vis_cls = r->is_private ? "forge-badge forge-badge-private"
+		                                    : "forge-badge forge-badge-public";
+
+		bud_node *card = (
+			<div class="forge-repo-card">
+				<div class="forge-repo-card-top">
+					<a href={repo_href} class="forge-repo-card-name"><strong>{label}</strong></a>
+					<span class={vis_cls}>{vis}</span>
+					{if (r->default_branch[0]) <span class="forge-ref-pill">{r->default_branch}</span>}
+				</div>
+				{if (r->head_subject[0])
+					<p class="forge-repo-card-commit">
+						<code>{r->head_sha_short}</code>
+						{" "}
+						<span>{r->head_subject}</span>
+						{if (r->head_date[0]) <span class="text-muted">{" · "}{r->head_date}</span>}
+					</p>
+				}
+				<div class="forge-repo-card-links">
+					<a href={repo_href}>{ui_t("Code")}</a>
+					{" · "}
+					<a href={rel_href}>{ui_t("Releases")}</a>
+					{if (soft_href[0]) <span>{" · "}<a href={soft_href}>{ui_t("Docs")}</a></span>}
+				</div>
+			</div>
+		);
+		bud_append(list, card);
+	}
+
+	bud_node *out = (
+		<div class="forge-container">
+			<div class="forge-index-bar">
+				<div class="forge-index-title">
+					{if (org_filter && org_filter[0])
+						<h2><a href="/git">{ui_t("Repositories")}</a>{" / "}{org_filter}</h2>
+					else
+						<h2>{ui_t("Repositories")}</h2>
+					}
+				</div>
+				<div class="forge-cred-links">
+					<a href="/auth/keys">{ui_t("SSH Keys")}</a>
+					{" · "}
+					<a href="/auth/tokens">{ui_t("Access Tokens")}</a>
+				</div>
+			</div>
+			{if (repo_count == 0) <p class="text-muted">{ui_t("No repositories available.")}</p>}
+			{if (repo_count > 0) list}
+		</div>
+	);
+	if (repo_count == 0)
+		bud_free(list);
+	return out;
+}
+
+bud_node *
+forge_render_tree(const forge_repo_meta_t *meta, const char *ref,
+                  const char *subpath,
+                  const char *user, const char *csrf,
+                  const forge_ref_t *refs, size_t ref_count,
+                  const forge_commit_t *latest_commit,
+                  const forge_tree_entry_t *entries, size_t entry_count,
+                  const char *readme_html)
+{
+	bud_node *hdr = forge_repo_header(meta, "code", ref, user, csrf);
+	bud_node *bc = forge_breadcrumbs(meta, ref, subpath, 0);
+
+	/* Quick branch/tag switcher pills */
+	bud_node *ref_bar = bud_element("div");
+	bud_set_attr(ref_bar, "class", "forge-ref-bar");
+	size_t shown_refs = 0;
+	for (size_t i = 0; i < ref_count && shown_refs < 10; i++) {
+		char rhref[320];
+		snprintf(rhref, sizeof(rhref), "/git/%s/%s/tree/%s",
+		         meta->org, meta->name, refs[i].name);
+		const char *cls = (strcmp(refs[i].name, ref) == 0)
+		                  ? "forge-ref-pill active" : "forge-ref-pill";
+		bud_append(ref_bar, (<a href={rhref} class={cls}>{refs[i].name}</a>));
+		shown_refs++;
+	}
+	char arch_href[320];
+	snprintf(arch_href, sizeof(arch_href), "/git/%s/%s/archive/%s.tar.gz",
+	         meta->org, meta->name, ref);
+
+	/* Tree rows */
+	bud_node *tbody = bud_element("tbody");
+
+	if (subpath && subpath[0]) {
+		char parent_href[768];
+		const char *last_sl = strrchr(subpath, '/');
+		if (last_sl) {
+			snprintf(parent_href, sizeof(parent_href), "/git/%s/%s/tree/%s/%.*s",
+			         meta->org, meta->name, ref, (int)(last_sl - subpath), subpath);
+		} else {
+			snprintf(parent_href, sizeof(parent_href), "/git/%s/%s/tree/%s",
+			         meta->org, meta->name, ref);
+		}
+		bud_append(tbody, (
+			<tr>
+				<td class="forge-tree-name"><a href={parent_href}>..</a></td>
+				<td class="forge-tree-mode"></td>
+				<td class="forge-tree-size"></td>
+			</tr>
+		));
+	}
+
+	for (size_t i = 0; i < entry_count; i++) {
+		const forge_tree_entry_t *e = &entries[i];
+		int is_dir = (strcmp(e->type, "tree") == 0);
+		char ehref[896];
+		char szbuf[32];
+		format_size(e->size, szbuf, sizeof(szbuf));
+		snprintf(ehref, sizeof(ehref), "/git/%s/%s/%s/%s/%s",
+		         meta->org, meta->name, is_dir ? "tree" : "blob", ref, e->path);
+
+		char dname[260];
+		snprintf(dname, sizeof(dname), "%s%s", e->name, is_dir ? "/" : "");
+
+		bud_append(tbody, (
+			<tr>
+				<td class="forge-tree-name">
+					<span class="forge-tree-icon" aria-hidden="true">{is_dir ? "\xf0\x9f\x93\x81" : "\xf0\x9f\x93\x84"}</span>
+					{" "}
+					<a href={ehref}>{dname}</a>
+				</td>
+				<td class="forge-tree-mode"><code>{e->mode}</code></td>
+				<td class="forge-tree-size">{szbuf}</td>
+			</tr>
+		));
+	}
+
+	char commit_href[320] = { 0 };
+	if (latest_commit && latest_commit->sha[0])
+		snprintf(commit_href, sizeof(commit_href), "/git/%s/%s/commit/%s",
+		         meta->org, meta->name, latest_commit->sha);
+
+	int empty_root = (entry_count == 0 && (!subpath || !subpath[0]));
+	bud_node *out = (
+		<div class="forge-container">
+			{hdr}
+			<div class="forge-toolbar">
+				{ref_bar}
+				<a href={arch_href} class="btn forge-btn-sm">{ui_t("Download .tar.gz")}</a>
+			</div>
+			{bc}
+			{if (latest_commit && latest_commit->sha[0])
+				<div class="forge-latest-commit">
+					<a href={commit_href} class="forge-sha"><code>{latest_commit->short_sha}</code></a>
+					<span class="forge-commit-subj">{latest_commit->subject}</span>
+					<span class="forge-commit-meta text-muted">{latest_commit->author}{" · "}{latest_commit->date}</span>
+				</div>
+			}
+			{if (empty_root)
+				<p class="text-muted">{ui_t("Empty repository.")}</p>
+			else
+				<div class="forge-tree-wrap">
+					<table class="forge-tree">{tbody}</table>
+				</div>
+			}
+			{if (readme_html && readme_html[0])
+				<div class="software-readme forge-readme">
+					{bud_raw(readme_html)}
+				</div>
+			}
+		</div>
+	);
+	if (empty_root)
+		bud_free(tbody);
+	return out;
+}
+
+bud_node *
+forge_render_blob(const forge_repo_meta_t *meta, const char *ref,
+                  const char *filepath, const char *lang_name,
+                  size_t byte_size, size_t line_count,
+                  int is_binary, int is_markdown, int show_source,
+                  int truncated, const char *content_html)
+{
+	bud_node *hdr = forge_repo_header(meta, "code", ref, NULL, NULL);
+	bud_node *bc = forge_breadcrumbs(meta, ref, filepath, 1);
+
+	char raw_href[896], toggle_href[896], szbuf[32], meta_buf[128];
+	snprintf(raw_href, sizeof(raw_href), "/git/%s/%s/raw/%s/%s",
+	         meta->org, meta->name, ref, filepath);
+	snprintf(toggle_href, sizeof(toggle_href), "/git/%s/%s/blob/%s/%s%s",
+	         meta->org, meta->name, ref, filepath, show_source ? "" : "?source=1");
+	format_size((int64_t)byte_size, szbuf, sizeof(szbuf));
+	if (is_binary)
+		snprintf(meta_buf, sizeof(meta_buf), "%s · %s", ui_t("Binary file"), szbuf);
+	else
+		snprintf(meta_buf, sizeof(meta_buf), "%s · %zu lines · %s%s",
+		         lang_name ? lang_name : "Text", line_count, szbuf,
+		         truncated ? " (truncated)" : "");
+
+	return (
+		<div class="forge-container">
+			{hdr}
+			{bc}
+			<div class="forge-blob-bar">
+				<span class="text-muted">{meta_buf}</span>
+				<div class="forge-blob-actions">
+					{if (is_markdown && !is_binary)
+						<a href={toggle_href} class="btn forge-btn-sm">
+							{show_source ? ui_t("Preview") : ui_t("Source")}
+						</a>
+					}
+					<a href={raw_href} class="btn forge-btn-sm">{ui_t("Raw")}</a>
+				</div>
+			</div>
+			{if (is_binary)
+				<div class="forge-binary-box">
+					<p>{ui_t("Binary file")} ({szbuf})</p>
+					<a href={raw_href} class="btn">{ui_t("Download raw file")}</a>
+				</div>
+			else if (is_markdown && !show_source)
+				<div class="software-readme forge-readme">{bud_raw(content_html ? content_html : "")}</div>
+			else
+				<div class="forge-code-wrap">{bud_raw(content_html ? content_html : "")}</div>
+			}
+		</div>
+	);
+}
+
+bud_node *
+forge_render_commits(const forge_repo_meta_t *meta, const char *ref,
+                     const forge_commit_t *commits, size_t commit_count,
+                     size_t page, int has_more)
+{
+	bud_node *hdr = forge_repo_header(meta, "commits", ref, NULL, NULL);
+
+	bud_node *list = bud_element("ul");
+	bud_set_attr(list, "class", "forge-commit-list");
+
+	for (size_t i = 0; i < commit_count; i++) {
+		const forge_commit_t *c = &commits[i];
+		char chref[320];
+		snprintf(chref, sizeof(chref), "/git/%s/%s/commit/%s",
+		         meta->org, meta->name, c->sha);
+		bud_append(list, (
+			<li class="forge-commit-item">
+				<div class="forge-commit-item-main">
+					<a href={chref} class="forge-commit-item-subj"><strong>{c->subject}</strong></a>
+					<span class="text-muted forge-commit-item-meta">
+						{c->author}{" · "}{c->date}
+					</span>
+				</div>
+				<a href={chref} class="forge-sha"><code>{c->short_sha}</code></a>
+			</li>
+		));
+	}
+
+	char prev_href[320] = { 0 }, next_href[320] = { 0 };
+	if (page > 0)
+		snprintf(prev_href, sizeof(prev_href), "/git/%s/%s/commits/%s?page=%zu",
+		         meta->org, meta->name, ref, page - 1);
+	if (has_more)
+		snprintf(next_href, sizeof(next_href), "/git/%s/%s/commits/%s?page=%zu",
+		         meta->org, meta->name, ref, page + 1);
+
+	bud_node *out = (
+		<div class="forge-container">
+			{hdr}
+			<div class="forge-section-head">
+				<h3>{ui_t("Commits")} <span class="forge-ref-pill">{ref}</span></h3>
+			</div>
+			{if (commit_count == 0) <p class="text-muted">{ui_t("No commits yet.")}</p>}
+			{if (commit_count > 0) list}
+			<div class="forge-pager">
+				{if (prev_href[0]) <a href={prev_href} class="btn forge-btn-sm">{ui_t("Newer")}</a>}
+				{if (next_href[0]) <a href={next_href} class="btn forge-btn-sm">{ui_t("Older")}</a>}
+			</div>
+		</div>
+	);
+	if (commit_count == 0)
+		bud_free(list);
+	return out;
+}
+
+bud_node *
+forge_render_commit(const forge_repo_meta_t *meta, const forge_commit_t *commit,
+                    const char *diff_html)
+{
+	bud_node *hdr = forge_repo_header(meta, "commits", commit->short_sha, NULL, NULL);
+
+	char parent_href[320] = { 0 }, tree_href[320], parent_short[12] = { 0 };
+	snprintf(tree_href, sizeof(tree_href), "/git/%s/%s/tree/%s",
+	         meta->org, meta->name, commit->sha);
+	if (commit->parent[0]) {
+		snprintf(parent_href, sizeof(parent_href), "/git/%s/%s/commit/%s",
+		         meta->org, meta->name, commit->parent);
+		snprintf(parent_short, sizeof(parent_short), "%.7s", commit->parent);
+	}
+
+	return (
+		<div class="forge-container">
+			{hdr}
+			<div class="forge-commit-card">
+				<h3>{commit->subject}</h3>
+				{if (commit->body && commit->body[0])
+					<pre class="forge-commit-body">{commit->body}</pre>
+				}
+				<div class="forge-commit-details text-muted">
+					<span><strong>{commit->author}</strong>{" · "}{commit->date}</span>
+					<span>{"SHA: "}<code>{commit->sha}</code></span>
+					{if (parent_href[0])
+						<span>{ui_t("Parent")}{": "}<a href={parent_href}><code>{parent_short}</code></a></span>
+					}
+					<a href={tree_href} class="btn forge-btn-sm">{ui_t("Code")}</a>
+				</div>
+			</div>
+			{bud_raw(diff_html ? diff_html : "")}
+		</div>
+	);
+}
+
+bud_node *
+forge_render_compare(const forge_repo_meta_t *meta, const char *base,
+                     const char *head, int three_dot,
+                     const forge_commit_t *commits, size_t commit_count,
+                     const char *diff_html)
+{
+	bud_node *hdr = forge_repo_header(meta, "commits", head, NULL, NULL);
+
+	char title[320];
+	snprintf(title, sizeof(title), "%s %s %s", base, three_dot ? "..." : "..", head);
+
+	bud_node *list = bud_element("ul");
+	bud_set_attr(list, "class", "forge-commit-list");
+	for (size_t i = 0; i < commit_count; i++) {
+		char chref[320];
+		snprintf(chref, sizeof(chref), "/git/%s/%s/commit/%s",
+		         meta->org, meta->name, commits[i].sha);
+		bud_append(list, (
+			<li class="forge-commit-item">
+				<div class="forge-commit-item-main">
+					<a href={chref}><strong>{commits[i].subject}</strong></a>
+					<span class="text-muted">{commits[i].author}{" · "}{commits[i].date}</span>
+				</div>
+				<a href={chref} class="forge-sha"><code>{commits[i].short_sha}</code></a>
+			</li>
+		));
+	}
+
+	bud_node *out = (
+		<div class="forge-container">
+			{hdr}
+			<div class="forge-section-head">
+				<h3>{ui_t("Compare")}{": "}<code>{title}</code></h3>
+			</div>
+			{if (commit_count > 0) list}
+			{bud_raw(diff_html ? diff_html : "")}
+		</div>
+	);
+	if (commit_count == 0)
+		bud_free(list);
+	return out;
+}
+
+bud_node *
+forge_render_refs(const forge_repo_meta_t *meta, const forge_ref_t *refs,
+                  size_t ref_count)
+{
+	bud_node *hdr = forge_repo_header(meta, "refs", meta->default_branch, NULL, NULL);
+	bud_node *br_list = bud_element("ul");
+	bud_set_attr(br_list, "class", "forge-commit-list");
+	bud_node *tg_list = bud_element("ul");
+	bud_set_attr(tg_list, "class", "forge-commit-list");
+
+	size_t nb = 0, nt = 0;
+	for (size_t i = 0; i < ref_count; i++) {
+		const forge_ref_t *r = &refs[i];
+		char thref[320], chref[320], ahref[320];
+		snprintf(thref, sizeof(thref), "/git/%s/%s/tree/%s", meta->org, meta->name, r->name);
+		snprintf(chref, sizeof(chref), "/git/%s/%s/commits/%s", meta->org, meta->name, r->name);
+		snprintf(ahref, sizeof(ahref), "/git/%s/%s/archive/%s.tar.gz", meta->org, meta->name, r->name);
+
+		bud_node *row = (
+			<li class="forge-commit-item">
+				<div class="forge-commit-item-main">
+					<a href={thref}><strong>{r->name}</strong></a>
+					<span class="text-muted">{r->subject}{r->date[0] ? " · " : ""}{r->date}</span>
+				</div>
+				<div class="forge-ref-actions">
+					<code>{r->short_sha}</code>
+					{" · "}
+					<a href={chref}>{ui_t("Commits")}</a>
+					{" · "}
+					<a href={ahref}>.tar.gz</a>
+				</div>
+			</li>
+		);
+		if (r->is_tag) {
+			bud_append(tg_list, row);
+			nt++;
+		} else {
+			bud_append(br_list, row);
+			nb++;
+		}
+	}
+
+	bud_node *out = (
+		<div class="forge-container">
+			{hdr}
+			<h3>{ui_t("Branches")}</h3>
+			{if (nb == 0) <p class="text-muted">{ui_t("Empty repository.")}</p>}
+			{if (nb > 0) br_list}
+			<h3>{ui_t("Tags")}</h3>
+			{if (nt == 0) <p class="text-muted">{ui_t("No releases tagged yet.")}</p>}
+			{if (nt > 0) tg_list}
+		</div>
+	);
+	if (nb == 0)
+		bud_free(br_list);
+	if (nt == 0)
+		bud_free(tg_list);
+	return out;
+}
+
+bud_node *
+forge_render_releases(const forge_repo_meta_t *meta,
+                      const forge_release_t *releases, size_t release_count)
+{
+	bud_node *hdr = forge_repo_header(meta, "releases", meta->default_branch, NULL, NULL);
+	bud_node *list = bud_element("div");
+	bud_set_attr(list, "class", "forge-release-list");
+
+	for (size_t i = 0; i < release_count; i++) {
+		const forge_release_t *rel = &releases[i];
+		char ahref[320], thref[320], aname[192];
+		snprintf(ahref, sizeof(ahref), "/git/%s/%s/archive/%s.tar.gz",
+		         meta->org, meta->name, rel->tag);
+		snprintf(thref, sizeof(thref), "/git/%s/%s/tree/%s",
+		         meta->org, meta->name, rel->tag);
+		snprintf(aname, sizeof(aname), "%s-%s.tar.gz", meta->name, rel->tag);
+
+		bud_append(list, (
+			<section class="forge-release-card">
+				<div class="forge-release-top">
+					<h3><a href={thref}>{rel->tag}</a></h3>
+					<span class="text-muted"><code>{rel->sha_short}</code>{" · "}{rel->date}</span>
+				</div>
+				{if (rel->message[0]) <p class="forge-release-msg">{rel->message}</p>}
+				<div class="forge-release-assets">
+					<a href={ahref} class="btn forge-btn-sm">{aname}</a>
+					{if (rel->pkg_url[0]) <a href={rel->pkg_url} class="btn forge-btn-sm">OS Packages</a>}
+					{if (rel->npm_url[0]) <a href={rel->npm_url} class="btn forge-btn-sm">npm</a>}
+					{if (rel->bark_url[0]) <a href={rel->bark_url} class="btn forge-btn-sm">Bark</a>}
+				</div>
+				{if (rel->sha256sums[0])
+					<div class="forge-sums">
+						<strong>SHA256SUMS</strong>
+						<pre><code>{rel->sha256sums}</code></pre>
+					</div>
+				}
+			</section>
+		));
+	}
+
+	bud_node *out = (
+		<div class="forge-container">
+			{hdr}
+			<h3>{ui_t("Releases")}</h3>
+			{if (release_count == 0) <p class="text-muted">{ui_t("No releases tagged yet.")}</p>}
+			{if (release_count > 0) list}
+		</div>
+	);
+	if (release_count == 0)
+		bud_free(list);
+	return out;
+}

@@ -1,11 +1,22 @@
-# `mods/forge` — Self-Hosted Git Transport & Auth (Phase 1)
+# `mods/forge` — Self-Hosted Git Forge (Phases 1–3)
 
-Pure-C, zero-CI Git hosting for `tty.pt`:
+Pure-C, zero-CI Git hosting, web code browser, issues, forks, and pull requests for `tty.pt`:
 
 - **Smart HTTP** via `axil` reverse proxy (`mods/forge/forge.so`) → privilege-separated `forge-git-worker` over `AF_UNIX` → `git-http-backend`.
 - **SSH** via OpenBSD `sshd` `AuthorizedKeysCommand` (`ttypt-ssh-keys`) + forced command (`ttypt-git-shell`).
 - **Credentials** managed in `mods/auth` (`/auth/keys` for SSH public keys, `/auth/tokens` for SHA-256 hashed scoped PATs) using `mods/auth/auth_cred.{h,c}` (`0600` files, atomic writes).
 - **Fail-closed ACLs** in `mods/forge/forge_acl.{h,c}` reading `$GIT_DIR/ttypt-meta`. Missing or malformed metadata defaults to private/deny.
+- **Web Code Browser (Phase 2)** in `mods/forge/forge_git.{h,c}`, `mods/forge/forge_hl.{h,c}`, and `mods/forge/ux/forge_views.cx`:
+  - `/git`, `/git/:org`, `/git/:org/:repo` (repository index & overview with rendered README)
+  - `/git/:org/:repo/tree/:ref[/*]`, `/blob/:ref/*` (pure-C syntax highlighter for C/`.cx`/Makefile/sh/JS/CSS/Markdown/GLSL + line anchors), `/raw/:ref/*`
+  - `/git/:org/:repo/commits[/:ref]`, `/commit/:sha` (colored unified diff), `/compare/:base..:head`, `/refs`
+  - `/git/:org/:repo/archive/:ref.tar.gz` (byte-for-byte deterministic `git archive` + `gzip -n`) and `/releases` (tags, tarballs, `SHA256SUMS`, OS/npm/Bark links)
+  - Integrated with `/software/:id` ("Browse Code" & "Releases" buttons when a public repo exists in `var/git/tty-pt/<id>.git`).
+- **Issues, Forks & Pull Requests (Phase 3)** in `mods/forge/forge_collab.{h,c}` and `mods/forge/ux/forge_collab_views.cx`:
+  - Issues (`/git/:org/:repo/issues`, `/issues/new`, `/issues/:id`, `/issues/:id/comment`, `/issues/:id/state`) with Markdown rendering, labels, assignees, open/close toggles, and `?q=&state=&label=` search.
+  - Zero-bloat bare user forks (`POST /git/:org/:repo/fork` via `git clone --bare --shared` sharing upstream objects via `objects/info/alternates`, bounded by `FORGE_MAX_USER_FORKS=25` and `receive.maxInputSize=64m`).
+  - Pull Requests (`/git/:org/:repo/pulls`, `/pulls/new`, `/pulls/patch`, `/pulls/:id`, `/pulls/:id/comment`, `/pulls/:id/merge`, `/pulls/:id/state`): cross-fork/same-repo branch PRs stored under `refs/pulls/<n>/head`, direct `git format-patch` submissions (zero fork required), in-memory `git merge-tree --write-tree` mergeability & conflict detection, colored unified diff viewer, file+line review comments (`comment`/`approve`/`request_changes`), and bare-repo Merge/Squash (`git commit-tree` + CAS `git update-ref`).
+  - State stored under `var/forge/state` (`TTYPT_FORGE_STATE_DIR` override) with CSRF validation on every POST and write-ACL enforcement on merge.
 - **Zero CI / Zero builds on `tty.pt`:** `hooks/post-receive` only syncs public docs (`README.md`, `docs/*.md`, `man/*`) through a leak gate and optionally pushes a one-way public mirror.
 
 ## Build & Test
@@ -20,6 +31,9 @@ Unit tests:
 ```sh
 sh tests/unit/run-auth-cred.sh
 sh tests/unit/run-forge-acl.sh
+sh tests/unit/run-forge-git.sh
+sh tests/unit/run-forge-hl.sh
+sh tests/unit/run-forge-collab.sh
 ```
 
 ## Provisioning a Repository
