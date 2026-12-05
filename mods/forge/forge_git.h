@@ -141,6 +141,10 @@ int forge_git_compare(const char *repo_dir,
  * Returns count >= 0, or -1 on error. */
 int forge_git_refs(const char *repo_dir, forge_ref_t *out, size_t max_out);
 
+/* Fast zero-fork ref listing (name, sha, short_sha, is_tag) directly from
+ * loose refs + packed-refs. Branches first, then tags. Returns count >= 0. */
+int forge_git_refs_fast(const char *repo_dir, forge_ref_t *out, size_t max_out);
+
 /* Stream deterministic .tar.gz archive for `ref` with prefix `<prefix>/`.
  * Uses `git archive --format=tar` piped through `gzip -n` so identical refs
  * always produce byte-for-byte identical tarballs (zero mtime variance).
