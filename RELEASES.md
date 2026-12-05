@@ -741,3 +741,16 @@ All **4/4** public tags with unreleased code commits completed **GREEN (`complet
 | **W3** | `external/axil` | `@tty-pt/axil` | **`v1.11.0`** | `61119f8` | `47438734756` | **GREEN** | Exposed `axil_set_fd_tick()` / `axil_set_update()` loop hooks (`82d28e4`), async `select()` HTTP body staging & non-blocking SSL `EAGAIN` (`fe7f4d8`), explicit local route precedence over proxy prefixes (`af1cba7`), synced `npm/include/ttypt/axil.h` (`0ddd31a`) |
 | **W4** | `external/axil-auth` | `@tty-pt/axil-auth` | **`v1.4.1`** | `ad4caad` | `47440748092` | **GREEN** | Raised `AUTH_UID_MIN` to `10000` to avoid aliasing host service UIDs (`10e9f29`) |
 
+---
+
+## 2026-12-05 — 3-Repo Win64-Hardening Wave (`libbud`, `libcorm`, `liblamina`) & `site v1.3.0`
+
+All **3/3** Win64 constructor/stdio hardening tags completed **GREEN (`completed/success`)** across all 9 OS/mobile formats (`deb`, `apk`, `rpm`, `pacman`, `brew`, `openbsd`, `winget` + Scoop, `android-lib`, `ios-lib` + SwiftPM) plus self-hosted npm & live docs, bumped in `site@7f384fd`, followed by `site v1.3.0`:
+
+| Wave | Repository | Package | Tag | Commit | CI Run | Status | Highlights |
+|:---:|:---|:---|:---:|:---|:---|:---|:---|
+| **W1** | `external/libbud` | `@tty-pt/bud` | **`v1.4.5`** | `a5df33f` | `47463780951` | **GREEN** | `BUD_NO_CTOR` constructor guard & GNU weak symbols on Win32 (`b340507`); supersedes Dec 3 `v1.4.4` curl-timeout run `47084509803` |
+| **W1** | `external/libcorm` | `@tty-pt/corm` | **`v2.5.4`** | `602f733` | `47463795127` | **GREEN** | Stdio file load/save path & `CORM_NO_CTOR` guard for Win32 (`c071d85`) |
+| **W2** | `external/liblamina` | `@tty-pt/lamina` | **`v2.0.1`** | `1a43cee` | `47464480822` | **GREEN** | `LAM_NO_CTOR` constructor guard & idempotent `lam_static_init()` (`f47a57b`) |
+| **Root** | `site` | `tty-pt/site` | **`v1.3.0`** | — | — | **TAGGED** | Finalized `CHANGELOG.md` (`[1.3.0]`), `mods/forge` pure-C git forge, full 2026-12 ecosystem waves, `release-preflight.sh` + `make test-fast` ALL PASS |
+

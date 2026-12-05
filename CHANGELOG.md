@@ -5,8 +5,13 @@ All notable changes to the site and NeverDark platform will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] (target: v1.3.0)
+## [Unreleased]
 
+## [1.3.0] - 2026-12-05
+
+- **Pure-C Self-Hosted Git Forge & Dec 4–5 Core Library Waves (`mods/forge`, `mods/auth`, `mods/core`, `mods/software`, `scripts/release-wave.sh`, `2026-12-04`–`2026-12-05`)**:
+  - Added pure-C self-hosted Git forge (`mods/forge`) with web code browser, issues, forks, pull requests, SSH/PAT credential management (`mods/auth`), pure-C Git object reader with SHA-keyed caches eliminating fork storms (`a2cd2d1`), decoupled `.so` module loading (`mods/core`), OpenBSD chroot/shared-group `forge_git` support (`c588506`, `40cb222`), and `arc4random_buf` visibility under `-std=c99` (`089a34c`).
+  - Synchronized two GREEN 9/9-platform core release waves (`libstele v1.10.1`, `libxylem v1.9.4`, `axil v1.11.0`, `axil-auth v1.4.1`; `libbud v1.4.5`, `libcorm v2.5.4`, `liblamina v2.0.1` with Win32/Win64 `*_NO_CTOR` constructor guards, stdio file load/save in `libcorm`, and idempotent `lam_static_init()` in `liblamina`) and fixed annotated-tag peeling & bump staging in `scripts/release-wave.sh` (`176d0fe`).
 - **Public Open-Core Release Wave Completion (25/25 Tags at 9/9 Platforms, `2026-12-03`)**:
   - Completed Wave 3b across all 19 public `nd-*` modules (`nd-core v1.1.3` through `nd-mob-gl v0.1.1`, including `nd-plant v1.2.1` 2-tier woody LODs & 248 canonical PNGs) in strict topological order across all 9 OS/mobile formats.
   - Published first standalone 9/9 releases of newly extracted `external/libcorolla` (`v1.0.1`, wired `corolla-lib` into `Makefile` and CI), `external/nd-bus` (`v0.1.0`), and `external/nd-region` (`v0.1.1`, `XY_MOD_AUX` Windows fix), plus `external/libhyle-bud` (`v1.2.3`), `external/liblamina` (`v1.4.1`, native Android/iOS GLES 3.0 & touch/IME + MRC-safe `src/ios_gl.m` + synced `npm/include/ttypt/lam-mobile.h`), and `.pi/extensions/pi-mm` (`v0.9.1`, fixed-inode `flock` & bumped `@tty-pt/*` floors), and synced `external/pi-instruct` (`33ae8df`, archived into `pi-mm`).
