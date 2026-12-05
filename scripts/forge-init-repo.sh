@@ -17,6 +17,7 @@
 #   --default-branch BR   Default branch name (default: main)
 #   --max-pack-bytes N    receive.maxInputSize in bytes (default: 67108864 = 64 MiB)
 #   --import SRC_URL      Optional local path or remote URL to --mirror clone from
+#   --group GRP           Optional shared Unix group (sets core.sharedRepository=group & setgid)
 #   --hook PATH           Override post-receive hook source path
 set -eu
 
@@ -35,6 +36,7 @@ MIRROR_URL=""
 DEFAULT_BRANCH="main"
 MAX_PACK_BYTES="67108864"
 IMPORT_SRC=""
+SHARED_GROUP=""
 HOOK_SRC="$REPO_ROOT/mods/forge/hooks/post-receive"
 
 usage() {
@@ -63,6 +65,7 @@ while [ $# -gt 0 ]; do
 		--default-branch) DEFAULT_BRANCH="$2"; shift 2 ;;
 		--max-pack-bytes) MAX_PACK_BYTES="$2"; shift 2 ;;
 		--import)         IMPORT_SRC="$2"; shift 2 ;;
+		--group)          SHARED_GROUP="$2"; shift 2 ;;
 		--hook)           HOOK_SRC="$2"; shift 2 ;;
 		-h|--help)        usage ;;
 		*) echo "forge-init-repo: unknown option: $1" >&2; usage ;;
@@ -96,6 +99,10 @@ fi
 
 if [ -n "$IMPORT_SRC" ]; then
 	git clone --bare "$IMPORT_SRC" "$REPO_DIR"
+	detected_br="$(git --git-dir="$REPO_DIR" symbolic-ref --short HEAD 2>/dev/null || true)"
+	if [ -n "$detected_br" ]; then
+		DEFAULT_BRANCH="$detected_br"
+	fi
 else
 	git init --bare --initial-branch="$DEFAULT_BRANCH" "$REPO_DIR" >/dev/null 2>&1 || \
 		git init --bare "$REPO_DIR" >/dev/null
@@ -127,12 +134,26 @@ if [ -f "$HOOK_SRC" ]; then
 fi
 
 # Enforce visibility permissions on bare repo directory
-if [ "$PRIVATE" = "1" ]; then
-	chmod 0700 "$REPO_DIR"
-	chmod 0600 "$REPO_DIR/ttypt-meta"
+if [ -n "$SHARED_GROUP" ]; then
+	git --git-dir="$REPO_DIR" config core.sharedRepository group
+	chgrp -R "$SHARED_GROUP" "$REPO_DIR"
+	find "$REPO_DIR" -type d -exec chmod g+ws {} +
+	find "$REPO_DIR" -type f -exec chmod g+w {} +
+	if [ "$PRIVATE" = "1" ]; then
+		chmod 2770 "$REPO_DIR"
+		chmod 0640 "$REPO_DIR/ttypt-meta"
+	else
+		chmod 2775 "$REPO_DIR"
+		chmod 0644 "$REPO_DIR/ttypt-meta"
+	fi
 else
-	chmod 0755 "$REPO_DIR"
-	chmod 0644 "$REPO_DIR/ttypt-meta"
+	if [ "$PRIVATE" = "1" ]; then
+		chmod 0700 "$REPO_DIR"
+		chmod 0600 "$REPO_DIR/ttypt-meta"
+	else
+		chmod 0755 "$REPO_DIR"
+		chmod 0644 "$REPO_DIR/ttypt-meta"
+	fi
 fi
 
 echo "Initialized bare repository: $REPO_DIR (owner=$OWNER private=$PRIVATE)"

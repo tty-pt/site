@@ -366,10 +366,20 @@ sanitize_label(const char *in, char *out, size_t out_sz)
 }
 
 static int
+cred_group_read(void)
+{
+	const char *env = getenv("TTYPT_AUTH_GROUP_READ");
+	return (env && strcmp(env, "1") == 0);
+}
+
+static int
 mkdir_0700(const char *path)
 {
-	if (mkdir(path, 0700) == 0)
+	mode_t mode = cred_group_read() ? 0750 : 0700;
+	if (mkdir(path, mode) == 0) {
+		(void)chmod(path, mode);
 		return 0;
+	}
 	if (errno == EEXIST) {
 		struct stat st;
 		if (stat(path, &st) == 0 && S_ISDIR(st.st_mode))
@@ -404,14 +414,15 @@ static int
 atomic_write_0600(const char *path, const char *content, size_t len)
 {
 	char tmp[PATH_MAX];
+	mode_t mode = cred_group_read() ? 0640 : 0600;
 	int n = snprintf(tmp, sizeof(tmp), "%s.tmp.%ld", path, (long)getpid());
 	if (n <= 0 || (size_t)n >= sizeof(tmp))
 		return -1;
 
-	int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+	int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, mode);
 	if (fd < 0)
 		return -1;
-	(void)fchmod(fd, 0600);
+	(void)fchmod(fd, mode);
 
 	size_t off = 0;
 	while (off < len) {
