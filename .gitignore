@@ -51,3 +51,6 @@ tests/unit/mpfd_contract_test
 *.lease.json
 /.mm
 /apps/nd-native
+/mods/forge/forge-git-worker
+/mods/forge/ttypt-ssh-keys
+/mods/forge/ttypt-git-shell

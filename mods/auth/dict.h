@@ -28,7 +28,24 @@ static const i18n_entry_t auth_dict[] = {
 	{ "Username", "Nome de utilizador" },
 	{ "Username already exists", "Nome de utilizador já existe" },
 	{ "Username:", "Nome de utilizador:" },
-	{ "Valid email address is required", "É necessário um endereço de email válido" }
+	{ "Valid email address is required", "É necessário um endereço de email válido" },
+	{ "SSH Keys", "Chaves SSH" },
+	{ "Access Tokens", "Tokens de Acesso" },
+	{ "Label:", "Etiqueta:" },
+	{ "Public SSH key:", "Chave pública SSH:" },
+	{ "Add SSH key", "Adicionar chave SSH" },
+	{ "Registered keys", "Chaves registadas" },
+	{ "No SSH keys registered yet.", "Ainda não existem chaves SSH registadas." },
+	{ "Remove", "Remover" },
+	{ "Revoke", "Revogar" },
+	{ "active", "ativo" },
+	{ "revoked", "revogado" },
+	{ "Copy this token now — it will not be shown again:", "Copie este token agora — não voltará a ser mostrado:" },
+	{ "Git read (clone/fetch)", "Leitura Git (clone/fetch)" },
+	{ "Git write (push)", "Escrita Git (push)" },
+	{ "Create token", "Criar token" },
+	{ "Active & revoked tokens", "Tokens ativos e revogados" },
+	{ "No access tokens created yet.", "Ainda não existem tokens de acesso criados." }
 };
 
 #define AUTH_DICT_COUNT (sizeof(auth_dict) / sizeof(auth_dict[0]))
