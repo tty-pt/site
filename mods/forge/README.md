@@ -65,29 +65,52 @@ scripts/forge-init-repo.sh \
 
 ## OpenBSD Production Wiring (`tty.pt`)
 
-### 1. Dedicated `git` system user & directories
+`axil` runs chrooted in `/var/www`, so storing bare repositories in `/var/www/var/git` keeps the web browser (`var/git` inside chroot) and the non-chrooted `forge-git-worker` / `ttypt-git-shell` pointed at the exact same directory tree.
+
+### 1. Dedicated `git` system user, chroot tools & directories
 
 ```sh
-useradd -m -s /sbin/nologin -d /var/git git
-install -d -o git -g _axil -m 0750 /var/www/var/forge
-install -d -o git -g git   -m 0755 /var/git
-install -m 0755 mods/forge/forge-git-worker /usr/local/libexec/ttypt/forge-git-worker
-install -m 0755 mods/forge/ttypt-ssh-keys   /usr/local/libexec/ttypt/ttypt-ssh-keys
-install -m 0755 mods/forge/ttypt-git-shell  /usr/local/libexec/ttypt/ttypt-git-shell
+useradd -m -s /bin/sh -d /var/www/var/git -p '*' git
+install -d -o git  -g git -m 2775 /var/www/var/git
+install -d -o git  -g git -m 0750 /var/www/var/forge
+install -d -o root -g git -m 2770 /var/www/var/forge/state
+install -d -o root -g git -m 2750 /var/www/var/auth
+install -d -o root -g www -m 0755 /var/www/var/releases
+
+# Refresh git/gzip inside /var/www chroot (for web archive .tar.gz & cross-fork PR fetch)
+install -m 0755 /usr/local/bin/git /var/www/usr/local/bin/git
+install -d -m 0755 /var/www/usr/local/libexec/git
+ln -f /var/www/usr/local/bin/git /var/www/usr/local/libexec/git/git-upload-pack
+install -m 0755 /usr/bin/gzip /var/www/usr/bin/gzip
+
+# Install privsep worker & SSH helpers
+install -m 0755 mods/forge/forge-git-worker /usr/local/libexec/forge-git-worker
+install -m 0755 mods/forge/ttypt-ssh-keys   /usr/local/libexec/ttypt-ssh-keys
+install -m 0755 mods/forge/ttypt-git-shell  /usr/local/libexec/ttypt-git-shell
+install -d -m 0755 /var/www/mods/forge/hooks
+install -m 0755 mods/forge/hooks/post-receive /var/www/mods/forge/hooks/post-receive
 ```
+
+In `/etc/rc.d/axil`, set `export TTYPT_AUTH_GROUP_READ=1;` so SSH keys and PAT hashes created via `/auth/keys` and `/auth/tokens` are `0640 root:git` (zero world access, readable by `forge-git-worker` and `ttypt-ssh-keys`).
 
 ### 2. `/etc/rc.d/forge_git`
 
 ```sh
 #!/bin/ksh
-daemon="/usr/local/libexec/ttypt/forge-git-worker"
+daemon="/usr/local/libexec/forge-git-worker"
 daemon_user="git"
-daemon_flags="-s /var/www/var/forge/git.sock -g /var/git -a /var/www/var/auth"
+daemon_flags="-s /var/www/var/forge/git.sock -g /var/www/var/git -a /var/www/var/auth"
+pexp="/usr/local/libexec/forge-git-worker .*"
 
 . /etc/rc.d/rc.subr
 
 rc_bg=YES
 rc_reload=NO
+
+rc_start() {
+	rc_exec "export TTYPT_SOFTWARE_DIR=/var/www/var/software; \
+		exec ${daemon} ${daemon_flags}"
+}
 
 rc_cmd $1
 ```
@@ -102,9 +125,11 @@ Optional environment variables for `forge-git-worker` (inherited by `hooks/post-
 
 ```sshd_config
 Match User git
-    AuthorizedKeysCommand /usr/local/libexec/ttypt/ttypt-ssh-keys %f %t %k
-    AuthorizedKeysCommandUser _ttypt_auth
+    AuthorizedKeysCommand /usr/local/libexec/ttypt-ssh-keys %f %t %k
+    AuthorizedKeysCommandUser git
     AuthorizedKeysFile none
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
     AllowAgentForwarding no
     AllowTcpForwarding no
     PermitTTY no
@@ -113,7 +138,6 @@ Match User git
 ```
 
 Notes:
-- Configure `TTYPT_AUTH_DIR=/var/www/var/auth` and `TTYPT_GIT_SHELL=/usr/local/libexec/ttypt/ttypt-git-shell` via a thin wrapper script or compile-time defaults if paths differ from `/var/www/var/auth` and `/usr/local/libexec/ttypt/ttypt-git-shell`.
-- `ttypt-ssh-keys` emits:
-  `command="<shell> <user>",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty <type> <base64>`
+- User `git` needs `/bin/sh` as its login shell on OpenBSD `sshd` so forced commands (`command="/usr/local/libexec/ttypt-git-shell <user>"`) execute; `PasswordAuthentication no` + `AuthorizedKeysFile none` + `ttypt-ssh-keys` ensure interactive shells are impossible.
+- `ttypt-ssh-keys` defaults to `TTYPT_AUTH_DIR=/var/www/var/auth` and `TTYPT_GIT_SHELL=/usr/local/libexec/ttypt-git-shell`, and `ttypt-git-shell` defaults to `/var/www/var/git` when present.
 - `axil` loads `mods/forge/forge.so` and proxies `/git/*` to `unix:var/forge/git.sock` (override with `FORGE_GIT_SOCK` or `FORGE_GIT_HOST`/`FORGE_GIT_PORT`).

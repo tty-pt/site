@@ -801,9 +801,11 @@ forge_repo_fork(const char *git_root, const char *src_org, const char *src_repo,
 	const char *cfg1[] = { "config", "http.receivepack", "true" };
 	const char *cfg2[] = { "config", "receive.maxInputSize", "67108864" };
 	const char *cfg3[] = { "config", "transfer.fsckObjects", "true" };
+	const char *cfg4[] = { "config", "core.sharedRepository", "group" };
 	(void)run_git_io(dst_dir, cfg1, 3, NULL, 0, NULL, NULL, NULL, 1024);
 	(void)run_git_io(dst_dir, cfg2, 3, NULL, 0, NULL, NULL, NULL, 1024);
 	(void)run_git_io(dst_dir, cfg3, 3, NULL, 0, NULL, NULL, NULL, 1024);
+	(void)run_git_io(dst_dir, cfg4, 3, NULL, 0, NULL, NULL, NULL, 1024);
 
 	char mpath[PATH_MAX], mbuf[512];
 	snprintf(mpath, sizeof(mpath), "%s/ttypt-meta", dst_dir);
@@ -814,11 +816,15 @@ forge_repo_fork(const char *git_root, const char *src_org, const char *src_repo,
 	                  src_org, src_repo);
 	if (mn <= 0 || (size_t)mn >= sizeof(mbuf))
 		return -1;
-	if (write_file_atomic(mpath, mbuf, (size_t)mn,
-	                      src_meta.is_private ? 0600 : 0644) != 0)
+	const char *grp_env = getenv("TTYPT_AUTH_GROUP_READ");
+	int shared_grp = (grp_env && strcmp(grp_env, "1") == 0);
+	mode_t meta_mode = src_meta.is_private ? (shared_grp ? 0640 : 0600) : 0644;
+	mode_t dir_mode = src_meta.is_private ? (shared_grp ? 02770 : 0700)
+	                                      : (shared_grp ? 02775 : 0755);
+	if (write_file_atomic(mpath, mbuf, (size_t)mn, meta_mode) != 0)
 		return -1;
 
-	chmod(dst_dir, src_meta.is_private ? 0700 : 0755);
+	chmod(dst_dir, dir_mode);
 
 	if (hook_src && hook_src[0]) {
 		size_t hlen = 0;

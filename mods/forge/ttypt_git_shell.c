@@ -42,7 +42,8 @@ main(int argc, char **argv)
 
 	const char *git_root = getenv("TTYPT_GIT_ROOT");
 	if (!git_root || !git_root[0])
-		git_root = "/var/git";
+		git_root = (access("/var/www/var/git", F_OK) == 0)
+		           ? "/var/www/var/git" : "/var/git";
 
 	char service[32] = { 0 };
 	char org[FORGE_MAX_ORG] = { 0 };

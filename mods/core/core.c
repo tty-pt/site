@@ -34,8 +34,11 @@ static int load_modules_from_file(const char *path)
 		if (strchr(line, '/'))
 			snprintf(mod_line, sizeof(mod_line), "%s", line);
 		else {
-			snprintf(in_line, sizeof(in_line), "mods/%s/%s.c",
+			snprintf(in_line, sizeof(in_line), "mods/%s/%s.so",
 			         line, line);
+			if (access(in_line, R_OK) != 0)
+				snprintf(in_line, sizeof(in_line), "mods/%s/%s.c",
+				         line, line);
 			snprintf(mod_line, sizeof(mod_line),
 			         access(in_line, R_OK) == 0 ? "mods/%s/%s" : "%s",
 			         line, line);
