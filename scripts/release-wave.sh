@@ -61,6 +61,11 @@ tag_commit() {
 	git -C "$1" rev-list -n 1 "$2" 2>/dev/null || echo ""
 }
 
+remote_tag_commit() {
+	git -C "$1" ls-remote --tags origin "refs/tags/$2" "refs/tags/$2^{}" 2>/dev/null \
+		| awk '$2 ~ /\^\{\}$/ {peeled=$1} {raw=$1} END {print (peeled != "" ? peeled : raw)}' || true
+}
+
 is_doc_only_path() {
 	case "$1" in
 		README|README.*|CHANGELOG|CHANGELOG.*|LICENSE|LICENSE.*|COPYING|\
@@ -183,7 +188,7 @@ classify_repo() {
 			origin_url=$(git -C "$dir" remote get-url origin 2>/dev/null || echo "")
 			case "$origin_url" in
 				/*|file://*)
-					remote_tag=$(git -C "$dir" ls-remote --tags origin "refs/tags/$tag" 2>/dev/null | awk '{print $1}' | head -n1 || true)
+					remote_tag=$(remote_tag_commit "$dir" "$tag")
 					if [ "$remote_tag" != "$head_full" ]; then
 						need_push=1
 						reason="tag $tag not on origin"
@@ -340,9 +345,17 @@ with open(cl_path, "w", encoding="utf-8") as f:
     f.write(out)
 PY
 
-	git -C "$dir" add -A -- '*.pc' 'npm/*.pc' 'npm/package.json' 'package.json' 'CHANGELOG.md' 'npm/include' 2>/dev/null || true
+	for p in "$dir"/*.pc "$dir"/npm/*.pc "$dir/npm/package.json" "$dir/package.json" "$dir/CHANGELOG.md" "$dir/npm/include"; do
+		[ -e "$p" ] || continue
+		rel="${p#"$dir"/}"
+		git -C "$dir" add -A -- "$rel"
+	done
 	if [ -n "$(git -C "$dir" diff --cached --name-only)" ]; then
 		git -C "$dir" commit -q -m "chore(release): $next_tag"
+	fi
+	if [ "$ALLOW_DIRTY" -eq 0 ] && [ -n "$(git -C "$dir" status --porcelain --untracked-files=no)" ]; then
+		echo "ERROR: $repo ($dir) still has uncommitted tracked changes after bump; refusing to tag $next_tag" >&2
+		return 1
 	fi
 	git -C "$dir" tag -a "$next_tag" -m "Release $next_tag ($repo)"
 }
@@ -445,7 +458,7 @@ push_one_wave() {
 		need_tag=0
 		[ "$head_full" != "$remote_main" ] && need_main=1
 		if [ "$tag" != "-" ] && [ "$(tag_commit "$dir" "$tag")" = "$head_full" ]; then
-			remote_tag=$(git -C "$dir" ls-remote --tags origin "refs/tags/$tag" 2>/dev/null | awk '{print $1}' | head -n1 || true)
+			remote_tag=$(remote_tag_commit "$dir" "$tag")
 			if [ "$remote_tag" != "$head_full" ]; then
 				need_tag=1
 			fi

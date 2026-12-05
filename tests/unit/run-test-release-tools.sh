@@ -273,12 +273,28 @@ printf '1\tlibminor_pre\text/libminor_pre\tpc,npm,changelog\n' >> "$WS/scripts/r
 RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" check-docs >/dev/null
 RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" bump --apply >/dev/null
 
+# Assert every bumped repo committed its changes cleanly (no dirty files left behind)
+for pair in "libpatch:v1.2.1" "libminor:v1.3.0" "libminor_pre:v1.3.0"; do
+	r="${pair%%:*}"
+	t="${pair#*:}"
+	st=$(git -C "$WS/ext/$r" status --porcelain)
+	if [ -n "$st" ]; then
+		echo "FAIL: $r has uncommitted changes after bump --apply: $st" >&2
+		exit 1
+	fi
+	subj=$(git -C "$WS/ext/$r" log -1 --format=%s)
+	if [ "$subj" != "chore(release): $t" ]; then
+		echo "FAIL: $r HEAD commit is '$subj' (expected 'chore(release): $t')" >&2
+		exit 1
+	fi
+	[ "$(git -C "$WS/ext/$r" describe --tags --exact-match HEAD)" = "$t" ]
+done
+
 grep -q '^Version: 1.2.1$' "$WS/ext/libpatch/libpatch.pc"
 grep -q '^Version: 1.2.1$' "$WS/ext/libpatch/npm/libpatch.pc"
 grep -q '"version": "1.2.1"' "$WS/ext/libpatch/npm/package.json"
 grep -q '^## \[1.2.1\]' "$WS/ext/libpatch/CHANGELOG.md"
 sh "$ROOT/scripts/release-preflight.sh" --changelog-file "$WS/ext/libpatch/CHANGELOG.md" >/dev/null
-[ "$(git -C "$WS/ext/libpatch" describe --tags --exact-match HEAD)" = "v1.2.1" ]
 
 # libminor: ## [Unreleased] must be promoted to ## [1.3.0] preserving curated notes without duplication
 grep -q '^Version: 1.3.0$' "$WS/ext/libminor/libminor.pc"
@@ -291,13 +307,26 @@ if grep -qi '\[unreleased\]' "$WS/ext/libminor/CHANGELOG.md"; then
 fi
 [ "$(grep -c '^## \[1\.3\.0\]' "$WS/ext/libminor/CHANGELOG.md")" -eq 1 ]
 sh "$ROOT/scripts/release-preflight.sh" --changelog-file "$WS/ext/libminor/CHANGELOG.md" >/dev/null
-[ "$(git -C "$WS/ext/libminor" describe --tags --exact-match HEAD)" = "v1.3.0" ]
 
 # libminor_pre: pre-written ## [1.3.0] must be preserved verbatim with zero duplication
 grep -q 'Hand-curated `api_v2()`' "$WS/ext/libminor_pre/CHANGELOG.md"
 [ "$(grep -c '^## \[1\.3\.0\]' "$WS/ext/libminor_pre/CHANGELOG.md")" -eq 1 ]
 sh "$ROOT/scripts/release-preflight.sh" --changelog-file "$WS/ext/libminor_pre/CHANGELOG.md" >/dev/null
-[ "$(git -C "$WS/ext/libminor_pre" describe --tags --exact-match HEAD)" = "v1.3.0" ]
-echo "PASS: release-wave.sh bump --apply promotes [Unreleased], preserves pre-written versions, updates .pc/package.json/npm-include, and tags cleanly"
+echo "PASS: release-wave.sh bump --apply commits cleanly, promotes [Unreleased], preserves pre-written versions, updates .pc/package.json/npm-include, and tags release commit"
+
+# Push waves and verify annotated tags peel cleanly so plan/push become idempotent no-ops
+RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" push --wave 0 --apply --no-wait --no-gh >/dev/null
+RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" push --wave 1 --apply --no-wait --no-gh >/dev/null
+post_plan=$(RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" plan --porcelain)
+if [ -n "$post_plan" ]; then
+	echo "FAIL: expected empty plan after pushing annotated tags, got: $post_plan" >&2
+	exit 1
+fi
+push_noop=$(RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" push --wave 1 --no-wait --no-gh)
+if printf '%s\n' "$push_noop" | grep -q 'would push'; then
+	echo "FAIL: annotated tag push was not idempotent: $push_noop" >&2
+	exit 1
+fi
+echo "PASS: annotated tag push + remote_tag_commit peeling are idempotent"
 
 echo "run-test-release-tools: ALL PASS"
