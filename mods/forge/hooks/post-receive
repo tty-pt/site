@@ -1,0 +1,142 @@
+#!/bin/sh
+# mods/forge/hooks/post-receive — Bare-repo post-receive hook for tty.pt forge.
+#
+# Responsibilities (zero CI, zero build execution):
+#   1. Reads $GIT_DIR/ttypt-meta (key=value).
+#   2. If private != 1 and software_id is set:
+#      - Extracts README.md, docs/*.md, and man/* from default_branch (or HEAD)
+#        into a staging directory.
+#      - Runs a fail-closed leak gate (default key/PAT regex + optional
+#        TTYPT_LEAK_REGEX or /etc/ttypt/leak-regex).
+#      - Atomically syncs staged docs into ${TTYPT_SOFTWARE_DIR:-var/software}/<software_id>/
+#        with 0755 dirs / 0644 files (never leaves 0600 temp files).
+#   3. If private != 1 and mirror_url is set (and TTYPT_DISABLE_MIRROR != 1):
+#      - Runs a best-effort one-way push mirror of heads & tags.
+#   4. Never syncs docs and never mirrors private repositories.
+set -eu
+
+umask 022
+
+GIT_DIR="${GIT_DIR:-$(pwd)}"
+META="$GIT_DIR/ttypt-meta"
+
+# Drain ref updates from stdin (standard post-receive protocol).
+cat >/dev/null
+
+[ -f "$META" ] || exit 0
+
+meta_get() {
+	awk -F= -v k="$1" '
+		/^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
+		$1 == k {
+			sub(/^[^=]*=/, "")
+			gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+			print
+			exit
+		}
+	' "$META"
+}
+
+is_private="$(meta_get private || true)"
+software_id="$(meta_get software_id || true)"
+mirror_url="$(meta_get mirror_url || true)"
+default_branch="$(meta_get default_branch || true)"
+
+# Fail-closed: only private=0 is public.
+if [ "$is_private" != "0" ]; then
+	exit 0
+fi
+
+# ── 1. Software documentation sync (public repos with software_id) ──
+if [ -n "$software_id" ]; then
+	case "$software_id" in
+		*[!A-Za-z0-9._-]*|.*|*/*)
+			echo "post-receive: invalid software_id '$software_id', skipping doc sync" >&2
+			exit 0
+			;;
+	esac
+
+	rev="HEAD"
+	if [ -n "$default_branch" ] && git --git-dir="$GIT_DIR" rev-parse --verify "refs/heads/$default_branch" >/dev/null 2>&1; then
+		rev="refs/heads/$default_branch"
+	fi
+
+	if git --git-dir="$GIT_DIR" rev-parse --verify "$rev" >/dev/null 2>&1; then
+		soft_root="${TTYPT_SOFTWARE_DIR:-var/software}"
+		dest="$soft_root/$software_id"
+		stage="$(mktemp -d "${TMPDIR:-/tmp}/ttypt-doc-sync.XXXXXX")"
+		trap 'rm -rf "$stage"' EXIT
+
+		synced=0
+
+		if git --git-dir="$GIT_DIR" cat-file -e "$rev:README.md" 2>/dev/null; then
+			git --git-dir="$GIT_DIR" show "$rev:README.md" > "$stage/README.md"
+			chmod 0644 "$stage/README.md"
+			synced=1
+		fi
+
+		git --git-dir="$GIT_DIR" ls-tree -r --name-only "$rev" -- docs man 2>/dev/null | \
+		while IFS= read -r rel; do
+			case "$rel" in
+				docs/*.md|docs/*/*.md|man/*)
+					case "$rel" in
+						*../*|/*) continue ;;
+					esac
+					mkdir -p "$stage/$(dirname "$rel")"
+					git --git-dir="$GIT_DIR" show "$rev:$rel" > "$stage/$rel"
+					chmod 0644 "$stage/$rel"
+					;;
+			esac
+		done
+
+		if [ -d "$stage/docs" ] || [ -d "$stage/man" ]; then
+			synced=1
+		fi
+
+		if [ "$synced" -eq 1 ]; then
+			# Build combined leak-gate regex: built-in secret hygiene + optional site policy
+			leak_re='BEGIN (RSA|OPENSSH|EC|DSA|PGP|PRIVATE) PRIVATE? KEY|tty_pat_[0-9a-f]{32}'
+			if [ -n "${TTYPT_LEAK_REGEX:-}" ]; then
+				leak_re="${leak_re}|${TTYPT_LEAK_REGEX}"
+			elif [ -r /etc/ttypt/leak-regex ]; then
+				extra_re="$(grep -v '^[[:space:]]*#' /etc/ttypt/leak-regex | grep -v '^[[:space:]]*$' | paste -sd '|' - || true)"
+				[ -n "$extra_re" ] && leak_re="${leak_re}|${extra_re}"
+			fi
+
+			if grep -REn "$leak_re" "$stage" >/dev/null 2>&1; then
+				echo "post-receive: LEAK GATE BLOCKED doc sync for $software_id" >&2
+				rm -rf "$stage"
+				trap - EXIT
+				exit 0
+			fi
+
+			mkdir -p "$dest"
+			chmod 0755 "$dest"
+			if [ -f "$stage/README.md" ]; then
+				cp "$stage/README.md" "$dest/README.md"
+				chmod 0644 "$dest/README.md"
+			fi
+			for sub in docs man; do
+				if [ -d "$stage/$sub" ]; then
+					rm -rf "$dest/$sub"
+					cp -R "$stage/$sub" "$dest/$sub"
+					find "$dest/$sub" -type d -exec chmod 0755 {} +
+					find "$dest/$sub" -type f -exec chmod 0644 {} +
+				fi
+			done
+		fi
+
+		rm -rf "$stage"
+		trap - EXIT
+	fi
+fi
+
+# ── 2. Optional one-way public mirror (e.g., GitHub read-only mirror) ──
+if [ -n "$mirror_url" ] && [ "${TTYPT_DISABLE_MIRROR:-0}" != "1" ]; then
+	git --git-dir="$GIT_DIR" push --prune "$mirror_url" \
+		'refs/heads/*:refs/heads/*' \
+		'refs/tags/*:refs/tags/*' >/dev/null 2>&1 || \
+		echo "post-receive: warning: mirror push to $mirror_url failed" >&2
+fi
+
+exit 0

@@ -1,0 +1,64 @@
+#include "site_cx.h"
+#include "../auth_cred.h"
+#include <stdio.h>
+
+bud_node *
+auth_render_keys(const char *user, const char *csrf,
+                 const auth_ssh_key_t *keys, size_t key_count,
+                 const char *error, const char *notice)
+{
+	bud_node *list = bud_element("ul");
+	bud_set_attr(list, "class", "auth-cred-list");
+
+	for (size_t i = 0; i < key_count; i++) {
+		const auth_ssh_key_t *k = &keys[i];
+		bud_node *item = (
+			<li class="auth-cred-item">
+				<div class="auth-cred-meta">
+					<strong>{k->label}</strong>
+					<code>{k->key_type}</code>
+					<code>{k->fingerprint}</code>
+				</div>
+				<form action="/auth/keys/delete" method="POST" class="inline-form">
+					<input type="hidden" name="csrf_token" value={csrf} />
+					<input type="hidden" name="id" value={k->id} />
+					<button type="submit">{ui_t("Remove")}</button>
+				</form>
+			</li>
+		);
+		bud_append(list, item);
+	}
+
+	bud_node *frag = (
+		<>
+			<nav class="auth-subnav">
+				<a href="/auth/keys"><strong>{ui_t("SSH Keys")}</strong></a>
+				{" · "}
+				<a href="/auth/tokens">{ui_t("Access Tokens")}</a>
+			</nav>
+			{if (error && error[0]) <p class="error">{error}</p>}
+			{if (notice && notice[0]) <p class="notice">{notice}</p>}
+			<form action="/auth/keys/add" method="POST" class="auth-form flex flex-col gap-4">
+				<input type="hidden" name="csrf_token" value={csrf} />
+				<label>
+					{ui_t("Label:")}
+					<input name="label" placeholder="Laptop Ed25519" maxlength="63" />
+				</label>
+				<label>
+					{ui_t("Public SSH key:")}
+					<textarea required name="pubkey" rows="3" placeholder="ssh-ed25519 AAAA..."></textarea>
+				</label>
+				<button type="submit">{ui_t("Add SSH key")}</button>
+			</form>
+			<h3>{ui_t("Registered keys")}</h3>
+			{if (key_count == 0) <p>{ui_t("No SSH keys registered yet.")}</p>}
+			{if (key_count > 0) list}
+		</>
+	);
+
+	if (key_count == 0)
+		bud_free(list);
+
+	return site_ui_form_page(
+		user, ui_t("SSH Keys"), "/auth/keys", "\xf0\x9f\x94\x90", NULL, NULL, frag);
+}

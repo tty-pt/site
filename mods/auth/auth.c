@@ -21,6 +21,7 @@
 #include "../mpfd/mpfd.h"
 #include "../source/source.h"
 #include "auth-types.h"
+#include "auth_cred.h"
 #include "auth-oauth-hook.h"
 #include "auth-read-hook.h"
 #include "dict.h"
@@ -30,6 +31,13 @@ bud_node *auth_render_register(const char *user, const char *ret, const char *er
 bud_node *auth_render_status(const char *user, const char *title, const char *path,
                              const char *icon, const char *msg, int is_error,
                              const char *cta_href, const char *cta_label);
+bud_node *auth_render_keys(const char *user, const char *csrf,
+                           const auth_ssh_key_t *keys, size_t key_count,
+                           const char *error, const char *notice);
+bud_node *auth_render_tokens(const char *user, const char *csrf,
+                             const auth_pat_t *pats, size_t pat_count,
+                             const char *new_token,
+                             const char *error, const char *notice);
 
 /* ------------------------------------------------------------------ */
 /* CSRF helpers                                                         */
@@ -1564,6 +1572,215 @@ static int register_get_handler(int fd, char *body)
 	return 0;
 }
 
+static const char *auth_cred_root(void)
+{
+	const char *env = getenv("TTYPT_AUTH_DIR");
+	return (env && env[0]) ? env : "var/auth";
+}
+
+static int auth_render_keys_page(int fd, uint16_t status, const char *user,
+                                 const char *error, const char *notice)
+{
+	char csrf[33] = { 0 };
+	auth_ssh_key_t keys[64];
+	int nkeys;
+
+	if (csrf_set_cookie(fd, csrf, sizeof(csrf)) != 0) {
+		axil_respond_plain(fd, 500, "Failed to initialize CSRF token");
+		return 1;
+	}
+	nkeys = auth_ssh_key_list(auth_cred_root(), user, keys, 64);
+	if (nkeys < 0)
+		nkeys = 0;
+
+	axil_header_set(fd, "Cache-Control", "no-store");
+	site_ui_set_locale(i18n_resolve_locale(fd));
+	bud_node *layout = auth_render_keys(
+	        user, csrf, keys, (size_t)nkeys, error, notice);
+	auth_send_html(fd, status, "SSH Keys", "/auth/keys",
+	               "\xf0\x9f\x94\x90", user, layout);
+	return 0;
+}
+
+static int auth_keys_get_handler(int fd, char *body)
+{
+	const char *user;
+	(void)body;
+	user = get_request_user(fd);
+	if (!user || !user[0]) {
+		axil_header_set(fd, "Location", "/auth/login?ret=%2Fauth%2Fkeys");
+		axil_respond(fd, 303, "");
+		return 0;
+	}
+	return auth_render_keys_page(fd, 200, user, NULL, NULL);
+}
+
+static int auth_keys_add_handler(int fd, char *body)
+{
+	const char *user = get_request_user(fd);
+	char csrf[64] = { 0 };
+	char label[AUTH_CRED_MAX_LABEL] = { 0 };
+	char pubkey[1024] = { 0 };
+	int rc;
+
+	if (!user || !user[0]) {
+		axil_respond_plain(fd, 401, "Login required");
+		return 1;
+	}
+	if (!body)
+		body = "";
+	axil_query_parse(body);
+	axil_query_param("csrf_token", csrf, sizeof(csrf));
+	axil_query_param("label", label, sizeof(label));
+	axil_query_param("pubkey", pubkey, sizeof(pubkey));
+
+	if (csrf_validate(fd, csrf) != 0)
+		return auth_render_keys_page(fd, 403, user, "Invalid CSRF token", NULL);
+
+	rc = auth_ssh_key_add(auth_cred_root(), user, label, pubkey, NULL);
+	if (rc == -2)
+		return auth_render_keys_page(fd, 409, user, "SSH key already registered", NULL);
+	if (rc != 0)
+		return auth_render_keys_page(fd, 400, user, "Invalid SSH public key", NULL);
+
+	axil_header_set(fd, "Location", "/auth/keys");
+	axil_respond(fd, 303, "");
+	return 0;
+}
+
+static int auth_keys_delete_handler(int fd, char *body)
+{
+	const char *user = get_request_user(fd);
+	char csrf[64] = { 0 };
+	char id[AUTH_CRED_MAX_ID] = { 0 };
+
+	if (!user || !user[0]) {
+		axil_respond_plain(fd, 401, "Login required");
+		return 1;
+	}
+	if (!body)
+		body = "";
+	axil_query_parse(body);
+	axil_query_param("csrf_token", csrf, sizeof(csrf));
+	axil_query_param("id", id, sizeof(id));
+
+	if (csrf_validate(fd, csrf) != 0)
+		return auth_render_keys_page(fd, 403, user, "Invalid CSRF token", NULL);
+	if (auth_ssh_key_del(auth_cred_root(), user, id) != 0)
+		return auth_render_keys_page(fd, 404, user, "SSH key not found", NULL);
+
+	axil_header_set(fd, "Location", "/auth/keys");
+	axil_respond(fd, 303, "");
+	return 0;
+}
+
+static int auth_render_tokens_page(int fd, uint16_t status, const char *user,
+                                   const char *new_token,
+                                   const char *error, const char *notice)
+{
+	char csrf[33] = { 0 };
+	auth_pat_t pats[64];
+	int npats;
+
+	if (csrf_set_cookie(fd, csrf, sizeof(csrf)) != 0) {
+		axil_respond_plain(fd, 500, "Failed to initialize CSRF token");
+		return 1;
+	}
+	npats = auth_pat_list(auth_cred_root(), user, pats, 64);
+	if (npats < 0)
+		npats = 0;
+
+	axil_header_set(fd, "Cache-Control", "no-store");
+	site_ui_set_locale(i18n_resolve_locale(fd));
+	bud_node *layout = auth_render_tokens(
+	        user, csrf, pats, (size_t)npats, new_token, error, notice);
+	auth_send_html(fd, status, "Access Tokens", "/auth/tokens",
+	               "\xf0\x9f\x8e\xab", user, layout);
+	return 0;
+}
+
+static int auth_tokens_get_handler(int fd, char *body)
+{
+	const char *user;
+	(void)body;
+	user = get_request_user(fd);
+	if (!user || !user[0]) {
+		axil_header_set(fd, "Location", "/auth/login?ret=%2Fauth%2Ftokens");
+		axil_respond(fd, 303, "");
+		return 0;
+	}
+	return auth_render_tokens_page(fd, 200, user, NULL, NULL, NULL);
+}
+
+static int auth_tokens_create_handler(int fd, char *body)
+{
+	const char *user = get_request_user(fd);
+	char csrf[64] = { 0 };
+	char label[AUTH_CRED_MAX_LABEL] = { 0 };
+	char s_read[8] = { 0 };
+	char s_write[8] = { 0 };
+	char plaintext[AUTH_CRED_PAT_RAW_MAX] = { 0 };
+	uint32_t scopes = 0;
+	int rc;
+
+	if (!user || !user[0]) {
+		axil_respond_plain(fd, 401, "Login required");
+		return 1;
+	}
+	if (!body)
+		body = "";
+	axil_query_parse(body);
+	axil_query_param("csrf_token", csrf, sizeof(csrf));
+	axil_query_param("label", label, sizeof(label));
+	axil_query_param("scope_read", s_read, sizeof(s_read));
+	axil_query_param("scope_write", s_write, sizeof(s_write));
+
+	if (csrf_validate(fd, csrf) != 0)
+		return auth_render_tokens_page(fd, 403, user, NULL, "Invalid CSRF token", NULL);
+
+	if (s_read[0] == '1')
+		scopes |= AUTH_SCOPE_GIT_READ;
+	if (s_write[0] == '1')
+		scopes |= AUTH_SCOPE_GIT_READ | AUTH_SCOPE_GIT_WRITE;
+	if (scopes == 0)
+		return auth_render_tokens_page(fd, 400, user, NULL, "Select at least one scope", NULL);
+
+	rc = auth_pat_create(auth_cred_root(), user, label, scopes, 0,
+	                     plaintext, sizeof(plaintext), NULL);
+	if (rc != 0)
+		return auth_render_tokens_page(fd, 500, user, NULL, "Failed to create token", NULL);
+
+	rc = auth_render_tokens_page(fd, 201, user, plaintext, NULL, NULL);
+	auth_cred_wipe(plaintext, sizeof(plaintext));
+	return rc;
+}
+
+static int auth_tokens_revoke_handler(int fd, char *body)
+{
+	const char *user = get_request_user(fd);
+	char csrf[64] = { 0 };
+	char id[AUTH_CRED_MAX_ID] = { 0 };
+
+	if (!user || !user[0]) {
+		axil_respond_plain(fd, 401, "Login required");
+		return 1;
+	}
+	if (!body)
+		body = "";
+	axil_query_parse(body);
+	axil_query_param("csrf_token", csrf, sizeof(csrf));
+	axil_query_param("id", id, sizeof(id));
+
+	if (csrf_validate(fd, csrf) != 0)
+		return auth_render_tokens_page(fd, 403, user, NULL, "Invalid CSRF token", NULL);
+	if (auth_pat_revoke(auth_cred_root(), user, id) != 0)
+		return auth_render_tokens_page(fd, 404, user, NULL, "Token not found", NULL);
+
+	axil_header_set(fd, "Location", "/auth/tokens");
+	axil_respond(fd, 303, "");
+	return 0;
+}
+
 void xy_install(void)
 {
 	/* removed xy_load("./mods/index/index") to break auth↔index cycle; auth
@@ -1577,6 +1794,12 @@ void xy_install(void)
 	axil_register_handler("GET:/api/csrf", csrf_endpoint_handler);
 	axil_register_handler("GET:/auth/login", login_get_handler);
 	axil_register_handler("GET:/auth/register", register_get_handler);
+	axil_register_handler("GET:/auth/keys", auth_keys_get_handler);
+	axil_register_handler("POST:/auth/keys/add", auth_keys_add_handler);
+	axil_register_handler("POST:/auth/keys/delete", auth_keys_delete_handler);
+	axil_register_handler("GET:/auth/tokens", auth_tokens_get_handler);
+	axil_register_handler("POST:/auth/tokens/create", auth_tokens_create_handler);
+	axil_register_handler("POST:/auth/tokens/revoke", auth_tokens_revoke_handler);
 	axil_register_handler("GET:/auth/oauth/authorize", oauth_authorize_handler);
 	axil_register_handler("GET:/auth/oauth/continue", oauth_continue_handler);
 	axil_register_handler("POST:/auth/oauth/token", oauth_token_handler);

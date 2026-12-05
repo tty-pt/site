@@ -121,4 +121,183 @@ if [ -z "$(git -C "$WS/remotes/libbeta.git" tag -l v1.0.0)" ]; then
 fi
 echo "PASS: release-wave.sh advance pushed wave 1 after wave 0 green"
 
+# --- 3. release-wave.sh plan & bump classification tests ---
+mk_semver_repo() {
+	name="$1"
+	ver="$2"
+	git init --bare -q "$WS/remotes/$name.git"
+	mkdir -p "$WS/ext/$name/include" "$WS/ext/$name/src" "$WS/ext/$name/npm/include"
+	git -C "$WS/ext/$name" init -q -b main
+	git -C "$WS/ext/$name" config user.name test
+	git -C "$WS/ext/$name" config user.email test@example.com
+	git -C "$WS/ext/$name" remote add origin "$WS/remotes/$name.git"
+	printf 'Name: %s\nVersion: %s\n' "$name" "$ver" > "$WS/ext/$name/$name.pc"
+	cp "$WS/ext/$name/$name.pc" "$WS/ext/$name/npm/$name.pc"
+	printf '{\n  "name": "@test/%s",\n  "version": "%s"\n}\n' "$name" "$ver" > "$WS/ext/$name/npm/package.json"
+	printf 'int api_v1(void);\n' > "$WS/ext/$name/include/api.h"
+	cp "$WS/ext/$name/include/api.h" "$WS/ext/$name/npm/include/api.h"
+	printf 'int api_v1(void) { return 1; }\n' > "$WS/ext/$name/src/api.c"
+	printf '## [%s] - 2026-12-01\n\n- init\n' "$ver" > "$WS/ext/$name/CHANGELOG.md"
+	printf '# %s\n' "$name" > "$WS/ext/$name/README.md"
+	git -C "$WS/ext/$name" add -A
+	git -C "$WS/ext/$name" commit -q -m "init $name v$ver"
+	git -C "$WS/ext/$name" tag -a "v$ver" -m "Release v$ver"
+	git -C "$WS/ext/$name" push -q -u origin main "v$ver"
+}
+
+mk_semver_repo libdoc   1.2.0
+mk_semver_repo libpatch 1.2.0
+mk_semver_repo libminor 1.2.0
+
+# libdoc: docs-only change
+printf '\nmore docs\n' >> "$WS/ext/libdoc/README.md"
+git -C "$WS/ext/libdoc" commit -q -am "docs: update README"
+
+# libpatch: src-only change -> patch v1.2.1
+printf 'int helper(void) { return 2; }\n' >> "$WS/ext/libpatch/src/api.c"
+git -C "$WS/ext/libpatch" commit -q -am "fix: add internal helper"
+
+# libminor: include/* change -> minor v1.3.0
+printf 'int api_v2(void);\n' >> "$WS/ext/libminor/include/api.h"
+git -C "$WS/ext/libminor" commit -q -am "feat: export api_v2"
+
+cat > "$WS/scripts/release-dag-plan.tsv" <<'EOF'
+0	libdoc	ext/libdoc	pc,npm,changelog
+0	libpatch	ext/libpatch	pc,npm,changelog
+1	libminor	ext/libminor	pc,npm,changelog
+EOF
+
+plan_out=$(RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" plan --porcelain)
+if printf '%s\n' "$plan_out" | grep -q '^0	libdoc	'; then
+	echo "FAIL: docs-only repo libdoc appeared in porcelain release plan" >&2
+	exit 1
+fi
+printf '%s\n' "$plan_out" | grep -q '^0	libpatch	ext/libpatch	needs-bump	v1.2.0	v1.2.1	' || {
+	echo "FAIL: expected libpatch needs-bump v1.2.0 -> v1.2.1, got: $plan_out" >&2
+	exit 1
+}
+printf '%s\n' "$plan_out" | grep -q '^1	libminor	ext/libminor	needs-bump	v1.2.0	v1.3.0	' || {
+	echo "FAIL: expected libminor needs-bump v1.2.0 -> v1.3.0, got: $plan_out" >&2
+	exit 1
+}
+echo "PASS: release-wave.sh plan classifies docs-only, patch, and minor accurately"
+
+# Dry-run bump with --allow-undocumented-api must NOT create tags or commits
+RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" bump --allow-undocumented-api >/dev/null 2>&1
+if [ -n "$(git -C "$WS/ext/libpatch" tag -l v1.2.1)" ]; then
+	echo "FAIL: bump dry-run created tag v1.2.1!" >&2
+	exit 1
+fi
+echo "PASS: release-wave.sh bump dry-run leaves repos untouched"
+
+# Dirty repo must fail closed with exit 3 unless --allow-dirty
+echo "dirty" >> "$WS/ext/libdoc/README.md"
+set +e
+RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" plan --allow-undocumented-api >/dev/null 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 3 ]; then
+	echo "FAIL: dirty repo returned exit $rc (expected 3)" >&2
+	exit 1
+fi
+git -C "$WS/ext/libdoc" checkout -- README.md
+echo "PASS: release-wave.sh plan fails closed on dirty repo (exit 3)"
+
+# API change in libminor without README.md / CHANGELOG.md must fail closed (exit 4)
+# BEFORE mutating even Wave 0 libpatch!
+set +e
+doc_err=$(RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" check-docs 2>&1)
+rc=$?
+set -e
+if [ "$rc" -ne 4 ]; then
+	echo "FAIL: check-docs on undocumented API change returned exit $rc (expected 4)" >&2
+	exit 1
+fi
+printf '%s\n' "$doc_err" | grep -q 'README.md, CHANGELOG.md' || {
+	echo "FAIL: check-docs diagnostic missing README.md, CHANGELOG.md: $doc_err" >&2
+	exit 1
+}
+set +e
+RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" bump --apply >/dev/null 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 4 ]; then
+	echo "FAIL: bump --apply on undocumented API change returned exit $rc (expected 4)" >&2
+	exit 1
+fi
+if [ -n "$(git -C "$WS/ext/libpatch" tag -l v1.2.1)" ] || [ -n "$(git -C "$WS/ext/libminor" tag -l v1.3.0)" ]; then
+	echo "FAIL: bump --apply mutated repos despite exit-4 API-doc failure!" >&2
+	exit 1
+fi
+echo "PASS: undocumented API change fails closed (exit 4) before mutating any repo"
+
+# Bypass flag --allow-undocumented-api must succeed on check-docs
+RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" check-docs --allow-undocumented-api >/dev/null 2>&1
+echo "PASS: --allow-undocumented-api explicitly bypasses API-doc gate"
+
+# Update libminor README.md + CHANGELOG.md (## [Unreleased]) and add libminor_pre (pre-written ## [1.3.0])
+printf '\n## API\n- `api_v2()` added.\n' >> "$WS/ext/libminor/README.md"
+cat > "$WS/ext/libminor/CHANGELOG.md" <<'EOF'
+# Changelog
+
+## [Unreleased]
+
+### Added
+- Exported `api_v2()` in `include/api.h`.
+
+## [1.2.0] - 2026-12-01
+
+- init
+EOF
+git -C "$WS/ext/libminor" commit -q -am "docs: document api_v2 in README and CHANGELOG"
+
+mk_semver_repo libminor_pre 1.2.0
+printf 'int api_v2(void);\n' >> "$WS/ext/libminor_pre/include/api.h"
+printf '\n## API\n- `api_v2()` added.\n' >> "$WS/ext/libminor_pre/README.md"
+cat > "$WS/ext/libminor_pre/CHANGELOG.md" <<'EOF'
+# Changelog
+
+## [1.3.0] - 2026-12-05
+
+### Added
+- Hand-curated `api_v2()` documentation.
+
+## [1.2.0] - 2026-12-01
+
+- init
+EOF
+git -C "$WS/ext/libminor_pre" commit -q -am "feat: export api_v2 with docs"
+printf '1\tlibminor_pre\text/libminor_pre\tpc,npm,changelog\n' >> "$WS/scripts/release-dag-plan.tsv"
+
+# Now check-docs and live bump --apply must pass cleanly
+RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" check-docs >/dev/null
+RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" bump --apply >/dev/null
+
+grep -q '^Version: 1.2.1$' "$WS/ext/libpatch/libpatch.pc"
+grep -q '^Version: 1.2.1$' "$WS/ext/libpatch/npm/libpatch.pc"
+grep -q '"version": "1.2.1"' "$WS/ext/libpatch/npm/package.json"
+grep -q '^## \[1.2.1\]' "$WS/ext/libpatch/CHANGELOG.md"
+sh "$ROOT/scripts/release-preflight.sh" --changelog-file "$WS/ext/libpatch/CHANGELOG.md" >/dev/null
+[ "$(git -C "$WS/ext/libpatch" describe --tags --exact-match HEAD)" = "v1.2.1" ]
+
+# libminor: ## [Unreleased] must be promoted to ## [1.3.0] preserving curated notes without duplication
+grep -q '^Version: 1.3.0$' "$WS/ext/libminor/libminor.pc"
+grep -q '"version": "1.3.0"' "$WS/ext/libminor/npm/package.json"
+cmp -s "$WS/ext/libminor/include/api.h" "$WS/ext/libminor/npm/include/api.h"
+grep -q 'Exported `api_v2()`' "$WS/ext/libminor/CHANGELOG.md"
+if grep -qi '\[unreleased\]' "$WS/ext/libminor/CHANGELOG.md"; then
+	echo "FAIL: [Unreleased] was not promoted in libminor/CHANGELOG.md" >&2
+	exit 1
+fi
+[ "$(grep -c '^## \[1\.3\.0\]' "$WS/ext/libminor/CHANGELOG.md")" -eq 1 ]
+sh "$ROOT/scripts/release-preflight.sh" --changelog-file "$WS/ext/libminor/CHANGELOG.md" >/dev/null
+[ "$(git -C "$WS/ext/libminor" describe --tags --exact-match HEAD)" = "v1.3.0" ]
+
+# libminor_pre: pre-written ## [1.3.0] must be preserved verbatim with zero duplication
+grep -q 'Hand-curated `api_v2()`' "$WS/ext/libminor_pre/CHANGELOG.md"
+[ "$(grep -c '^## \[1\.3\.0\]' "$WS/ext/libminor_pre/CHANGELOG.md")" -eq 1 ]
+sh "$ROOT/scripts/release-preflight.sh" --changelog-file "$WS/ext/libminor_pre/CHANGELOG.md" >/dev/null
+[ "$(git -C "$WS/ext/libminor_pre" describe --tags --exact-match HEAD)" = "v1.3.0" ]
+echo "PASS: release-wave.sh bump --apply promotes [Unreleased], preserves pre-written versions, updates .pc/package.json/npm-include, and tags cleanly"
+
 echo "run-test-release-tools: ALL PASS"

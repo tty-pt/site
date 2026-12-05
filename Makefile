@@ -627,6 +627,30 @@ deploy-wasm: clients
 	    $(DEPLOY_HOST):$(DEPLOY_PATH)/
 	scp -r htdocs/snippets/ $(DEPLOY_HOST):$(DEPLOY_PATH)/
 
+# End-to-end production deploy: detect subrepo release diffs -> gated release wave ->
+# refresh prebuilt bundle & platform slices -> single-doas remote runtime & lease server cutover.
+# Use `make deploy-plan` (or `make deploy DRY_RUN=1`) for a read-only preview.
+DEPLOY_PREFIX ?= $(HOME)/.local
+
+deploy:
+	@if [ "$(BUSINESS)" = "1" ] && [ -f .business/scripts/deploy-tty-pt.sh ]; then \
+		extra=""; \
+		if [ "$(DRY_RUN)" = "1" ]; then extra="--dry-run"; fi; \
+		PREFIX="$(DEPLOY_PREFIX)" sh .business/scripts/deploy-tty-pt.sh --host "$(DEPLOY_HOST)" $$extra $(DEPLOY_ARGS); \
+	else \
+		if [ "$(DRY_RUN)" = "1" ]; then \
+			sh scripts/release-wave.sh plan; \
+		else \
+			sh scripts/release-wave.sh bump --apply && \
+			sh scripts/release-preflight.sh --no-business && \
+			sh scripts/release-wave.sh advance --from 0 --to 12 --apply && \
+			$(MAKE) deploy-wasm DEPLOY_HOST="$(DEPLOY_HOST)"; \
+		fi; \
+	fi
+
+deploy-plan:
+	@$(MAKE) deploy DRY_RUN=1 BUSINESS="$(BUSINESS)" DEPLOY_HOST="$(DEPLOY_HOST)" DEPLOY_PREFIX="$(DEPLOY_PREFIX)" DEPLOY_ARGS="$(DEPLOY_ARGS)"
+
 # NeverDark Full Universe Orchestration
 ND_PORT ?= 8080
 ND_PLANETS ?= 1
@@ -670,4 +694,4 @@ plant-art:
 		cp -f -R external/nd-plant/art/plant/. htdocs/nd/art/plant/
 	$(Q)rm -f $(PLANT_ICON_BAKER)
 
-.PHONY: all business mods clients site-wasm _site_wasm_skip nd-native lamina-lib run dev clean distclean format lint test unit-c-tests unit-tests standalone-unit-tests pages-test integration-tests e2e-tests hyle-tests test-data-dirs build-capture test-capture test-single-capture debug-logs debug-clean deploy-wasm $(LIB_STD_TARGETS) $(LIB_AXIL_TARGETS) hyle-source hyle-bud axil-hyle qsys-lib noise-lib chunk-lib transp-lib pi-mm-zip nd-libs install install-libs install-jail print-prefix boundary-check check-makefiles doctor compile_commands.json new-mod test-mod test-fast test-integration test-wasm test-graphics test-nd-harvest test-seven-regression test-e2e restart npm-build-all npm-test-all stage-assets assets-sync seed-universe test-universe run-universe run-sector32 plant-art
+.PHONY: all business mods clients site-wasm _site_wasm_skip nd-native lamina-lib run dev clean distclean format lint test unit-c-tests unit-tests standalone-unit-tests pages-test integration-tests e2e-tests hyle-tests test-data-dirs build-capture test-capture test-single-capture debug-logs debug-clean deploy deploy-plan deploy-wasm $(LIB_STD_TARGETS) $(LIB_AXIL_TARGETS) hyle-source hyle-bud axil-hyle qsys-lib noise-lib chunk-lib transp-lib pi-mm-zip nd-libs install install-libs install-jail print-prefix boundary-check check-makefiles doctor compile_commands.json new-mod test-mod test-fast test-integration test-wasm test-graphics test-nd-harvest test-seven-regression test-e2e restart npm-build-all npm-test-all stage-assets assets-sync seed-universe test-universe run-universe run-sector32 plant-art

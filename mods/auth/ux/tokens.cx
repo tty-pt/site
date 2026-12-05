@@ -1,0 +1,80 @@
+#include "site_cx.h"
+#include "../auth_cred.h"
+#include <stdio.h>
+
+bud_node *
+auth_render_tokens(const char *user, const char *csrf,
+                   const auth_pat_t *pats, size_t pat_count,
+                   const char *new_token,
+                   const char *error, const char *notice)
+{
+	bud_node *list = bud_element("ul");
+	bud_set_attr(list, "class", "auth-cred-list");
+
+	for (size_t i = 0; i < pat_count; i++) {
+		const auth_pat_t *p = &pats[i];
+		char scopes_buf[64];
+		auth_cred_format_scopes(p->scopes, scopes_buf, sizeof(scopes_buf));
+		const char *status_txt = p->revoked ? ui_t("revoked") : ui_t("active");
+
+		bud_node *item = (
+			<li class="auth-cred-item">
+				<div class="auth-cred-meta">
+					<strong>{p->label}</strong>
+					<code>{p->id}</code>
+					<span>{scopes_buf}</span>
+					<span>{status_txt}</span>
+				</div>
+				{if (!p->revoked)
+					<form action="/auth/tokens/revoke" method="POST" class="inline-form">
+						<input type="hidden" name="csrf_token" value={csrf} />
+						<input type="hidden" name="id" value={p->id} />
+						<button type="submit">{ui_t("Revoke")}</button>
+					</form>}
+			</li>
+		);
+		bud_append(list, item);
+	}
+
+	bud_node *frag = (
+		<>
+			<nav class="auth-subnav">
+				<a href="/auth/keys">{ui_t("SSH Keys")}</a>
+				{" · "}
+				<a href="/auth/tokens"><strong>{ui_t("Access Tokens")}</strong></a>
+			</nav>
+			{if (error && error[0]) <p class="error">{error}</p>}
+			{if (notice && notice[0]) <p class="notice">{notice}</p>}
+			{if (new_token && new_token[0])
+				<div class="notice">
+					<p>{ui_t("Copy this token now — it will not be shown again:")}</p>
+					<pre><code>{new_token}</code></pre>
+				</div>}
+			<form action="/auth/tokens/create" method="POST" class="auth-form flex flex-col gap-4">
+				<input type="hidden" name="csrf_token" value={csrf} />
+				<label>
+					{ui_t("Label:")}
+					<input required name="label" placeholder="Git CLI" maxlength="63" />
+				</label>
+				<label>
+					<input type="checkbox" name="scope_read" value="1" checked="checked" />
+					{" "}{ui_t("Git read (clone/fetch)")}
+				</label>
+				<label>
+					<input type="checkbox" name="scope_write" value="1" />
+					{" "}{ui_t("Git write (push)")}
+				</label>
+				<button type="submit">{ui_t("Create token")}</button>
+			</form>
+			<h3>{ui_t("Active & revoked tokens")}</h3>
+			{if (pat_count == 0) <p>{ui_t("No access tokens created yet.")}</p>}
+			{if (pat_count > 0) list}
+		</>
+	);
+
+	if (pat_count == 0)
+		bud_free(list);
+
+	return site_ui_form_page(
+		user, ui_t("Access Tokens"), "/auth/tokens", "\xf0\x9f\x8e\xab", NULL, NULL, frag);
+}
