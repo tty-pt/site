@@ -396,7 +396,7 @@ forge_serve_tree(int fd, const forge_repo_meta_t *meta, const char *repo_dir,
 		return axil_respond_plain(fd, 500, "OOM");
 	}
 
-	int ref_count = forge_git_refs(repo_dir, refs, FORGE_MAX_REFS);
+	int ref_count = forge_git_refs_fast(repo_dir, refs, FORGE_MAX_REFS);
 	if (ref_count < 0)
 		ref_count = 0;
 
@@ -414,34 +414,46 @@ forge_serve_tree(int fd, const forge_repo_meta_t *meta, const char *repo_dir,
 		}
 		(void)forge_git_log(repo_dir, ref, subpath, 1, 0, &latest, 1);
 
-		/* Render README.md if present in this directory */
-		char readme_rel[FORGE_MAX_PATH];
-		if (subpath && subpath[0])
-			snprintf(readme_rel, sizeof(readme_rel), "%s/README.md", subpath);
-		else
-			snprintf(readme_rel, sizeof(readme_rel), "README.md");
-
-		uint8_t *rm_bytes = NULL;
-		size_t rm_len = 0;
-		if (forge_git_blob(repo_dir, ref, readme_rel, &rm_bytes, &rm_len,
-		                   256u * 1024u, NULL) == 0 && rm_bytes)
-		{
-			if (!forge_hl_is_binary(rm_bytes, rm_len)) {
-				char rurl[320], dbase[320], abase[320];
-				snprintf(rurl, sizeof(rurl), "/git/%s/%s", meta->org, meta->name);
-				snprintf(dbase, sizeof(dbase), "/git/%s/%s/blob/%s/", meta->org, meta->name, ref);
-				snprintf(abase, sizeof(abase), "/git/%s/%s/raw/%s/", meta->org, meta->name, ref);
-				md_render_opts_t opts = {
-					.readme_url = rurl,
-					.doc_base = dbase,
-					.asset_base = abase,
-					.cur_dir = "",
-					.repo_url = NULL,
-					.allow_img_prefix = NULL,
-				};
-				readme_html = markdown_to_html_opts((const char *)rm_bytes, &opts);
+		/* Only fetch README.md if the directory tree actually contains one */
+		int has_readme = 0;
+		for (int i = 0; i < entry_count; i++) {
+			if (strcmp(entries[i].type, "blob") == 0 &&
+			    strcmp(entries[i].name, "README.md") == 0)
+			{
+				has_readme = 1;
+				break;
 			}
-			free(rm_bytes);
+		}
+
+		if (has_readme) {
+			char readme_rel[FORGE_MAX_PATH];
+			if (subpath && subpath[0])
+				snprintf(readme_rel, sizeof(readme_rel), "%s/README.md", subpath);
+			else
+				snprintf(readme_rel, sizeof(readme_rel), "README.md");
+
+			uint8_t *rm_bytes = NULL;
+			size_t rm_len = 0;
+			if (forge_git_blob(repo_dir, ref, readme_rel, &rm_bytes, &rm_len,
+			                   256u * 1024u, NULL) == 0 && rm_bytes)
+			{
+				if (!forge_hl_is_binary(rm_bytes, rm_len)) {
+					char rurl[320], dbase[320], abase[320];
+					snprintf(rurl, sizeof(rurl), "/git/%s/%s", meta->org, meta->name);
+					snprintf(dbase, sizeof(dbase), "/git/%s/%s/blob/%s/", meta->org, meta->name, ref);
+					snprintf(abase, sizeof(abase), "/git/%s/%s/raw/%s/", meta->org, meta->name, ref);
+					md_render_opts_t opts = {
+						.readme_url = rurl,
+						.doc_base = dbase,
+						.asset_base = abase,
+						.cur_dir = "",
+						.repo_url = NULL,
+						.allow_img_prefix = NULL,
+					};
+					readme_html = markdown_to_html_opts((const char *)rm_bytes, &opts);
+				}
+				free(rm_bytes);
+			}
 		}
 	} else if (subpath && subpath[0]) {
 		free(refs);

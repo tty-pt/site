@@ -8,5 +8,6 @@ clang -std=c99 -Wall -Wextra -Werror -O2 \
 	-o "$BIN" \
 	"$ROOT/tests/unit/test_forge_git.c" \
 	"$ROOT/mods/forge/forge_git.c" \
-	"$ROOT/mods/forge/forge_acl.c"
+	"$ROOT/mods/forge/forge_acl.c" \
+	-lz
 "$BIN"

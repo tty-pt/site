@@ -174,6 +174,70 @@ main(void)
 	free(tgz1);
 	free(tgz2);
 
+	/* 9. Annotated tag log (loose tag peeling via pure-C object reader) */
+	forge_commit_t tag_c;
+	assert(forge_git_log(rdir, "v1.0.0", NULL, 1, 0, &tag_c, 1) == 1);
+	assert(strcmp(tag_c.subject, "Initial commit") == 0);
+	assert(strcmp(tag_c.date, "2026-12-01") == 0);
+	assert(strcmp(tag_c.author, "Alice") == 0);
+
+	/* 10. Fast zero-fork ref listing (loose) */
+	forge_ref_t frefs[16];
+	int nfr = forge_git_refs_fast(rdir, frefs, 16);
+	assert(nfr == 2);
+	assert(frefs[0].is_tag == 0 && strcmp(frefs[0].name, "main") == 0);
+	assert(frefs[1].is_tag == 1 && strcmp(frefs[1].name, "v1.0.0") == 0);
+
+	/* 11. Fully packed repo (git gc: pack-v2 .idx/.pack + packed-refs) */
+	snprintf(cmd, sizeof(cmd),
+	         "git --git-dir='%s' gc --aggressive --prune=now >/dev/null 2>&1",
+	         rdir);
+	run_sh(cmd);
+
+	/* Verify packed-refs + pack-v2 reader on freshly pushed commit + tag */
+	snprintf(cmd, sizeof(cmd),
+	         "printf 'int main(void) { return 99; }\\n' > '%s/work/src/main.c' && "
+	         "printf 'new file\\n' > '%s/work/EXTRA.txt' && "
+	         "git -C '%s/work' add . && "
+	         "GIT_AUTHOR_DATE='2026-12-05T08:00:00Z' GIT_COMMITTER_DATE='2026-12-05T08:00:00Z' "
+	         "git -C '%s/work' commit -m 'Return 99' >/dev/null && "
+	         "GIT_COMMITTER_DATE='2026-12-05T08:00:00Z' "
+	         "git -C '%s/work' tag -a v2.0.0 -m 'Second release' && "
+	         "git -C '%s/work' push -q origin main --tags && "
+	         "git --git-dir='%s' gc --prune=now >/dev/null 2>&1",
+	         root, root, root, root, root, root, rdir);
+	run_sh(cmd);
+
+	/* 12. Immediate cache invalidation after push + pack */
+	n_anon = forge_git_list_repos(git_root, NULL, NULL, repos, 8);
+	assert(n_anon == 1);
+	assert(strcmp(repos[0].head_subject, "Return 99") == 0);
+	assert(strcmp(repos[0].head_date, "2026-12-05") == 0);
+
+	ne = forge_git_tree(rdir, "main", NULL, entries, 16);
+	assert(ne == 3); /* src, EXTRA.txt, README.md */
+
+	assert(forge_git_blob(rdir, "main", "src/main.c", &blob, &blen, 4096, &trunc) == 0);
+	assert(strstr((const char *)blob, "return 99;") != NULL);
+	free(blob);
+
+	/* Second blob read hits content-addressed cache; verify truncation parity */
+	assert(forge_git_blob(rdir, "main", "src/main.c", &blob, &blen, 10, &trunc) == 0);
+	assert(trunc == 1 && blen == 10);
+	free(blob);
+
+	nr = forge_git_refs(rdir, refs, 16);
+	assert(nr == 3); /* main, v2.0.0, v1.0.0 */
+	nfr = forge_git_refs_fast(rdir, frefs, 16);
+	assert(nfr == 3);
+	assert(frefs[0].is_tag == 0 && strcmp(frefs[0].name, "main") == 0);
+	assert(frefs[1].is_tag == 1 && strcmp(frefs[1].name, "v2.0.0") == 0);
+
+	/* Verify packed tag peeling via pure-C pack-v2 reader */
+	assert(forge_git_log(rdir, "v2.0.0", NULL, 1, 0, &tag_c, 1) == 1);
+	assert(strcmp(tag_c.subject, "Return 99") == 0);
+	assert(strcmp(tag_c.date, "2026-12-05") == 0);
+
 	snprintf(cmd, sizeof(cmd), "rm -rf '%s'", root);
 	run_sh(cmd);
 
