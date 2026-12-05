@@ -107,9 +107,13 @@ pexp="/usr/local/libexec/forge-git-worker .*"
 rc_bg=YES
 rc_reload=NO
 
+rc_pre() {
+	install -d -m 0750 -o git -g git /var/www/var/forge
+	rm -f /var/www/var/forge/git.sock
+}
+
 rc_start() {
-	rc_exec "export TTYPT_SOFTWARE_DIR=/var/www/var/software; \
-		exec ${daemon} ${daemon_flags}"
+	rc_exec "TTYPT_SOFTWARE_DIR=/var/www/var/software ${daemon} ${daemon_flags} </dev/null >/dev/null 2>&1"
 }
 
 rc_cmd $1
