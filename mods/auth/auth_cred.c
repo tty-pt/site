@@ -1,4 +1,11 @@
 #define _POSIX_C_SOURCE 200809L
+#if defined(__OpenBSD__) || defined(__FreeBSD__)
+#define _BSD_SOURCE 1
+#elif defined(__NetBSD__)
+#define _NETBSD_SOURCE 1
+#elif defined(__APPLE__)
+#define _DARWIN_C_SOURCE 1
+#endif
 
 #include "auth_cred.h"
 
