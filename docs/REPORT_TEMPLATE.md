@@ -60,7 +60,7 @@ $ git diff --stat
 - [ ] No unrelated formatting changes
 
 ### 8. Skill Loaded
-- [ ] **torvalds-doctrine** skill read (`.pi/skills/torvalds-doctrine/SKILL.md`)
+- [ ] **torvalds-doctrine** skill read (`.agents/skills/torvalds-doctrine/SKILL.md`)
 - [ ] Other relevant skills: _______________
 
 ### 9. Verdict

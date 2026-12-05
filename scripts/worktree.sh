@@ -59,6 +59,14 @@ cmd_status() {
 		fi
 	done
 
+	if [ -e "$PRIMARY_ROOT/.business/.git" ]; then
+		biz_branch=$(git -C "$PRIMARY_ROOT/.business" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "detached")
+		biz_head=$(git -C "$PRIMARY_ROOT/.business" rev-parse --short HEAD 2>/dev/null || echo "unknown")
+		biz_dirty=$(git -C "$PRIMARY_ROOT/.business" status --porcelain --ignore-submodules=all 2>/dev/null | wc -l | tr -d ' ')
+		biz_sub_dirty=$(git -C "$PRIMARY_ROOT/.business" submodule status 2>/dev/null | grep -c '^+' || true)
+		printf "  • %-48s [%-16s @ %s] dirty_files=%s dirty_submodules=%s\n" "$PRIMARY_ROOT/.business (optional)" "$biz_branch" "$biz_head" "$biz_dirty" "$biz_sub_dirty"
+	fi
+
 	echo ""
 	echo "=== 2. Live Swarm Attention Leases (pi-mm, 15m TTL) ==="
 	LEASES_FILE="$PRIMARY_ROOT/.pi/cache/code-index/swarm-leases.json"
@@ -147,6 +155,26 @@ cmd_init() {
 				git -C "$primary_sub" -c protocol.allow=file worktree add --detach -f "$wt_sub" HEAD >/dev/null 2>&1; then
 				linked=$((linked + 1))
 			fi
+		fi
+
+		if [ "$sub_path" = ".business" ] && [ -e "$primary_sub/.git" ] && [ -e "$wt_sub/.git" ]; then
+			while read -r nline; do
+				n_sha=$(echo "$nline" | awk '{print $1}' | sed 's/^[+-U]//')
+				n_path=$(echo "$nline" | awk '{print $2}')
+				[ -z "$n_path" ] && continue
+				p_nested="$primary_sub/$n_path"
+				w_nested="$wt_sub/$n_path"
+				if [ -e "$p_nested/.git" ] && [ ! -e "$w_nested/.git" ]; then
+					rm -rf "$w_nested" 2>/dev/null || true
+					git -C "$p_nested" worktree prune --expire=now >/dev/null 2>&1 || true
+					if git -C "$p_nested" -c protocol.allow=file worktree add --detach -f "$w_nested" "$n_sha" >/dev/null 2>&1 || \
+						git -C "$p_nested" -c protocol.allow=file worktree add --detach -f "$w_nested" HEAD >/dev/null 2>&1; then
+						linked=$((linked + 1))
+					fi
+				fi
+			done <<NESTED_EOF
+$(git -C "$primary_sub" submodule status 2>/dev/null || true)
+NESTED_EOF
 		fi
 	done <<EOF
 $(git -C "$PRIMARY_ROOT" submodule status)
@@ -245,7 +273,7 @@ cmd_remove() {
 	echo "[worktree] Removing worktree $WT_PATH and pruning submodule worktrees..."
 	rm -rf "$WT_PATH"
 	git -C "$PRIMARY_ROOT" worktree prune --expire=now >/dev/null 2>&1 || true
-	git -C "$PRIMARY_ROOT" submodule foreach --quiet 'git worktree prune --expire=now >/dev/null 2>&1 || true' || true
+	git -C "$PRIMARY_ROOT" submodule foreach --recursive --quiet 'git worktree prune --expire=now >/dev/null 2>&1 || true' || true
 	echo "[worktree] Removed $WT_PATH cleanly."
 }
 
