@@ -89,16 +89,16 @@ On a 16-thread / 14 GiB Linux build host, 43 of the 52 public repositories build
 ### Phase 3 — Per-Repo Build Speedups (2–4× Additional Speedup)
 *Target: cut per-repo container & QEMU overhead.*
 
-- [ ] **3.1 Native x86_64 → aarch64 cross-compilation for `node-arm64` (`~/ci/bin/ttypt-pkg-build`)**
-  - Replace slow QEMU `--platform linux/arm64` container execution (~21s/repo) with native x86_64 cross-compilation (`aarch64-linux-gnu-gcc` + arm64 sysroot/headers + `patchelf`) → **~1–2s/repo**.
-  - Keep QEMU container as automatic fallback if cross-toolchain is absent.
-- [ ] **3.2 Persistent host package-manager caches for Docker builds (`~/ci/bin/ttypt-pkg-build`)**
-  - Mount `~/.cache/ttypt-ci/pkg-cache/{apt,apk,dnf,pacman}` (per-distro cache dirs, concurrency-safe or read-warmed per wave) so 43 container runs don't re-download distro metadata/packages repeatedly.
-  - Pre-warm/refresh distro caches once at the start of each wave after the previous wave's batch publish finishes.
-- [ ] **3.3 Host-native repo indexers where installed (`~/ci/bin/ttypt-pkg-publish`)**
-  - Prefer host `dpkg-scanpackages` / `apt-ftparchive` / `createrepo_c` when installed, falling back to Docker images cleanly.
+- [x] **3.1 Native x86_64 → aarch64 cross-compilation for `node-arm64` (`~/ci/docker/node-arm64-cross/Dockerfile`, `~/ci/scripts/build-node-addon.sh`, `~/ci/bin/ttypt-pkg-build`)**
+  - Replaced slow QEMU `--platform linux/arm64` container execution (~21–90s/repo) with native x86_64 cross-compilation (`ttypt/node-arm64-cross:local` using `aarch64-linux-gnu-gcc`, pre-baked multiarch `:arm64` dev libs, SHA-keyed `~/.cache/ttypt-ci/arm64-deps/` cache, `readelf -d` cross-bundle resolution, and `AArch64` ELF header verification) → **1s (`libstele`) / 4s (`libxylem`, warm)**, verified loading under real ARM64 Node.js.
+  - Kept QEMU `ttypt/node-arm64:local` container as automatic fallback on non-x86_64 hosts or with `TTYPT_NODE_ARM64_QEMU=1`.
+- [x] **3.2 Persistent host package-manager caches for Docker builds (`~/ci/bin/ttypt-pkg-build`, `~/ci/scripts/build-node-addon.sh`)**
+  - Added concurrency-safe seed + atomic write-back host caches under `~/.cache/ttypt-ci/` (`pkg-cache/{deb,apk,rpm,pacman,winget,deb-arm64}`, `headers/node-api-headers-1.9.0.tgz`, `arm64-deps/`), disabling with `TTYPT_NO_CACHE=1`.
+  - Upstream distro metadata (`apt` lists, Rocky/EPEL `yum` repodata, Arch `sync/*.db`) cached for 6h while `tty.pt` repo metadata is always refreshed live on every build with automatic self-healing fallback.
+- [x] **3.3 Host-native repo indexers where installed (`~/ci/bin/ttypt-pkg-publish`)**
+  - Prefers host `apt-ftparchive` (`deb`), `createrepo_c` (`rpm`), `apk` + `abuild-sign` (`apk`), and `repo-add` (`pacman`) when installed, falling back cleanly to Docker builder images.
 
-**Phase 3 Exit Criteria**: Single-repo full local build time drops from ~126s to <30–40s; full 6-platform `verify-node-addon.mjs` passes on cross-compiled `linux-arm64` prebuilds.
+**Phase 3 Exit Criteria**: Measured on `libxylem v1.9.5` (cold → warm): `deb` 31s → 4s, `apk` 33s → 11s, `rpm` 136s → 2s, `pacman` 33s → 4s, `node-arm64` 1s (`libstele`) / 4s (`libxylem`) verified executing in ARM64 Node.js; `test-standalone-ci.sh` green.
 
 ---
 
