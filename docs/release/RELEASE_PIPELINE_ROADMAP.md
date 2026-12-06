@@ -45,7 +45,8 @@ Even with Phases 1–3 landed, the full 52-repo Phase 4 re-release still took mo
 2. **Strict Separation of Compilation vs. Packaging vs. Signing**
    - **Compilation** runs **100% on one Linux host via `zig cc`** against a local per-target sysroot (`~/.cache/ttypt-sysroot/<target>/`). Wave `W+1` links directly against Wave `W` on local disk — never re-downloading Wave `W` over HTTPS.
    - **Packaging** runs **host-natively on Linux with zero Docker** (`dpkg-deb`, `nfpm`/`rpmbuild`, `tar`+`zstd`, `apk` tarball emitter, `zip`/`.msix`, OpenBSD `.tgz` emitter, Homebrew `.tar.gz`/`.rb`, `bark pack`, `npm pack`).
-   - **Real Target OS Boundary (Signing / Native Verification Only)**: Remote macOS or OpenBSD hosts **never compile C code**. At most, they perform thin final OS signing/notarization (e.g., Apple Developer ID `codesign`/`notarytool` where `rcodesign` cannot cover a workflow, or OpenBSD `signify`/`pkg_sign` if not signed locally). Production `tty.pt` serves static files and Git only — never compiler workloads.
+   - **Real Target OS Boundary (Signing / Native Shell Tail Only)**: Remote macOS or OpenBSD hosts **never compile C code**. At most, they perform thin final OS signing/notarization (e.g., Apple Developer ID `codesign`/`notarytool` where `rcodesign` cannot cover a workflow, OpenBSD `signify`/`pkg_sign` if not signed locally, or the thin 2-file iOS UIKit/Metal shell link + `xcodebuild -exportArchive` `.ipa` export). Production `tty.pt` serves static files and Git only — never compiler workloads.
+   - **Mobile App-as-Lib & Zero-Root Onboarding**: Getting Bark up and running is a single zero-root command (`bark doctor --setup`, with opt-in `--install-android-ndk` / `--install-android-sdk`). Android libraries (`android-lib`) and apps (`.apk`/`.aab`) build and sign **100% locally on Linux**. For iOS `.ipa` apps, ~98% of the application compiles as a static C library (`libbark_app_ios.a`) through the same `bark build` pipeline, leaving macOS with only the ~5s thin shell link and Apple Developer signing/export step.
 3. **Process-Safe Addon Isolation (Sibling-First `RPATH` + `prebuilds/<key>/deps/` Separation)**
    - Primary native files (`<stem>.node` + `lib<stem>.so`) stay in `prebuilds/<key>/`; transitive fallback copies live in `prebuilds/<key>/deps/`.
    - `DT_RPATH` searches `$ORIGIN` → sibling canonical `$ORIGIN/../../../<dep>/prebuilds/<key>` → `$ORIGIN/deps` fallback, guaranteeing single-instance global registries (`rec_axis_register()`, etc.) regardless of load order.
@@ -67,7 +68,8 @@ Across all 52 public repos, an audit of every `.ttypt-pkg.env` confirmed only **
 | `x86_64-windows-gnu` | Local Linux (`zig cc`) | `winget` (`.msix`/`.zip`), `node-win32-x64`, `bark-open` | Local Linux (zero Docker) | Local Linux (`osslsigncode`/`jsign`, Phase 8) |
 | `x86_64-openbsd` | Local Linux (`zig cc` + cached OpenBSD 7.8 sysroot) | OpenBSD `.tgz` | Local Linux (`+CONTENTS`/`+DESC`/`tar.gz`) | Local Linux (`signify`) or thin 2s `pkg_sign` pass |
 | `aarch64-macos` & `x86_64-macos` | Local Linux (`zig cc` Mach-O) | `brew` (`.tar.gz` + `.rb`), `node-darwin-{arm64,x64}` | Local Linux | Built-in `zig` ad-hoc (dev); `rcodesign` or thin macOS runner for Developer ID + notarization (Phase 8) |
-| `aarch64-linux-android` & `aarch64-ios` | Local Linux (`zig cc` / NDK) | `android-lib`, `ios-lib` | Local Linux | Thin macOS runner only if Xcode/App Store `xcframework` signing required |
+| `aarch64-android` & `x86_64-android` (API 24) | Local Linux (NDK r27c via `bark sysroot` / `bark build`, zero Docker) | `android-lib` (static `.tar.gz`), Android apps (`.apk`/`.aab` via `bark mobile android`) | Local Linux (zero Docker) | Local Linux (`apksigner` / release keystore) |
+| `aarch64-ios`, `aarch64-ios-sim`, `x86_64-ios-sim` | Local Linux (`zig cc` + cached Apple iOS SDK) or macOS fallback | `ios-lib` (slice `.tar.gz` + universal `.xcframework.zip`), iOS apps (App-as-Lib `libbark_app_ios.a` → `.ipa`) | Local Linux (`ios-lib` via `llvm-lipo` + `libbark_app_ios.a`); thin macOS Xcode shell-link for `.ipa` | Thin macOS tail (`AppDelegate.swift` + `BarkMobileBridge.m` link + `xcodebuild -exportArchive` + Apple Developer signing) |
 | `wasm32-freestanding` | Local Linux (`zig cc`) | `npm` WASM, `bark-open`, web | Local Linux | Local Linux (Ed25519 / `gpg`) |
 
 ---
@@ -133,7 +135,11 @@ Across all 52 public repos, an audit of every `.ttypt-pkg.env` confirmed only **
 - [x] **5.3 Proof-of-concept & parity gate (Waves 0 → 2)**
   - Passed **28/28** builds (`libstele`, `libbud`, `libcorm`, `libxylem` × all 7 native targets) in **14 seconds total wall-clock** with zero Docker and zero remote compiles.
   - Verified ELF/PE32+/Mach-O headers, `GLIBC <= 2.17` symbol floor, Windows `bud.lib` exports (`bud_app_set_state`, `bud_patch_attr`, `bud_patch_text`), native Linux `stele_port_test` execution, live OpenBSD 7.8 execution of cross-compiled `cx` on `tty.pt`, and automated regression suite `tests/test_bark_zig_build.sh` in Bark `make test`.
-- [ ] **5.4 Full 52-repo cutover & Docker build retirement**
+- [ ] **5.4 Zero-root onboarding & local mobile cross-compilation in Bark (`bark doctor --setup`, Android & iOS)**
+  - **One-command onboarding (`bark doctor --setup`)**: Zero-root, idempotent bootstrap installing pinned Zig `0.13.0` (`~/.local/zig`) and initializing `bark sysroot`, plus opt-in `--install-android-ndk` (SHA-256 verified Linux Android NDK r27c into `~/.local/android-ndk`, auto-discovered without manual `ANDROID_NDK_HOME`) and optional `--install-android-sdk` (JDK/build-tools for full `.apk`/`.aab` app builds).
+  - **Android targets (`aarch64-android`, `x86_64-android`, API 24)**: First-class targets in `bark sysroot` + `bark build` emitting static `.a` archives + relocatable `.pc` files (`prefix=${pcfiledir}/../..`) 100% locally on Linux with zero Docker.
+  - **iOS targets (`aarch64-ios`, `aarch64-ios-sim`, `x86_64-ios-sim`)**: Auto-enabled in `bark sysroot` + `bark build` whenever cached `iPhoneOS.sdk` + `iPhoneSimulator.sdk` (`~/.cache/ttypt-sysroot/ios-sdk/`) or native macOS Xcode SDK are present; graceful fallback otherwise.
+- [ ] **5.5 Full 52-repo cutover & Docker build retirement**
   - Cut `~/ci/bin/ttypt-pkg-build` over to `bark build` for all 52 public repos (keeping `TTYPT_LEGACY_DOCKER=1` only as a temporary escape hatch during validation, then retiring `~/ci/docker/*` to reclaim 20–60 GB permanently).
 
 ---
@@ -147,10 +153,14 @@ Across all 52 public repos, an audit of every `.ttypt-pkg.env` confirmed only **
 - [ ] **6.2 Local OpenBSD `.tgz` packaging (zero compilation on `tty.pt`)**
   - [x] Implemented inside `bark dist` (`openbsd` format): emits `+CONTENTS` (`@name`, `@version 12`, `@arch amd64`, `@cwd /usr/local`, `@depend`, `@bin`/`@man`, `@sha`, `@size`, `@ts`), `+DESC`, gzipped `.tgz`, and `openbsd/amd64/index.txt` directly on Linux from the `x86_64-openbsd` staged `DESTDIR`.
   - [ ] Cut `~/ci/bin/ttypt-pkg-build` OpenBSD path over to `bark dist --os openbsd` + thin batched `pkg_sign` tail on `tty.pt` (zero compilation on `tty.pt`).
-- [ ] **6.3 Thin macOS packaging/signing boundary**
+- [ ] **6.3 Local mobile packaging (`android-lib`, `ios-lib`) & App-as-Lib `.ipa`/`.apk` tail**
+  - `bark dist --format android-lib`: emit `<name>-<ver>-android-{arm64-v8a,x86_64}.tar.gz` static sysroot tarballs with relocatable `.pc` files directly on Linux (zero Docker).
+  - `bark dist --format ios-lib`: emit per-slice `<name>-<ver>-ios-{arm64,sim-arm64,sim-x86_64}.tar.gz` + universal `<name>-<ver>-ios-xcframework.zip` directly on Linux via `llvm-lipo` + generated `Info.plist` (when cached Apple SDK is present) or macOS fallback.
+  - `bark mobile android` & `bark mobile ios --prebuilt-app-lib <libbark_app_*.a>`: decouple C app compilation (built like a library via `bark build`) from mobile shell linking/signing — Android `.apk`/`.aab` builds & signs 100% locally on Linux, while iOS `.ipa` restricts macOS to a ~5s thin 2-file UIKit/Metal shell (`AppDelegate.swift` + `BarkMobileBridge.m`) link + `xcodebuild -exportArchive` Apple signing tail.
+- [ ] **6.4 Thin macOS packaging/signing boundary**
   - Package Homebrew `.tar.gz` + `.rb` formulas and `node-darwin-{arm64,x64}` prebuilds directly on Linux from `zig cc` Mach-O outputs (with `zig`'s built-in ad-hoc Apple Silicon signature for dev/open builds).
-  - Reserve GitHub Actions macOS runners (or `rcodesign` on Linux) **solely** for final Apple Developer ID `codesign` + `notarytool` notarization (and iOS `xcframework` signing if required) — zero C compilation on macOS runners.
-- [ ] **6.4 Single-shot batched publish**
+  - Reserve GitHub Actions macOS runners (or `rcodesign` on Linux) **solely** for final Apple Developer ID `codesign` + `notarytool` notarization (and iOS `.ipa` shell-link/export + optional `xcframework` signing) — zero C compilation on macOS runners.
+- [ ] **6.5 Single-shot batched publish**
   - Upload all wave artifacts and update all repo indexes (`deb`, `rpm`, `pacman`, `apk`, `openbsd`, `winget`, `bark-open`, `npm`, `tap.git`, `releases`) in one batched multiplexed SSH sync.
 
 ---
@@ -195,6 +205,7 @@ Across all 52 public repos, an audit of every `.ttypt-pkg.env` confirmed only **
 | `node-arm64` builds (~18 addons) | ~6–8 min (QEMU) | <30s (cross container) | **<15s (`zig cc`)** |
 | OpenBSD builds (52 repos) | ~25–40 min (remote `tty.pt`) | ~25–40 min (remote `tty.pt`) | **<30s local `zig cc` + `.tgz` (0 compile on `tty.pt`)** |
 | macOS builds (52 repos) | ~45–90 min (GitHub Actions) | ~45–90 min (async GHA) | **<45s local `zig cc` Mach-O (signing-only tail)** |
+| Android & iOS (`*-lib` + mobile apps) | Docker NDK + macOS GHA C compile | Docker NDK + async GHA | **100% local Android; local iOS `*-lib` & App-as-Lib (~5s macOS `.ipa` shell/sign tail)** |
 | Full 52-repo rebuild (all targets) | ~2–6 hrs | ~45–90 min (incl. Apple/BSD) | **~3–5 min (100% local Linux compile)** |
 | Incremental release (1–2 repos) | ~5–15 min | ~2–4 min | **~15–30 sec** |
 | `make deploy` (site cutover) | ~6 min | ~6 min | **~20–40 sec *(P7.6)*** |
