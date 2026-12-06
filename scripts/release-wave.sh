@@ -7,8 +7,8 @@
 #   sh scripts/release-wave.sh plan [--wave N] [--allow-dirty] [--allow-undocumented-api] [--porcelain]
 #   sh scripts/release-wave.sh check-docs [--wave N] [--allow-undocumented-api]
 #   sh scripts/release-wave.sh bump [--wave N] [--apply] [--allow-dirty] [--allow-undocumented-api]
-#   sh scripts/release-wave.sh push --wave N [--apply] [--no-wait] [--poll SEC] [--timeout SEC]
-#   sh scripts/release-wave.sh advance [--from N] [--to M] [--apply] [--poll SEC] [--timeout SEC]
+#   sh scripts/release-wave.sh push --wave N [--apply] [--no-wait] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
+#   sh scripts/release-wave.sh advance [--from N] [--to M] [--apply] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
 #   sh scripts/release-wave.sh ledger [--no-gh]
 set -eu
 
@@ -16,6 +16,9 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 DAG="${RELEASE_DAG:-$ROOT/scripts/release-dag.tsv}"
 GH_CMD="${GH_CMD:-gh}"
 GH_ORG="${GH_ORG:-tty-pt}"
+TTYPT_HOST="${TTYPT_HOST:-tty.pt}"
+TTYPT_PUBLISH_USER="${TTYPT_PUBLISH_USER:-githubci}"
+TTYPT_MAC_HOST="${TTYPT_MAC_HOST:-}"
 
 CMD="${1:-}"
 [ -n "$CMD" ] || { sed -n '2,13p' "$0" >&2; exit 2; }
@@ -27,6 +30,8 @@ TO_WAVE=999
 APPLY=0
 NO_WAIT=0
 NO_GH=0
+NO_MAC=0
+NO_SIGN="${RELEASE_NO_SIGN:-0}"
 ALLOW_DIRTY=0
 ALLOW_UNDOC_API=0
 PORCELAIN=0
@@ -35,18 +40,20 @@ TIMEOUT_SEC=1800
 
 while [ $# -gt 0 ]; do
 	case "$1" in
-		--wave)                  WAVE_FILTER="$2"; shift 2 ;;
-		--from)                  FROM_WAVE="$2"; shift 2 ;;
-		--to)                    TO_WAVE="$2"; shift 2 ;;
-		--apply)                 APPLY=1; shift ;;
-		--no-wait)               NO_WAIT=1; shift ;;
-		--no-gh)                 NO_GH=1; shift ;;
-		--allow-dirty)           ALLOW_DIRTY=1; shift ;;
+		--wave)                   WAVE_FILTER="$2"; shift 2 ;;
+		--from)                   FROM_WAVE="$2"; shift 2 ;;
+		--to)                     TO_WAVE="$2"; shift 2 ;;
+		--apply)                  APPLY=1; shift ;;
+		--no-wait)                NO_WAIT=1; shift ;;
+		--no-gh)                  NO_GH=1; shift ;;
+		--no-mac)                 NO_MAC=1; shift ;;
+		--no-sign)                NO_SIGN=1; shift ;;
+		--allow-dirty)            ALLOW_DIRTY=1; shift ;;
 		--allow-undocumented-api) ALLOW_UNDOC_API=1; shift ;;
-		--porcelain)             PORCELAIN=1; shift ;;
-		--poll)                  POLL_SEC="$2"; shift 2 ;;
-		--timeout)               TIMEOUT_SEC="$2"; shift 2 ;;
-		-h|--help)               sed -n '2,13p' "$0"; exit 0 ;;
+		--porcelain)              PORCELAIN=1; shift ;;
+		--poll)                   POLL_SEC="$2"; shift 2 ;;
+		--timeout)                TIMEOUT_SEC="$2"; shift 2 ;;
+		-h|--help)                sed -n '2,13p' "$0"; exit 0 ;;
 		*) echo "Unknown option: $1" >&2; exit 2 ;;
 	esac
 done
@@ -69,6 +76,7 @@ remote_tag_commit() {
 is_doc_only_path() {
 	case "$1" in
 		README|README.*|CHANGELOG|CHANGELOG.*|LICENSE|LICENSE.*|COPYING|\
+		.ttypt-pkg.env|.ttypt-docs|.github/*|\
 		docs/*|assets/*|man/*|*.md|*.txt|*.png|*.svg|*.jpg|*.jpeg|*.webp)
 			return 0
 			;;
@@ -360,35 +368,168 @@ PY
 	git -C "$dir" tag -a "$next_tag" -m "Release $next_tag ($repo)"
 }
 
-gh_run_state() {
+# Extract sovereign publish profile for a repo dir:
+# prints "<has_apple>\t<is_addon>\t<has_bark_open>\t<npm_pkg_name>"
+repo_release_profile() {
+	dir="$1"
+	python3 - "$dir" <<'PY'
+import glob, json, os, sys
+
+d = sys.argv[1]
+env = {}
+env_path = os.path.join(d, ".ttypt-pkg.env")
+if os.path.isfile(env_path):
+    with open(env_path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k, v = k.strip(), v.strip()
+            if (v.startswith('"') and v.endswith('"')) or (v.startswith("'") and v.endswith("'")):
+                v = v[1:-1]
+            env[k] = v
+
+fmts = env.get("publish_to", env.get("PKG_FORMATS", env.get("formats", "")))
+if not os.path.isfile(env_path) and os.path.isfile(os.path.join(d, "Makefile")):
+    fmts = "deb,apk,rpm,pacman,brew,openbsd,winget,android-lib,ios-lib"
+fmt_set = {x.strip() for x in fmts.split(",") if x.strip()}
+has_apple = 1 if ("brew" in fmt_set or "ios-lib" in fmt_set) else 0
+
+bo = env.get("bark_open", env.get("PKG_BARK_OPEN", ""))
+has_bark_open = 1 if bo in ("true", "1") else 0
+
+na = env.get("node_addon", env.get("PKG_NODE_ADDON", ""))
+if na in ("true", "1"):
+    is_addon = 1
+elif na in ("false", "0"):
+    is_addon = 0
+else:
+    is_addon = 1 if glob.glob(os.path.join(d, "npm", "native", "*_napi.c")) else 0
+
+npm_name = "-"
+for cand in (os.path.join(d, "npm", "package.json"), os.path.join(d, "package.json")):
+    if os.path.isfile(cand):
+        try:
+            data = json.load(open(cand, encoding="utf-8"))
+            if data.get("name") and not data.get("private", False):
+                npm_name = data["name"]
+                break
+        except Exception:
+            pass
+
+print(f"{has_apple}\t{is_addon}\t{has_bark_open}\t{npm_name}")
+PY
+}
+
+# Run sovereign `bark publish --open` (with fallback to repo bark-publish or ~/ci/bin/ttypt-release)
+run_open_publish() {
+	if command -v bark >/dev/null 2>&1; then
+		bark publish --open "$@"
+	elif [ -x "$HOME/.local/bin/bark" ]; then
+		"$HOME/.local/bin/bark" publish --open "$@"
+	elif [ -x "$ROOT/.business/bark/bin/bark-publish" ]; then
+		sh "$ROOT/.business/bark/bin/bark-publish" --open "$@"
+	elif [ -x "${BARK_CI_DIR:-$HOME/ci}/bin/ttypt-release" ]; then
+		sh "${BARK_CI_DIR:-$HOME/ci}/bin/ttypt-release" --bark-open-auto "$@"
+	else
+		echo "ERROR: bark (or ~/ci/bin/ttypt-release) not found; cannot publish open-source package" >&2
+		return 127
+	fi
+}
+
+# Check live sovereign release state on https://$TTYPT_HOST (never polls archived GitHub repos)
+ttypt_release_state() {
 	repo="$1"
-	sha="$2"
-	if [ "$NO_GH" -eq 1 ] || ! command -v "$GH_CMD" >/dev/null 2>&1; then
+	tag="$2"
+	dir="$3"
+	flags="$4"
+	case ",$flags," in
+		*,root,*) echo "root"; return ;;
+	esac
+	if [ "$tag" = "-" ]; then
+		echo "untagged"
+		return
+	fi
+	if [ "$NO_GH" -eq 1 ] || ! command -v curl >/dev/null 2>&1; then
 		echo "n/a"
 		return
 	fi
-	out=$("$GH_CMD" run list --repo "$GH_ORG/$repo" --commit "$sha" --limit 5 --json status,conclusion,databaseId 2>/dev/null || echo "[]")
-	python3 -c '
-import json, sys
-runs = json.loads(sys.stdin.read() or "[]")
-if not runs:
+	prof=$(repo_release_profile "$dir")
+	IFS='	' read -r _p_apple _p_addon _p_bo _p_npm <<EOF
+$prof
+EOF
+	ver="${tag#v}"
+	if curl -fsI --max-time 4 "https://${TTYPT_HOST}/releases/${repo}/${tag}/SHA256SUMS" >/dev/null 2>&1; then
+		echo "released:${tag}"
+		return
+	fi
+	if [ "$_p_bo" = "1" ]; then
+		bo_json=$(curl -fsS --max-time 4 "https://${TTYPT_HOST}/bark/open/${repo}/manifest.json" 2>/dev/null || true)
+		if printf '%s' "$bo_json" | grep -q "\"version\"[[:space:]]*:[[:space:]]*\"${ver}\""; then
+			echo "open:${tag}"
+			return
+		fi
+	fi
+	if [ "$_p_npm" != "-" ]; then
+		npm_json=$(curl -fsS --max-time 4 "https://${TTYPT_HOST}/npm/${_p_npm}" 2>/dev/null || true)
+		if printf '%s' "$npm_json" | grep -q "\"${ver}\""; then
+			echo "npm:${tag}"
+			return
+		fi
+	fi
+	if curl -fsI --max-time 4 "https://${TTYPT_HOST}/software/${repo}" >/dev/null 2>&1; then
+		echo "docs:live"
+		return
+	fi
+	echo "unpublished"
+}
+
+# Poll central private ${GH_ORG}/ci macos-sign.yml run for a specific repo + tag
+mac_run_state() {
+	repo="$1"
+	tag="$2"
+	since_iso="$3"
+	if [ "$NO_GH" -eq 1 ] || [ "$NO_MAC" -eq 1 ] || ! command -v "$GH_CMD" >/dev/null 2>&1; then
+		echo "n/a"
+		return
+	fi
+	out=$("$GH_CMD" run list --repo "$GH_ORG/ci" --workflow macos-sign.yml --limit 30 \
+		--json status,conclusion,databaseId,displayTitle,createdAt 2>/dev/null || echo "[]")
+	python3 - "$repo" "$tag" "$since_iso" <<'PY' "$out"
+import datetime, json, sys
+
+repo, tag, since_iso, raw = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+runs = json.loads(raw or "[]")
+want_title = f"macos-sign {repo} {tag}"
+
+def parse_ts(s):
+    return datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+since_dt = parse_ts(since_iso) - datetime.timedelta(seconds=10) if since_iso else None
+matched = []
+for r in runs:
+    if r.get("displayTitle") != want_title:
+        continue
+    if since_dt and r.get("createdAt"):
+        if parse_ts(r["createdAt"]) < since_dt:
+            continue
+    matched.append(r)
+
+if not matched:
     print("none")
     sys.exit(0)
-for r in runs:
-    rid = r.get("databaseId", "")
-    if r.get("status") != "completed":
-        print("running:" + str(rid))
-        sys.exit(0)
-for r in runs:
-    rid = r.get("databaseId", "")
-    conc = r.get("conclusion", "")
-    if conc not in ("success", "skipped", "neutral"):
-        print("failed:" + str(conc) + ":" + str(rid))
-        sys.exit(0)
-print("green:" + str(runs[0].get("databaseId", "")))
-' <<EOF
-$out
-EOF
+r = matched[0]
+rid = str(r.get("databaseId", ""))
+if r.get("status") != "completed":
+    print("running:" + rid)
+    sys.exit(0)
+conc = r.get("conclusion", "")
+if conc not in ("success", "skipped", "neutral"):
+    print(f"failed:{conc}:{rid}")
+    sys.exit(0)
+print("green:" + rid)
+PY
 }
 
 list_waves() {
@@ -401,7 +542,7 @@ wave_repos() {
 }
 
 cmd_status() {
-	printf '%-4s %-18s %-10s %-10s %-14s %s\n' "WAVE" "REPO" "HEAD" "TAG" "TAG_AT_HEAD" "CI"
+	printf '%-4s %-18s %-10s %-10s %-14s %s\n' "WAVE" "REPO" "HEAD" "TAG" "TAG_AT_HEAD" "TTYPT_LIVE"
 	while IFS='	' read -r wave repo path flags; do
 		case "$wave" in ""|\#*|-*) continue ;; esac
 		if [ -n "$WAVE_FILTER" ] && [ "$wave" != "$WAVE_FILTER" ]; then
@@ -419,13 +560,13 @@ cmd_status() {
 		if [ "$tag" != "-" ] && [ "$(tag_commit "$dir" "$tag")" = "$head_full" ]; then
 			at_head="yes"
 		fi
-		ci=$(gh_run_state "$repo" "$head_full")
-		printf '%-4s %-18s %-10s %-10s %-14s %s\n' "$wave" "$repo" "$head_short" "$tag" "$at_head" "$ci"
+		live=$(ttypt_release_state "$repo" "$tag" "$dir" "$flags")
+		printf '%-4s %-18s %-10s %-10s %-14s %s\n' "$wave" "$repo" "$head_short" "$tag" "$at_head" "$live"
 	done < "$DAG"
 }
 
 cmd_ledger() {
-	printf '| Wave | Repo | Tag | Commit | CI |\n'
+	printf '| Wave | Repo | Tag | Commit | Live (`%s`) |\n' "$TTYPT_HOST"
 	printf '|:---:|:---|:---:|:---|:---|\n'
 	while IFS='	' read -r wave repo path flags; do
 		case "$wave" in ""|\#*|-*) continue ;; esac
@@ -434,15 +575,15 @@ cmd_ledger() {
 		head_full=$(git -C "$dir" rev-parse HEAD)
 		head_short=$(git -C "$dir" rev-parse --short=7 HEAD)
 		tag=$(latest_local_tag "$dir")
-		ci=$(gh_run_state "$repo" "$head_full")
-		printf '| W%s | `%s` | `%s` | `%s` | %s |\n' "$wave" "$repo" "$tag" "$head_short" "$ci"
+		live=$(ttypt_release_state "$repo" "$tag" "$dir" "$flags")
+		printf '| W%s | `%s` | `%s` | `%s` | %s |\n' "$wave" "$repo" "$tag" "$head_short" "$live"
 	done < "$DAG"
 }
 
 push_one_wave() {
 	w="$1"
 	echo "=== Wave $w ==="
-	pushed_list=""
+	mac_wait_list=""
 	while IFS='	' read -r repo path flags; do
 		[ -n "$repo" ] || continue
 		case ",$flags," in *,archived,*) continue ;; esac
@@ -467,42 +608,87 @@ push_one_wave() {
 			echo "  OK   $repo (up-to-date: ${head_full%"${head_full#???????}"} tag=$tag)"
 			continue
 		fi
+
+		is_root=0
+		case ",$flags," in *,root,*) is_root=1 ;; esac
+		has_apple=0
+		is_addon=0
+		if [ "$is_root" -eq 0 ]; then
+			prof=$(repo_release_profile "$dir")
+			IFS='	' read -r has_apple is_addon _p_bo _p_npm <<EOF
+$prof
+EOF
+		fi
+		ver="${tag#v}"
+
 		if [ "$APPLY" -eq 0 ]; then
-			echo "  [dry-run] would push $repo (main=$need_main tag=$tag:$need_tag)"
+			echo "  [dry-run] would push $repo to origin (main=$need_main tag=$tag:$need_tag)"
+			if [ "$need_tag" -eq 1 ] && [ "$is_root" -eq 0 ]; then
+				mac_note=""
+				if [ "$has_apple" -eq 1 ]; then
+					if [ -n "$TTYPT_MAC_HOST" ]; then
+						mac_note=" --mac-host $TTYPT_MAC_HOST"
+					elif [ "$NO_GH" -eq 0 ] && [ "$NO_MAC" -eq 0 ]; then
+						mac_note=" --trigger-mac (poll $GH_ORG/ci macos-sign.yml$([ "$is_addon" -eq 1 ] && echo ' + --finalize-npm'))"
+					fi
+				fi
+				echo "  [dry-run] would run bark publish --open --repo $path --version $ver --host $TTYPT_HOST --user $TTYPT_PUBLISH_USER$([ "$NO_SIGN" -eq 1 ] && echo ' --no-sign')$mac_note"
+			fi
 			continue
 		fi
+
 		echo "  PUSH $repo (main=$need_main tag=$tag:$need_tag)..."
 		[ "$need_main" -eq 1 ] && git -C "$dir" push origin HEAD:main
 		if [ "$need_tag" -eq 1 ]; then
 			git -C "$dir" push origin "refs/tags/$tag"
-			pushed_list="$pushed_list $repo:$head_full"
+			if [ "$is_root" -eq 0 ]; then
+				dispatch_ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+				echo "  PUBLISH $repo v$ver via bark publish --open..."
+				set -- --repo "$dir" --version "$ver" \
+					--host "$TTYPT_HOST" --user "$TTYPT_PUBLISH_USER" --org "$GH_ORG"
+				[ "$NO_SIGN" -eq 1 ] && set -- "$@" --no-sign
+				triggered_mac=0
+				if [ "$has_apple" -eq 1 ]; then
+					if [ -n "$TTYPT_MAC_HOST" ]; then
+						set -- "$@" --mac-host "$TTYPT_MAC_HOST"
+					elif [ "$NO_GH" -eq 0 ] && [ "$NO_MAC" -eq 0 ]; then
+						set -- "$@" --trigger-mac
+						triggered_mac=1
+					fi
+				fi
+				run_open_publish "$@"
+				if [ "$triggered_mac" -eq 1 ]; then
+					mac_wait_list="$mac_wait_list $repo|$tag|$path|$is_addon|$dispatch_ts"
+				fi
+			fi
 		fi
 	done <<EOF
 $(wave_repos "$w")
 EOF
 
-	if [ "$APPLY" -eq 0 ] || [ "$NO_WAIT" -eq 1 ] || [ -z "$pushed_list" ]; then
+	if [ "$APPLY" -eq 0 ] || [ "$NO_WAIT" -eq 1 ] || [ -z "$mac_wait_list" ]; then
 		return 0
 	fi
 
-	echo "  Waiting for Wave $w CI runs (poll=${POLL_SEC}s timeout=${TIMEOUT_SEC}s)..."
+	echo "  Waiting for Wave $w Apple signing ($GH_ORG/ci macos-sign.yml, poll=${POLL_SEC}s timeout=${TIMEOUT_SEC}s)..."
 	elapsed=0
 	while :; do
 		pending=0
 		failed=0
-		for item in $pushed_list; do
-			repo="${item%%:*}"
-			sha="${item#*:}"
-			st=$(gh_run_state "$repo" "$sha")
+		for item in $mac_wait_list; do
+			IFS='|' read -r repo tag path is_addon dispatch_ts <<EOF
+$item
+EOF
+			st=$(mac_run_state "$repo" "$tag" "$dispatch_ts")
 			case "$st" in
 				green:*)
-					echo "  GREEN $repo ($st)"
+					echo "  GREEN $repo $tag ($GH_ORG/ci macos-sign.yml $st)"
 					;;
 				failed:*)
 					run_id="${st##*:}"
-					echo "  FAIL  $repo ($st)" >&2
+					echo "  FAIL  $repo $tag ($GH_ORG/ci macos-sign.yml $st)" >&2
 					if [ -n "$run_id" ] && command -v "$GH_CMD" >/dev/null 2>&1; then
-						"$GH_CMD" run view "$run_id" --repo "$GH_ORG/$repo" --log-failed 2>&1 | tail -n 30 >&2 || true
+						"$GH_CMD" run view "$run_id" --repo "$GH_ORG/ci" --log-failed 2>&1 | tail -n 30 >&2 || true
 					fi
 					failed=1
 					;;
@@ -512,14 +698,34 @@ EOF
 			esac
 		done
 		[ "$failed" -eq 0 ] || return 1
-		[ "$pending" -eq 0 ] && { echo "=== Wave $w GREEN ==="; return 0; }
+		if [ "$pending" -eq 0 ]; then
+			break
+		fi
 		if [ "$elapsed" -ge "$TIMEOUT_SEC" ]; then
-			echo "ERROR: Wave $w timed out after ${TIMEOUT_SEC}s ($pending pending)" >&2
+			echo "ERROR: Wave $w Apple signing timed out after ${TIMEOUT_SEC}s ($pending pending)" >&2
 			return 1
 		fi
 		sleep "$POLL_SEC"
 		elapsed=$((elapsed + POLL_SEC))
 	done
+
+	# Stage 3: Finalize complete 6-platform @tty-pt/* npm packages for native-addon repos
+	for item in $mac_wait_list; do
+		IFS='|' read -r repo tag path is_addon dispatch_ts <<EOF
+$item
+EOF
+		[ "$is_addon" = "1" ] || continue
+		ver="${tag#v}"
+		echo "  FINALIZE-NPM $repo v$ver (6-platform prebuilds -> https://$TTYPT_HOST/npm/)..."
+		set -- --repo "$ROOT/$path" --version "$ver" \
+			--host "$TTYPT_HOST" --user "$TTYPT_PUBLISH_USER" --org "$GH_ORG" \
+			--finalize-npm
+		[ "$NO_SIGN" -eq 1 ] && set -- "$@" --no-sign
+		run_open_publish "$@"
+	done
+
+	echo "=== Wave $w GREEN ==="
+	return 0
 }
 
 cmd_check_docs() {

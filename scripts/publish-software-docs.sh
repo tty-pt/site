@@ -208,6 +208,12 @@ detect_repo_url() {
 	git -C "$src" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
 	url="$(git -C "$src" remote get-url origin 2>/dev/null || true)"
 	case "$url" in
+		git@tty.pt:*)
+			url="https://tty.pt/git/${url#git@tty.pt:}"
+			;;
+		ssh://git@tty.pt/*)
+			url="https://tty.pt/git/${url#ssh://git@tty.pt/}"
+			;;
 		git@github.com:*)
 			url="https://github.com/${url#git@github.com:}"
 			;;
