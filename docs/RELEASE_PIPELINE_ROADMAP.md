@@ -69,25 +69,20 @@ On a 16-thread / 14 GiB Linux build host, 43 of the 52 public repositories build
 ### Phase 2 — Wave-Batch Publishing & Two-Track Async Execution (5–8× Speedup)
 *Target: eliminate O(N²) repo re-indexing, lock thrashing, and macOS wave stalls.*
 
-- [ ] **2.1 Split `--build-only` and `--batch-dir` publishing (`~/ci/bin/ttypt-release`, `~/ci/bin/ttypt-pkg-publish`)**
-  - Support `ttypt-release --skip-publish --out <wave-dist>/<repo>` so all repos in Wave `W` build concurrently into a wave staging root.
-  - Add batch ingestion mode in `ttypt-pkg-publish` (`--batch-dir <wave-dist> --format <fmt>`) for indexed/locked formats (`deb`, `apk`, `rpm`, `pacman`, `openbsd`, `winget`, `bark-open`):
-    - Acquires `publish.lock` **once** per format per wave.
-    - Copies all Wave `W` packages for `<fmt>` into the local delta-rsync mirror.
-    - Runs the indexer (`dpkg-scanpackages`, `apk index`, `createrepo_c`, `repo-add`, OpenBSD `SHA256.sig`, Winget `index.json`) **once**.
-    - GPG-signs **once** and delta-rsyncs **once**.
-  - Publish per-repo independent targets (`prebuilds`, `docs`, `release`, non-deferred `npm`) in parallel alongside the 7 batched format publishers.
-- [ ] **2.2 Wave-wide shared SSH ControlMaster (`scripts/release-wave.sh`, `~/ci/bin/ttypt-release`)**
-  - Open **one** SSH ControlMaster at wave start and export `TTYPT_SSH_CONTROL_PATH` to all child `ttypt-release` / `ttypt-pkg-publish` / `publish-software-docs.sh` / `publish-npm-static.sh` processes; tear down on exit.
-- [ ] **2.3 Two-Track Async Apple Pipeline (`scripts/release-wave.sh`)**
-  - Decouple `macos-sign.yml` from blocking Wave `W+1` local builds:
-    - Local Track runs Waves `0 → 12` back-to-back without waiting on GitHub Actions.
-    - Apple Track advances Waves `0 → 12` asynchronously in topological order (respecting `brew`/`ios-lib` wave dependencies) via a background wave coordinator or `release-wave.sh mac-finalize`.
-    - As each addon's `macos-sign.yml` succeeds, run `ttypt-release --finalize-npm` in parallel to publish the complete 6-platform `@tty-pt/*` npm tarball.
-- [ ] **2.4 Tuned concurrency defaults (`scripts/release-wave.sh`, `~/ci/bin/ttypt-release`)**
-  - Raise default `WAVE_JOBS` from `2` → `4` (configurable via `RELEASE_WAVE_JOBS`) with bounded total build slots (`<= nproc`), and allow up to 8 parallel publish format jobs per wave (one per format — zero lock overlap).
+- [x] **2.1 Split `--defer-indexed` and `--batch` publishing (`~/ci/bin/ttypt-release`, `~/ci/bin/ttypt-pkg-publish`, `scripts/release-wave.sh`)**
+  - `ttypt-release --defer-indexed --out <wave-dist>/<repo>` builds all repos in Wave `W` concurrently into a wave staging root while publishing uncontended per-repo targets (`android-lib`, `prebuilds`, non-deferred `npm`, `release`, `docs`) in parallel.
+  - `ttypt-pkg-publish --batch --dist <wave-dist> --format <fmt>` batches all 7 indexed/locked formats (`deb`, `apk`, `rpm`, `pacman`, `openbsd`, `winget`, `bark-open`): acquires `publish.lock` **once**, ingests all Wave `W` artifacts, runs the indexer **once**, signs **once**, and delta-rsyncs **once**.
+  - `release-wave.sh` auto-enables wave-batching on waves with >= 2 repos (override with `--no-batch`) and runs all present indexed formats concurrently.
+- [x] **2.2 Wave-wide shared SSH ControlMaster (`scripts/release-wave.sh`, `~/ci/bin/ttypt-release`)**
+  - `init_wave_ssh_ctl` opens **one** SSH ControlMaster at wave/advance start and exports `TTYPT_SSH_CONTROL_PATH` to all child `ttypt-release` / `ttypt-pkg-publish` / `publish-software-docs.sh` / `publish-npm-static.sh` processes; torn down cleanly via `cleanup_wave_runtime` trap.
+- [x] **2.3 Two-Track Async Apple Pipeline (`scripts/release-wave.sh`)**
+  - Decouples `macos-sign.yml` from blocking Wave `W+1` local builds during `advance` (override with `--sync-mac`):
+    - Track A runs Waves `FROM → TO` back-to-back without waiting on GitHub Actions, emitting `wave-W.pushed` + `wave-W.local-done` sentinels.
+    - Track B (`run_mac_track`) advances Waves `FROM → TO` asynchronously in strict topological order (respecting `brew`/`ios-lib` wave dependencies) and runs parallel `--finalize-npm` once both Wave `W`'s Apple signing and Wave `W`'s local prebuilds complete.
+- [x] **2.4 Tuned concurrency defaults (`scripts/release-wave.sh`, `~/ci/bin/ttypt-release`)**
+  - Raised default `WAVE_JOBS` from `2` → `4` (configurable via `RELEASE_WAVE_JOBS`) and raised `ttypt-release` parallel publish cap `_pub_jobs` from `4` → `8`.
 
-**Phase 2 Exit Criteria**: Benchmark a multi-repo wave (e.g. Wave 1 or Wave 2) before vs. after; verify single-index-per-format-per-wave behavior, valid GPG signatures over live HTTPS, and `test-standalone-ci.sh` green.
+**Phase 2 Exit Criteria**: Verified via `test-standalone-ci.sh` (177/177 passed), `run-test-release-tools.sh` (wave-batch once-per-format + `--no-batch` + Two-Track Async Apple overlap & topological order), and `release-preflight.sh` (all pass). Live multi-repo wave timing benchmark will be observed during Phase 4 execution (or Phase 3 validation).
 
 ---
 

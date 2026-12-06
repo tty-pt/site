@@ -6,6 +6,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/test-release-tools.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT
+export RELEASE_SSH_CTL=0
 
 # --- 1. CHANGELOG.md SemVer ordering tests ---
 cat > "$TMP/good.md" <<'EOF'
@@ -379,5 +380,205 @@ printf '%s\n' "$resume_dry" | grep -q 'would resume publish libminor_pre v1.3.0 
 }
 rm -f "$WS/bin/curl"
 echo "PASS: live-state resume skips published repos and resumes unpublished tags"
+
+# --- 4. Phase 2: Wave-batch publishing (--defer-indexed + --batch) ---
+mkdir -p "$WS/mock-ci/bin"
+cat > "$WS/mock-ci/bin/ttypt-pkg-publish" <<'EOF'
+#!/bin/sh
+fmt=""
+batch=0
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--batch)  batch=1; shift ;;
+		--format) fmt="$2"; shift 2 ;;
+		*)        shift ;;
+	esac
+done
+printf 'batch=%s format=%s\n' "$batch" "$fmt" >> "$MOCK_BATCH_LOG"
+exit 0
+EOF
+chmod +x "$WS/mock-ci/bin/ttypt-pkg-publish"
+
+cat > "$WS/bin/bark" <<'EOF'
+#!/bin/sh
+if [ "${MOCK_GH_MODE:-green}" = "fail" ]; then
+	echo "MOCK_BARK_FAILED" >&2
+	exit 1
+fi
+repo=""
+out=""
+defer=0
+finalize=0
+trigger_mac=0
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--repo)          repo=$(basename "$2"); shift 2 ;;
+		--out)           out="$2"; shift 2 ;;
+		--defer-indexed) defer=1; shift ;;
+		--finalize-npm)  finalize=1; shift ;;
+		--trigger-mac)   trigger_mac=1; shift ;;
+		*)               shift ;;
+	esac
+done
+if [ -n "${MOCK_BARK_LOG:-}" ]; then
+	printf 'repo=%s defer=%s finalize=%s trigger_mac=%s out=%s\n' "$repo" "$defer" "$finalize" "$trigger_mac" "$out" >> "$MOCK_BARK_LOG"
+fi
+if [ -n "$out" ] && [ "$defer" -eq 1 ]; then
+	mkdir -p "$out/${repo}-deb-amd64" "$out/${repo}-rpm-x86_64" "$out/bark-open/${repo}"
+	printf 'deb' > "$out/${repo}-deb-amd64/${repo}.deb"
+	printf 'rpm' > "$out/${repo}-rpm-x86_64/${repo}.rpm"
+	printf '{"version":"1.3.0"}\n' > "$out/bark-open/${repo}/manifest.json"
+fi
+if [ -n "${MOCK_W1_SIGNAL:-}" ] && [ "$repo" = "libmac1" ] && [ "$finalize" -eq 0 ]; then
+	touch "$MOCK_W1_SIGNAL"
+fi
+exit 0
+EOF
+chmod +x "$WS/bin/bark"
+
+# Wave 1 has 2 repos (libminor, libminor_pre): batch mode must invoke ttypt-pkg-publish --batch once per present format
+: > "$WS/batch-calls.log"
+: > "$WS/bark-calls.log"
+MOCK_BATCH_LOG="$WS/batch-calls.log" MOCK_BARK_LOG="$WS/bark-calls.log" \
+	BARK_CI_DIR="$WS/mock-ci" RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" \
+	sh "$WS/scripts/release-wave.sh" push --wave 1 --apply --republish --no-wait --no-gh >/dev/null
+
+[ "$(grep -c 'defer=1' "$WS/bark-calls.log")" -eq 2 ] || {
+	echo "FAIL: expected 2 repos with --defer-indexed, got: $(cat "$WS/bark-calls.log")" >&2; exit 1
+}
+for bf in deb rpm bark-open; do
+	[ "$(grep -c "^batch=1 format=${bf}$" "$WS/batch-calls.log")" -eq 1 ] || {
+		echo "FAIL: expected exactly 1 batch publish for $bf, got: $(cat "$WS/batch-calls.log")" >&2; exit 1
+	}
+done
+if grep -q 'format=apk' "$WS/batch-calls.log"; then
+	echo "FAIL: unexpected batch publish for absent format apk" >&2; exit 1
+fi
+echo "PASS: wave-batch publishing runs --batch once per present indexed format across multi-repo wave"
+
+# --no-batch must bypass batch publishing and omit --defer-indexed
+: > "$WS/batch-calls.log"
+: > "$WS/bark-calls.log"
+MOCK_BATCH_LOG="$WS/batch-calls.log" MOCK_BARK_LOG="$WS/bark-calls.log" \
+	BARK_CI_DIR="$WS/mock-ci" RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" \
+	sh "$WS/scripts/release-wave.sh" push --wave 1 --apply --republish --no-batch --no-wait --no-gh >/dev/null
+[ ! -s "$WS/batch-calls.log" ] || {
+	echo "FAIL: --no-batch should not call ttypt-pkg-publish --batch, got: $(cat "$WS/batch-calls.log")" >&2; exit 1
+}
+[ "$(grep -c 'defer=0' "$WS/bark-calls.log")" -eq 2 ] || {
+	echo "FAIL: --no-batch should pass defer=0, got: $(cat "$WS/bark-calls.log")" >&2; exit 1
+}
+echo "PASS: --no-batch disables wave-batch publishing"
+
+# --- 5. Phase 2: Two-Track Async Apple Execution ---
+mk_mac_repo() {
+	name="$1"
+	fmts="$2"
+	addon="$3"
+	git init --bare -q "$WS/remotes/$name.git"
+	mkdir -p "$WS/ext/$name"
+	git -C "$WS/ext/$name" init -q -b main
+	git -C "$WS/ext/$name" config user.name test
+	git -C "$WS/ext/$name" config user.email test@example.com
+	git -C "$WS/ext/$name" remote add origin "$WS/remotes/$name.git"
+	printf 'publish_to=%s\nnode_addon=%s\n' "$fmts" "$addon" > "$WS/ext/$name/.ttypt-pkg.env"
+	git -C "$WS/ext/$name" add .ttypt-pkg.env
+	git -C "$WS/ext/$name" commit -q -m "init $name"
+	git -C "$WS/ext/$name" push -q -u origin main
+	printf 'v2\n' > "$WS/ext/$name/file.txt"
+	git -C "$WS/ext/$name" add file.txt
+	git -C "$WS/ext/$name" commit -q -m "release v1.0.0"
+	git -C "$WS/ext/$name" tag v1.0.0
+}
+
+mk_mac_repo libmac0 "deb,brew,ios-lib" "true"
+mk_mac_repo libmac1 "deb,brew" "false"
+
+cat > "$WS/scripts/release-dag-mac.tsv" <<'EOF'
+0	libmac0	ext/libmac0	changelog
+1	libmac1	ext/libmac1	changelog
+EOF
+
+cat > "$WS/bin/mock-gh-mac" <<'EOF'
+#!/bin/sh
+if [ "$1" = "workflow" ] && [ "$2" = "run" ]; then
+	repo=""
+	tag=""
+	fmts=""
+	shift 2
+	while [ $# -gt 0 ]; do
+		case "$1" in
+			-f)
+				case "$2" in
+					repo=*)    repo="${2#repo=}" ;;
+					tag=*)     tag="${2#tag=}" ;;
+					formats=*) fmts="${2#formats=}" ;;
+				esac
+				shift 2 ;;
+			*) shift ;;
+		esac
+	done
+	ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	printf 'DISPATCH %s %s %s\n' "$repo" "$tag" "$fmts" >> "$MOCK_MAC_EVENTS"
+	printf '%s|%s|%s\n' "$repo" "$tag" "$ts" >> "$MOCK_MAC_DISPATCHED"
+	exit 0
+fi
+if [ "$1" = "run" ] && [ "$2" = "list" ]; then
+	# Hold libmac0 in_progress until Track A advances and starts Wave 1 local publish (libmac1).
+	# Passing proves Track A did NOT block on Wave 0 macOS!
+	python3 - "$MOCK_MAC_DISPATCHED" "$MOCK_W1_SIGNAL" <<'PY'
+import json, os, sys
+disp_file, w1_sig = sys.argv[1], sys.argv[2]
+w1_done = os.path.exists(w1_sig)
+runs = []
+if os.path.isfile(disp_file):
+    for idx, raw in enumerate(open(disp_file, encoding="utf-8"), 1):
+        raw = raw.strip()
+        if not raw:
+            continue
+        r, t, ts = raw.split("|", 2)
+        if r == "libmac0" and not w1_done:
+            runs.append({"status": "in_progress", "conclusion": "", "databaseId": 100 + idx, "displayTitle": f"macos-sign {r} {t}", "createdAt": ts})
+        else:
+            runs.append({"status": "completed", "conclusion": "success", "databaseId": 100 + idx, "displayTitle": f"macos-sign {r} {t}", "createdAt": ts})
+print(json.dumps(runs))
+PY
+	exit 0
+fi
+exit 0
+EOF
+chmod +x "$WS/bin/mock-gh-mac"
+
+: > "$WS/mac-events.log"
+: > "$WS/mac-dispatched.txt"
+: > "$WS/bark-mac.log"
+rm -f "$WS/w1-local-started"
+
+MOCK_MAC_EVENTS="$WS/mac-events.log" \
+MOCK_MAC_DISPATCHED="$WS/mac-dispatched.txt" \
+MOCK_W1_SIGNAL="$WS/w1-local-started" \
+MOCK_BARK_LOG="$WS/bark-mac.log" \
+GH_CMD="$WS/bin/mock-gh-mac" \
+RELEASE_DAG="$WS/scripts/release-dag-mac.tsv" \
+	sh "$WS/scripts/release-wave.sh" advance --from 0 --to 1 --apply --poll 1 --timeout 15 >/dev/null
+
+# Verify Track A did NOT pass --trigger-mac
+if grep -q 'trigger_mac=1' "$WS/bark-mac.log"; then
+	echo "FAIL: Track A should not pass --trigger-mac when async Track B is active: $(cat "$WS/bark-mac.log")" >&2; exit 1
+fi
+# Verify strict topological dispatch order on Track B (libmac0 before libmac1)
+line0=$(grep -n '^DISPATCH libmac0 v1.0.0 brew,ios-lib$' "$WS/mac-events.log" | cut -d: -f1)
+line1=$(grep -n '^DISPATCH libmac1 v1.0.0 brew$' "$WS/mac-events.log" | cut -d: -f1)
+if [ -z "$line0" ] || [ -z "$line1" ] || [ "$line0" -ge "$line1" ]; then
+	echo "FAIL: Track B did not dispatch in topological wave order: $(cat "$WS/mac-events.log")" >&2; exit 1
+fi
+# Verify --finalize-npm ran for addon libmac0 and NOT for non-addon libmac1
+grep -q 'repo=libmac0 .*finalize=1' "$WS/bark-mac.log" || {
+	echo "FAIL: Track B did not run --finalize-npm for addon libmac0: $(cat "$WS/bark-mac.log")" >&2; exit 1
+}
+if grep -q 'repo=libmac1 .*finalize=1' "$WS/bark-mac.log"; then
+	echo "FAIL: Track B unexpectedly ran --finalize-npm for non-addon libmac1: $(cat "$WS/bark-mac.log")" >&2; exit 1
+fi
+echo "PASS: Two-Track Async Apple overlaps Track A wave 1 with wave 0 macOS, preserves topological dispatch order, and finalizes addon npm"
 
 echo "run-test-release-tools: ALL PASS"
