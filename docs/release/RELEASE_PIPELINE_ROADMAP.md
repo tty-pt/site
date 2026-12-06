@@ -1,6 +1,6 @@
 # Sovereign Release Pipeline & Full-Ecosystem Re-Release Roadmap
 
-> **Status:** `PARTIAL` (Phases 1–4 complete & live across all 52 repos; Phase 5 OS signing deferred; Phases 6–8 zero-AI / Bark-tiered / zero-Docker `zig cc` roadmap active)
+> **Status:** `PARTIAL` (Phases 1–4 complete & live across all 52 repos; Phase 5 OS signing deferred; Phases 6–8 unified `zig cc` zero-Docker + host-native Bark packaging roadmap active)
 > **Updated:** `2026-12-06` · **Scope:** `scripts/release-dag.tsv`, `scripts/release-wave.sh`, `~/ci/` · **Owner of:** Sovereign 52-repo release pipeline, ABI isolation, and throughput roadmap
 
 > **Scope**: All 52 active public repositories in [`scripts/release-dag.tsv`](../../scripts/release-dag.tsv) (Waves 0–12) plus root `site` (Wave 13), published sovereignly to `https://tty.pt/` via `bark publish --open` (`~/ci/bin/ttypt-release`) with minimal Apple-only signing (`macos-sign.yml`).
@@ -136,65 +136,74 @@ On a 16-thread / 14 GiB Linux build host, 43 of the 52 public repositories build
 
 ---
 
-### Phase 6 — Zero-AI Operational Polish (`make release` Unattended)
-*Target: make `make release` and `make deploy` 100% unattended, self-healing, and decoupled — closing every failure mode observed during Phase 4.*
+### Phase 6 — Unified `zig cc` Cross-Compilation Engine (Zero Docker, Zero Remote Builds)
+*Target: compile all 52 public repos (and protected Bark builds) from a single Linux host into local per-target sysroots — eliminating Docker containers, OpenBSD `tty.pt` chroot builds, and GitHub Actions macOS compile queues.*
 
-- [ ] **6.1 Decouple `make release` from `make deploy` (`Makefile`, deploy preflight)**
+**Verified foundation (`zig 0.13.0` + 52-repo `.ttypt-pkg.env` audit)**:
+- Across all 52 public repos, there are only **5 external C dependencies** (`xxhash`; `openssl` for `axil*`; `libpng`/`glfw3`/`glew` for `liblamina` only; `libbsd` for Alpine `libstele` only; `pcre2`/`libiconv`/`mman-win32` for Windows builds). Everything else is self-contained C11.
+- `zig cc` already compiles and links natively on Linux x86_64 for:
+  - `x86_64-linux-gnu.2.17` → **one** compile serves `deb`, `rpm`, `pacman`, `node-linux-x64`, and `bark-open` (replacing 4 Docker builds)
+  - `aarch64-linux-gnu.2.17` → feeds `node-arm64` + `bark-open` (replacing `node-arm64` container/QEMU)
+  - `x86_64-linux-musl` → feeds Alpine `apk` (replacing Alpine Docker container)
+  - `x86_64-windows-gnu` → feeds `winget` + `node-win32-x64` + `bark-open` (replacing MinGW Docker container)
+  - `aarch64-macos` & `x86_64-macos` → compiles & links Mach-O `.dylib` and executables directly on Linux with built-in ad-hoc signing (replacing GitHub Actions macOS compilation)
+  - `x86_64-openbsd` → cross-compiles locally against a cached OpenBSD 7.8 sysroot (`base78.tgz`/`comp78.tgz` headers + `libc` stubs — zero compilation on `tty.pt`)
+  - `wasm32-freestanding` → browser/npm WASM & `bark-open`
+
+- [ ] **6.1 Local target sysroot cache (`~/.cache/ttypt-sysroot/<target>/`)**
+  - Seed each target sysroot once with the 5 external libraries (plus cached OpenBSD 7.8 `/usr/include` + `/usr/lib` and minimal macOS stub `.tbd`/headers for `openssl`/`glfw`/`libpng`).
+  - Build Waves 0 → 12 sequentially into the local per-target sysroot so Wave `W+1` compiles immediately against Wave `W` on local disk — zero HTTPS re-downloads between waves.
+- [ ] **6.2 Proof-of-concept & parity gate (Waves 0–2)**
+  - Prove `zig cc` cross-compilation across all 7 targets on `libstele` → `libbud` / `libcorm` → `libxylem`, verifying ELF/COFF/Mach-O headers, exported symbols (including Windows `BUD_WEAK` / `dllexport`), and runtime execution.
+- [ ] **6.3 Full-DAG `zig cc` cutover & Docker retirement (`~/ci/bin/ttypt-pkg-build`)**
+  - Wire `zig cc` as the default compiler driver across all 52 public repos (keeping `bark` itself private & protected; only its minimal base C dependencies sit below the bootstrap boundary).
+  - Retire `~/ci/docker/*` builder containers (reclaiming 20–60 GB disk permanently).
+
+---
+
+### Phase 7 — Host-Native Containerless Packaging Unified Under Bark
+*Target: keep every OS package format (`deb`, `rpm`, `pacman`, `apk`, `openbsd`, `winget`, `brew`, `npm`, `bark-open`) for every public repo, emitted directly on the Linux host in ~100–200 ms per package with zero Docker and zero `tty.pt` build load.*
+
+- [ ] **7.1 Unified containerless package emitters (Bark `bark-dist` + `bark-pack`)**
+  - Emit `.deb` (`dpkg-deb`), `.rpm` (`nfpm` / native cpio+header), `.pkg.tar.zst` (`tar`+`zstd`+`.PKGINFO`), `.apk` (signed concatenated `tar.gz`), `.msix`/winget (`zip` + manifest), and Homebrew `.tar.gz` + `.rb` directly from one `zig cc` staged `DESTDIR` per target ABI.
+- [ ] **7.2 Local OpenBSD `.tgz` emitter (zero `tty.pt` build load)**
+  - Generate `+CONTENTS` (`@name`, `@depend`, `@sha`, `@size`, `@ts`), `+DESC`, and gzipped `.tgz` directly on Linux from the `x86_64-openbsd` staged `DESTDIR` and sign/index in one batch upload (`tty.pt` becomes a pure static host + Git forge, never a build server).
+- [ ] **7.3 Linux-native macOS/Windows signing path (Phase 5 integration)**
+  - Keep `zig cc` ad-hoc Mach-O signing for open development releases and integrate `rcodesign` (Apple Developer ID + notarization from Linux) and `osslsigncode`/`jsign` (Windows Authenticode from Linux) so even Phase 5 signing requires zero remote macOS/Windows runners.
+- [ ] **7.4 Single-shot batched publish**
+  - Upload and re-index all built wave artifacts once per format over a single multiplexed SSH connection.
+
+---
+
+### Phase 8 — Zero-AI Operational Polish (`make release` & `make deploy`)
+*Target: make `make release` and `make deploy` 100% unattended, self-healing, and decoupled — closing every operational failure mode observed during Phase 4.*
+
+- [ ] **8.1 Decouple `make release` from `make deploy` (`Makefile`, deploy preflight)**
   - Add a dedicated `make release` target (`release-wave.sh bump --apply` → `release-preflight.sh` → `release-wave.sh advance --from 0 --to 12 --apply` → commit & push `site` submodule pointers) strictly separated from live server cutover (`make deploy`).
-  - Add a local 1-second submodule reachability pre-check to `make deploy` (fail fast if any submodule commit referenced by `HEAD` is not yet pushed to `origin`, instead of failing after uploading the deploy bundle).
-- [ ] **6.2 Package strictly from `git archive <tag>` (`~/ci/bin/ttypt-pkg-build`)**
-  - Build and pack every artifact from a clean `git archive <tag>` export instead of the live working tree, permanently preventing untracked build artifacts (e.g., 76 MB `art/` trees) or uncommitted dev HEADs from polluting packages.
-- [ ] **6.3 Fast-path pure-wrapper npm packages (`~/ci/bin/ttypt-pkg-build`)**
-  - In `build_npm_local()`, skip `npm install` before `npm pack` whenever `package.json` has no `build`/`build:wasm` script and `run_tests=false` (eliminating stalls on heavy native-dep wrappers such as `pi-mm`).
-- [ ] **6.4 Automatic network retry & `--resume` (`scripts/release-wave.sh`, `~/ci/bin/ttypt-pkg-build`)**
-  - Add 3× exponential-backoff retries on transient SSH, HTTPS mirror, and GitHub Actions network calls.
-  - Add `--resume` to skip formats/tags already verified live on `https://tty.pt/`.
-- [ ] **6.5 Preflight disk check & monorepo test parity (`scripts/release-preflight.sh`, `nd-world`)**
-  - Fail fast in `release-preflight.sh` when free disk space on `/` is below 10 GiB.
+  - Add a 1-second local submodule reachability pre-check to `make deploy` (fail fast before uploading if any referenced submodule commit is not pushed to `origin`).
+- [ ] **8.2 Build strictly from `git archive <tag>` (`~/ci/bin/ttypt-pkg-build`)**
+  - Export every release tag via `git archive` so untracked local artifacts (e.g., 76 MB `art/` trees) or uncommitted dev HEADs can never enter a package.
+- [ ] **8.3 Fast-path pure-wrapper npm packages (`~/ci/bin/ttypt-pkg-build`)**
+  - In `build_npm_local()`, skip `npm install` before `npm pack` whenever `package.json` has no `build`/`build:wasm` script and `run_tests=false` (eliminating stalls on `pi-mm`).
+- [ ] **8.4 Automatic network retry & `--resume` (`scripts/release-wave.sh`, `~/ci/bin/ttypt-pkg-build`)**
+  - Add 3× exponential-backoff retries on transient SSH/HTTPS network calls and `--resume` to skip already-live formats/tags.
+- [ ] **8.5 Preflight disk check & monorepo test parity (`scripts/release-preflight.sh`, `nd-world`)**
+  - Fail fast in `release-preflight.sh` if free disk space on `/` is below 10 GiB.
   - Add the 3 missing biome backdrops (`alpine meadow`, `mediterranean`, `wetland`) in `nd-world/art/biome/` matching `nd-biome/data/biomes.dsv` so `axil-nd/test.sh` passes without `--skip-test`.
-- [ ] **6.6 Delta-synced deploy bundle (`make deploy`)**
-  - Replace full 82 MB `scp` bundle uploads (~5 min on asymmetric uplinks) with `rsync -az` / content-addressed delta sync so `make deploy` uploads complete in ~10–20 seconds.
-
----
-
-### Phase 7 — Bark-First Two-Tier Distribution (10× Surface Reduction)
-*Target: stop generating 7 OS-native distro packages for internal plugins/libraries that Bark distributes directly.*
-
-- [ ] **7.1 Two-tier classification in `scripts/release-dag.tsv` / `.ttypt-pkg.env`**
-  - **Booter tier** (only thin OS bootstrap executables — `bark`, plus optionally top-level user servers/CLIs like `axil`/`nd` — **1–3 repos**): full native OS packages (`deb`, `rpm`, `pacman`, `apk`, `openbsd`, `winget`, `brew`) and OS code signing (Phase 5).
-  - **Module tier** (~49–51 repos — all 26 `nd-*` modules, C libraries, and `axil-*` plugins): **signed Bark `.xypkg`** (+ `@tty-pt/*` npm where JS/TS bindings exist) only.
-- [ ] **7.2 Single-pass local `SYSROOT` DAG compile**
-  - Compile Waves 0 → 12 sequentially against one local per-target staging sysroot (`~/.cache/ttypt-sysroot/<target>/`) instead of publishing Wave `W` over HTTPS and re-downloading it into containers for Wave `W+1`.
-  - Emit all `.xypkg` + npm tarballs locally and upload/re-index **once** over a single multiplexed SSH session.
-- [ ] **7.3 Collapse remote OS queues**
-  - GitHub Actions macOS runs drop from 50+ jobs to **1–3 booter jobs**; OpenBSD chroot builds drop from 50+ to **1–3 booter builds**.
-
----
-
-### Phase 8 — Zero-Docker Cross-Compilation (`zig cc` + Containerless Package Emitters)
-*Target: eliminate Docker entirely — 0 GB image cache, ~3–5 minute full 52-repo rebuilds, <30 second incremental releases from a single Linux host.*
-
-- [ ] **8.1 Replace Docker compile stages with `zig cc` (`~/ci/bin/ttypt-pkg-build`)**
-  - `zig cc -target x86_64-linux-gnu.2.17` → single portable Linux x86_64 binary for Debian, Ubuntu, Fedora, RHEL, Arch, and SUSE.
-  - `zig cc -target aarch64-linux-gnu.2.17` → native-speed ARM64 Linux (replaces `node-arm64` Docker container and QEMU).
-  - `zig cc -target x86_64-linux-musl` / `aarch64-linux-musl` → Alpine and static Linux booter binaries.
-  - `zig cc -target x86_64-windows-gnu` → Windows `.exe`/`.dll`/`.node` (replaces MinGW Docker container).
-  - `zig cc -target wasm32-freestanding` → WASM targets.
-  - Maintain minimal cached header+stub sysroots only for external OS libraries (`libssl`/`libcrypto` for `axil`, `GL`/`SDL` for `nd-mob-gl`).
-- [ ] **8.2 Containerless native package emitters (`nfpm` or lightweight archive emitter)**
-  - Emit `.deb`, `.rpm`, `.apk`, and `.pkg.tar.zst` directly from one staged `DESTDIR` in ~100–200 ms per package, signed locally with `gpg`/`openssl`, and emit `.msix` directly via `zip` + manifest.
-- [ ] **8.3 Retire `~/ci/docker/*` builder images**
-  - Keep OpenBSD chroot + GitHub Actions macOS strictly as the thin OS-native tail for the 1–3 booter repos; remove all Linux/Windows Docker builder images (reclaiming 20–60 GB permanently).
+- [ ] **8.6 Delta-synced deploy bundle (`make deploy`)**
+  - Replace full 82 MB `scp` bundle uploads (~5 min) with `rsync -az` / content-addressed delta sync (~10–20 seconds).
 
 ---
 
 ## 4. Expected Timeline Impact
 
-| Stage | Baseline (Docker × 52) | After Phases 2–3 (Cached Containers) | After Phase 7 (Bark Two-Tier) | After Phase 8 (`zig cc` + `nfpm`, Zero Docker) |
-|---|---:|---:|---:|---:|
-| Repo re-indexes | 172 (~18–25 min) | ~24–40 (~1–2 min) | **1–3 booters (<15s)** | **1–3 booters (<10s)** |
-| `node-arm64` builds (~18 addons) | ~6–8 min (QEMU) | <30s (cross container) | <30s | **<15s (`zig cc`)** |
-| Full 52-repo rebuild (all targets) | ~2–6 hrs | ~20–45 min (incl. Apple/BSD) | ~10–15 min | **~3–5 min** |
-| Incremental release (1–2 repos) | ~5–15 min | ~2–4 min | ~1–2 min | **~15–30 sec** |
-| `make deploy` (site cutover) | ~6 min | ~6 min | ~20–40 sec *(P6.6)* | **~20–40 sec** |
-| Docker disk footprint | 40–60 GB | 20–40 GB | ~5 GB | **0 GB** |
+| Stage | Baseline (Docker × 52) | After Phases 2–3 (Cached Containers) | After Phases 6–7 (`zig cc` + Containerless Bark) |
+|---|---:|---:|---:|
+| Repo re-indexes | 172 (~18–25 min) | ~24–40 (~1–2 min) | **1 batched sync (<20s)** |
+| `node-arm64` builds (~18 addons) | ~6–8 min (QEMU) | <30s (cross container) | **<15s (`zig cc`)** |
+| OpenBSD builds (52 repos) | ~25–40 min (remote `tty.pt`) | ~25–40 min (remote `tty.pt`) | **<30s (local `zig cc` + `.tgz`)** |
+| macOS builds (52 repos) | ~45–90 min (GitHub Actions) | ~45–90 min (async GHA) | **<45s (local `zig cc` Mach-O)** |
+| Full 52-repo rebuild (all targets) | ~2–6 hrs | ~45–90 min (incl. Apple/BSD) | **~3–5 min (100% local Linux)** |
+| Incremental release (1–2 repos) | ~5–15 min | ~2–4 min | **~15–30 sec** |
+| `make deploy` (site cutover) | ~6 min | ~6 min | **~20–40 sec *(P8.6)*** |
+| Docker disk footprint | 40–60 GB | 20–40 GB | **0 GB** |
