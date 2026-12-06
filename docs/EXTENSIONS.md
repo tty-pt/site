@@ -32,7 +32,7 @@ Provides multi-resolution, hierarchical episodic memory (L0 raw tool events $\ri
 
 ### Tools
 
-- **`memory_recall`**: Multi-resolution retrieval across persistent lore (`scope: "persistent"`), active/parallel/past session transcripts (`scope: "session"`), and live codebase symbols & call graphs (`scope: "code"`, `symbol`, `trace`, `diff`, `diagnose`, `guardrail`, `overview`, `zoomRef`).
+- **`memory_recall`**: Multi-resolution retrieval across persistent lore (`scope: "persistent"`), active/parallel/past session transcripts (`scope: "session"`), indexed Markdown documentation sections with exact `file.md:startLine-endLine` slices (`scope: "docs"`, `overview: true`, `symRef`), and live codebase symbols & call graphs (`scope: "code"`, `symbol`, `trace`, `diff`, `diagnose`, `guardrail`, `overview`, `zoomRef`).
 - **`memory_record`**: Record structured task episodes (`problem`, `approaches`, `diffs`, `findings`, `outcome`, `verification`). Automatically elevates standing operational rules (`standing: true`) to persistent L2 invariants.
 - **`memory_review`**: Inspect memory evidence hierarchy (`action: "inspect"`) or transition factual lifecycle status (`action: "update_lifecycle"`: tested, supported, contradicted, superseded).
 

@@ -1,7 +1,7 @@
 # Agentic Navigation & Documentation Architecture Roadmap
 
-> **Status:** `ACTIVE` (Passes 1–3 complete `2026-12-06`; Pass 4 queued)
-> **Updated:** `2026-12-06` · **Scope:** `AGENTS.md`, `docs/**`, `mods/*/README.md`, `.agents/skills/**`, `scripts/check-docs.sh`, `.pi/extensions/pi-mm/` · **Owner of:** Canonical documentation layout, zero-information-loss rules, and multi-pass optimization roadmap
+> **Status:** `COMPLETED` (All 4 passes complete `2026-12-06`; kept as canonical navigation contract)
+> **Updated:** `2026-12-06` · **Scope:** `AGENTS.md`, `docs/**`, `mods/*/README.md`, `.agents/skills/**`, `scripts/check-docs.sh`, `Makefile`, `.pi/extensions/pi-mm/` · **Owner of:** Canonical documentation layout, zero-information-loss rules, and multi-pass optimization roadmap
 
 ---
 
@@ -117,8 +117,9 @@ Status vocabulary:
 
 ---
 
-### Pass 4 — `pi-mm` Markdown Section Indexing (`scope: "docs"`)
-**Status:** Planned (optional high-leverage agent upgrade)
-- [ ] Extend `.pi/extensions/pi-mm` indexer to parse `.md` H1/H2 sections (with `Status:` metadata extraction, skipping `archive/` by default unless requested, and preserving `.business/` isolation).
-- [ ] Expose exact `file.md:startLine-endLine` lexical (`liblemma`) + semantic (`libsepal`) retrieval via `memory_recall` so agents pull targeted sections instead of reading whole 30–80 KB markdown files.
-- [ ] Verify with `npm --prefix .pi/extensions/pi-mm test`.
+### Pass 4 — `pi-mm` Markdown Section Indexing (`scope: "docs"`) & CI Gate Wiring
+**Status:** **COMPLETE (`2026-12-06`)**
+- [x] Extended `.pi/extensions/pi-mm` (`src/code/markdown_scanner.ts`, `payload_codec.ts`, `scanner.ts`, `store.ts`, `graph.ts`, `recall.ts`, `manager.ts`, `tools/recall.ts`) to deterministically parse `.md` H1/H2 sections (plus adaptive H3 splitting for `>= 60`-line H2s, fenced-code `#` immunity, and front-header `Status:` / `Owner of:` extraction), skipping `archive/`, `CHANGELOG.md`, and `external/**/*.md` while indexing active `docs/`, root `*.md`, `mods/*/README.md`, and `.agents/skills/*/SKILL.md`.
+- [x] Exposed `scope: "docs"` (plus `kind: "DocSection"` and `scope: "docs", overview: true`) in `memory_recall` returning exact `file.md:startLine-endLine` slices via hybrid lexical (`liblemma`) + semantic (`libsepal`) + heading/status ranking while keeping `scope: "code"`, `overview`, `trace`, and `diff` 100% isolated from Markdown sections.
+- [x] Wired `sh scripts/check-docs.sh` into `Makefile`'s `boundary-check` target (enforced automatically by `make test-fast` and `make test`).
+- [x] Verified with standalone unit + integration suite (`tests/docs_indexing_and_recall.test.ts`), full `npm --prefix .pi/extensions/pi-mm test`, `sh scripts/check-docs.sh`, and `make test-fast`.

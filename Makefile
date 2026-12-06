@@ -518,7 +518,7 @@ test: boundary-check unit-c-tests unit-tests pages-test integration-tests test-e
 # depends on mods: check-no-tree-rpath inspects built artifacts, which must not
 # be mid-relink when the check runs under -j
 boundary-check: mods
-	sh scripts/check-asset-sync.sh && sh scripts/check-module-boundaries.sh && sh scripts/check-ux-purity.sh && sh scripts/check-no-site-specific-js.sh && sh scripts/check-wasm-imports.sh && sh external/libstele/mk/scripts/wasm-audit.sh $(WASM_AUDIT_FLAGS) htdocs/*.wasm && sh external/libstele/mk/scripts/wasm-audit.sh --check-substrate --stele-wasm=external/libstele/npm/dist/stele.wasm external/*/npm/dist/*.wasm && sh scripts/check-no-tree-rpath.sh && sh scripts/check-no-impl-guards.sh && sh scripts/check-nd-encapsulation.sh && sh scripts/check-nd-no-static-load.sh && sh scripts/check-seven-architecture.sh && sh scripts/check-pkgconfig-versions.sh
+	sh scripts/check-asset-sync.sh && sh scripts/check-module-boundaries.sh && sh scripts/check-ux-purity.sh && sh scripts/check-no-site-specific-js.sh && sh scripts/check-wasm-imports.sh && sh external/libstele/mk/scripts/wasm-audit.sh $(WASM_AUDIT_FLAGS) htdocs/*.wasm && sh external/libstele/mk/scripts/wasm-audit.sh --check-substrate --stele-wasm=external/libstele/npm/dist/stele.wasm external/*/npm/dist/*.wasm && sh scripts/check-no-tree-rpath.sh && sh scripts/check-no-impl-guards.sh && sh scripts/check-nd-encapsulation.sh && sh scripts/check-nd-no-static-load.sh && sh scripts/check-seven-architecture.sh && sh scripts/check-pkgconfig-versions.sh && sh scripts/check-docs.sh
 
 check-makefiles:
 	sh scripts/check-makefiles.sh
