@@ -581,4 +581,118 @@ if grep -q 'repo=libmac1 .*finalize=1' "$WS/bark-mac.log"; then
 fi
 echo "PASS: Two-Track Async Apple overlaps Track A wave 1 with wave 0 macOS, preserves topological dispatch order, and finalizes addon npm"
 
+# --- 6. Phase 4: --all, --cascade, and --from/--to in plan/bump ---
+mk_phase4_repo() {
+	name="$1"
+	tag="$2"
+	git init --bare -q "$WS/remotes/$name.git"
+	mkdir -p "$WS/ext/$name"
+	git -C "$WS/ext/$name" init -q -b main
+	git -C "$WS/ext/$name" config user.name test
+	git -C "$WS/ext/$name" config user.email test@example.com
+	git -C "$WS/ext/$name" remote add origin "$WS/remotes/$name.git"
+	printf 'int %s(void) { return 0; }\n' "$name" > "$WS/ext/$name/main.c"
+	printf '# Changelog\n\n## [%s] - 2026-01-01\n\n### Added\n- Initial\n' "${tag#v}" > "$WS/ext/$name/CHANGELOG.md"
+	git -C "$WS/ext/$name" add main.c CHANGELOG.md
+	git -C "$WS/ext/$name" commit -q -m "init $name"
+	git -C "$WS/ext/$name" tag -a "$tag" -m "Release $tag"
+	git -C "$WS/ext/$name" push -q -u origin main "refs/tags/$tag"
+}
+
+mk_phase4_repo libbase v1.0.0
+printf 'int libbase(void) { return 1; }\n' > "$WS/ext/libbase/main.c"
+git -C "$WS/ext/libbase" commit -q -am "fix: libbase"
+
+mk_phase4_repo libpushed v1.0.0
+printf 'int libpushed(void) { return 2; }\n' > "$WS/ext/libpushed/main.c"
+git -C "$WS/ext/libpushed" commit -q -am "chore(release): v1.0.1"
+git -C "$WS/ext/libpushed" tag -a v1.0.1 -m "Release v1.0.1"
+
+mk_phase4_repo libmid v1.0.0
+printf 'deps=libbase\n' > "$WS/ext/libmid/.ttypt-pkg.env"
+git -C "$WS/ext/libmid" add .ttypt-pkg.env
+git -C "$WS/ext/libmid" commit -q -m "add pkg env"
+git -C "$WS/ext/libmid" tag -a v1.0.1 -m "Release v1.0.1"
+git -C "$WS/ext/libmid" push -q origin main refs/tags/v1.0.1
+
+mk_phase4_repo libtop v1.0.0
+printf '{"name":"@tty-pt/top","version":"1.0.0","dependencies":{"@tty-pt/mid":"^1.0.0"}}\n' > "$WS/ext/libtop/package.json"
+git -C "$WS/ext/libtop" add package.json
+git -C "$WS/ext/libtop" commit -q -m "add package.json"
+git -C "$WS/ext/libtop" tag -a v1.0.1 -m "Release v1.0.1"
+git -C "$WS/ext/libtop" push -q origin main refs/tags/v1.0.1
+printf 'docs update\n' > "$WS/ext/libtop/README.md"
+git -C "$WS/ext/libtop" add README.md
+git -C "$WS/ext/libtop" commit -q -m "docs: readme"
+
+mk_phase4_repo libindep v1.0.0
+
+cat > "$WS/scripts/release-dag-p4.tsv" <<'EOF'
+0	libbase	ext/libbase	changelog
+0	libpushed	ext/libpushed	changelog
+1	libmid	ext/libmid	changelog
+1	libindep	ext/libindep	changelog
+2	libtop	ext/libtop	npm,changelog
+EOF
+
+# 6a. --cascade promotes transitive dependents (libmid <- libbase, libtop <- libmid), leaves libindep clean and libpushed needs-push
+p4_casc=$(RELEASE_DAG="$WS/scripts/release-dag-p4.tsv" sh "$WS/scripts/release-wave.sh" plan --cascade --porcelain)
+printf '%s\n' "$p4_casc" | grep -q '^0	libbase	ext/libbase	needs-bump	v1.0.0	v1.0.1	patch' || {
+	echo "FAIL: cascade missing libbase: $p4_casc" >&2; exit 1
+}
+printf '%s\n' "$p4_casc" | grep -q '^0	libpushed	ext/libpushed	needs-push	v1.0.1	v1.0.1	' || {
+	echo "FAIL: cascade altered libpushed: $p4_casc" >&2; exit 1
+}
+printf '%s\n' "$p4_casc" | grep -q '^1	libmid	ext/libmid	needs-bump	v1.0.1	v1.0.2	cascade (libbase)' || {
+	echo "FAIL: cascade did not promote libmid: $p4_casc" >&2; exit 1
+}
+printf '%s\n' "$p4_casc" | grep -q '^2	libtop	ext/libtop	needs-bump	v1.0.1	v1.0.2	cascade (libmid)' || {
+	echo "FAIL: cascade did not transitively promote libtop: $p4_casc" >&2; exit 1
+}
+if printf '%s\n' "$p4_casc" | grep -q 'libindep'; then
+	echo "FAIL: cascade unexpectedly promoted unrelated libindep: $p4_casc" >&2; exit 1
+fi
+echo "PASS: plan --cascade propagates transitive dependencies without touching unrelated or needs-push repos"
+
+# 6b. --all promotes clean and docs-only repos while never double-bumping needs-push
+p4_all=$(RELEASE_DAG="$WS/scripts/release-dag-p4.tsv" sh "$WS/scripts/release-wave.sh" plan --all --porcelain)
+printf '%s\n' "$p4_all" | grep -q '^1	libindep	ext/libindep	needs-bump	v1.0.0	v1.0.1	forced (--all)' || {
+	echo "FAIL: --all did not promote clean libindep: $p4_all" >&2; exit 1
+}
+printf '%s\n' "$p4_all" | grep -q '^2	libtop	ext/libtop	needs-bump	v1.0.1	v1.0.2	forced (--all)' || {
+	echo "FAIL: --all did not promote docs-only libtop: $p4_all" >&2; exit 1
+}
+printf '%s\n' "$p4_all" | grep -q '^0	libpushed	ext/libpushed	needs-push	v1.0.1	v1.0.1	' || {
+	echo "FAIL: --all double-bumped needs-push libpushed: $p4_all" >&2; exit 1
+}
+echo "PASS: plan --all promotes clean/docs-only repos without double-bumping needs-push"
+
+# 6c. --from / --to filters plan scope
+p4_slice=$(RELEASE_DAG="$WS/scripts/release-dag-p4.tsv" sh "$WS/scripts/release-wave.sh" plan --all --from 1 --to 1 --porcelain)
+if printf '%s\n' "$p4_slice" | grep -qE '^(0|2)	'; then
+	echo "FAIL: --from 1 --to 1 leaked out-of-range wave: $p4_slice" >&2; exit 1
+fi
+[ "$(printf '%s\n' "$p4_slice" | grep -c '^1	')" -eq 2 ] || {
+	echo "FAIL: --from 1 --to 1 expected 2 wave-1 entries: $p4_slice" >&2; exit 1
+}
+echo "PASS: --from/--to slices plan scope accurately"
+
+# 6d. bump --all --apply bumps clean & docs-only repos cleanly and leaves needs-push untouched
+RELEASE_DAG="$WS/scripts/release-dag-p4.tsv" sh "$WS/scripts/release-wave.sh" bump --all --apply >/dev/null
+[ "$(git -C "$WS/ext/libindep" describe --tags --abbrev=0)" = "v1.0.1" ] || {
+	echo "FAIL: libindep not tagged v1.0.1 after bump --all --apply" >&2; exit 1
+}
+[ "$(git -C "$WS/ext/libpushed" describe --tags --abbrev=0)" = "v1.0.1" ] || {
+	echo "FAIL: libpushed tag changed after bump --all --apply" >&2; exit 1
+}
+[ "$(git -C "$WS/ext/libtop" describe --tags --abbrev=0)" = "v1.0.2" ] || {
+	echo "FAIL: libtop not tagged v1.0.2 after bump --all --apply" >&2; exit 1
+}
+grep -q '"version":"1.0.2"' "$WS/ext/libtop/package.json" || {
+	echo "FAIL: libtop package.json not bumped to 1.0.2" >&2; exit 1
+}
+sh "$ROOT/scripts/release-preflight.sh" --changelog-file "$WS/ext/libindep/CHANGELOG.md" >/dev/null
+sh "$ROOT/scripts/release-preflight.sh" --changelog-file "$WS/ext/libtop/CHANGELOG.md" >/dev/null
+echo "PASS: bump --all --apply bumps clean/docs-only repos with valid SemVer CHANGELOGs and preserves needs-push"
+
 echo "run-test-release-tools: ALL PASS"

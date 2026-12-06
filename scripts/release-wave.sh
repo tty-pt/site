@@ -3,10 +3,10 @@
 # scripts/release-dag.tsv. Dry-run by default for push/advance; pass --apply to push.
 #
 # Usage:
-#   sh scripts/release-wave.sh status [--wave N] [--no-gh]
-#   sh scripts/release-wave.sh plan [--wave N] [--allow-dirty] [--allow-undocumented-api] [--porcelain]
-#   sh scripts/release-wave.sh check-docs [--wave N] [--allow-undocumented-api]
-#   sh scripts/release-wave.sh bump [--wave N] [--apply] [--allow-dirty] [--allow-undocumented-api]
+#   sh scripts/release-wave.sh status [--wave N] [--from N] [--to M] [--no-gh]
+#   sh scripts/release-wave.sh plan [--wave N] [--from N] [--to M] [--all] [--cascade] [--allow-dirty] [--allow-undocumented-api] [--porcelain]
+#   sh scripts/release-wave.sh check-docs [--wave N] [--from N] [--to M] [--allow-undocumented-api]
+#   sh scripts/release-wave.sh bump [--wave N] [--from N] [--to M] [--all] [--cascade] [--apply] [--allow-dirty] [--allow-undocumented-api]
 #   sh scripts/release-wave.sh push --wave N [--apply] [--republish] [--jobs N] [--no-batch] [--no-wait] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
 #   sh scripts/release-wave.sh advance [--from N] [--to M] [--apply] [--republish] [--jobs N] [--no-batch] [--sync-mac] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
 #   sh scripts/release-wave.sh ledger [--no-gh]
@@ -35,6 +35,8 @@ SYNC_MAC=0
 NO_BATCH=0
 NO_SIGN="${RELEASE_NO_SIGN:-0}"
 REPUBLISH=0
+BUMP_ALL=0
+CASCADE=0
 ALLOW_DIRTY=0
 ALLOW_UNDOC_API=0
 PORCELAIN=0
@@ -72,6 +74,8 @@ while [ $# -gt 0 ]; do
 		--no-batch)               NO_BATCH=1; shift ;;
 		--no-sign)                NO_SIGN=1; shift ;;
 		--republish)              REPUBLISH=1; shift ;;
+		--all)                    BUMP_ALL=1; shift ;;
+		--cascade)                CASCADE=1; shift ;;
 		--allow-dirty)            ALLOW_DIRTY=1; shift ;;
 		--allow-undocumented-api) ALLOW_UNDOC_API=1; shift ;;
 		--porcelain)              PORCELAIN=1; shift ;;
@@ -263,6 +267,172 @@ EOF
 	next_tag=$(next_semver_tag "$tag" "$kind")
 	short_sample=$(printf '%s' "$sample" | cut -c1-60)
 	echo "needs-bump	$tag	$next_tag	$kind ($short_sample)"
+}
+
+CASCADE_MAP=""
+
+wave_in_scope() {
+	_w="$1"
+	if [ -n "$WAVE_FILTER" ]; then
+		[ "$_w" = "$WAVE_FILTER" ]
+		return $?
+	fi
+	[ "$_w" -ge "$FROM_WAVE" ] && [ "$_w" -le "$TO_WAVE" ]
+}
+
+# Build transitive downstream trigger map (repo<TAB>trigger_dep) for --cascade.
+# Seeds are all active non-root repos currently classified as needs-bump or needs-push.
+build_cascade_map() {
+	CASCADE_MAP=""
+	[ "$CASCADE" -eq 1 ] && [ "$BUMP_ALL" -eq 0 ] || return 0
+	_seeds=""
+	while IFS='	' read -r _cw _cr _cp _cf; do
+		case "$_cw" in ""|\#*|-*) continue ;; esac
+		case ",$_cf," in *,archived,*|*,root,*) continue ;; esac
+		_cd="$ROOT/$_cp"
+		[ -e "$_cd/.git" ] || continue
+		_ccls=$(classify_repo "$_cd")
+		IFS='	' read -r _cact _ccur _cnxt _crsn <<EOF
+$_ccls
+EOF
+		case "$_cact" in
+			needs-bump|needs-push)
+				_seeds="${_seeds}${_cr}
+"
+				;;
+		esac
+	done < "$DAG"
+	[ -n "$_seeds" ] || return 0
+	CASCADE_MAP=$(python3 - "$ROOT" "$DAG" "$_seeds" <<'PY'
+import glob, json, os, re, sys
+
+root, dag_path, seeds_raw = sys.argv[1], sys.argv[2], sys.argv[3]
+seeds = {s.strip() for s in seeds_raw.splitlines() if s.strip()}
+
+by_repo = {}
+with open(dag_path, encoding="utf-8") as f:
+    for raw in f:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) != 4:
+            continue
+        w_str, repo, path, flags_str = parts
+        flags = set(t for t in flags_str.split(",") if t)
+        if w_str == "-" or "archived" in flags or "root" in flags or path == ".":
+            continue
+        try:
+            wave = int(w_str)
+        except ValueError:
+            continue
+        by_repo[repo] = (wave, path)
+
+lib_to_repo = {}
+for repo in by_repo:
+    lib_to_repo[repo] = repo
+    if repo.startswith("lib"):
+        lib_to_repo[repo[3:]] = repo
+
+direct_deps = {}
+for repo, (wave, path) in by_repo.items():
+    d = os.path.join(root, path)
+    deps = set()
+    if os.path.isdir(d):
+        for wf in glob.glob(os.path.join(d, ".github", "workflows", "*.yml")):
+            try:
+                txt = open(wf, encoding="utf-8").read()
+            except Exception:
+                continue
+            for m in re.finditer(r"^\s*deps:\s*['\"]?([^'\"\n#]+)", txt, re.M):
+                for tok in re.split(r"[,\s]+", m.group(1).strip()):
+                    if tok in by_repo:
+                        deps.add(tok)
+        pkg_env = os.path.join(d, ".ttypt-pkg.env")
+        if os.path.isfile(pkg_env):
+            txt = open(pkg_env, encoding="utf-8").read()
+            for m in re.finditer(r"^\s*(?:PKG_)?deps(?:_[a-z]+)?\s*=\s*['\"]?([^'\"\n#]+)", txt, re.M | re.I):
+                for tok in re.split(r"[,\s]+", m.group(1).strip()):
+                    if tok in by_repo:
+                        deps.add(tok)
+        for pj in (os.path.join(d, "package.json"), os.path.join(d, "npm", "package.json")):
+            if os.path.isfile(pj):
+                try:
+                    pdata = json.load(open(pj, encoding="utf-8"))
+                    for dep_key in pdata.get("dependencies", {}) or {}:
+                        if dep_key.startswith("@tty-pt/"):
+                            short = dep_key[len("@tty-pt/"):]
+                            if short in lib_to_repo:
+                                deps.add(lib_to_repo[short])
+                except Exception:
+                    pass
+        mk = os.path.join(d, "Makefile")
+        if os.path.isfile(mk):
+            txt = open(mk, encoding="utf-8").read()
+            for m in re.finditer(r"^LDLIBS-[^:=\n]+[:?]?=\s*(.*)$", txt, re.M):
+                for tok in m.group(1).split():
+                    if tok.startswith("-l"):
+                        name = tok[2:]
+                        if name in lib_to_repo:
+                            deps.add(lib_to_repo[name])
+            for m in re.finditer(r"^ND_DEPS\s*[:?+]?=\s*(.*)$", txt, re.M):
+                for tok in m.group(1).split():
+                    if tok in lib_to_repo:
+                        deps.add(lib_to_repo[tok])
+    deps.discard(repo)
+    direct_deps[repo] = deps
+
+affected = set(seeds)
+triggers = {}
+# Propagate strictly in ascending wave order (guaranteed acyclic by check-release-dag.sh)
+ordered = sorted(by_repo.items(), key=lambda kv: (kv[1][0], kv[0]))
+for repo, (wave, _) in ordered:
+    if repo in affected:
+        continue
+    hit = [dep for dep in direct_deps.get(repo, ()) if dep in affected]
+    if hit:
+        # Prefer direct seed dep if present, else lowest-wave/lexicographically first dep
+        hit.sort(key=lambda dep: (0 if dep in seeds else 1, by_repo[dep][0], dep))
+        affected.add(repo)
+        triggers[repo] = hit[0]
+
+for repo, (wave, _) in ordered:
+    if repo in triggers:
+        print(f"{repo}\t{triggers[repo]}")
+PY
+	)
+}
+
+cascade_trigger_for() {
+	_target="$1"
+	[ -n "$CASCADE_MAP" ] || return 0
+	printf '%s\n' "$CASCADE_MAP" | awk -F'\t' -v r="$_target" '$1 == r {print $2; exit}'
+}
+
+effective_classify_repo() {
+	_dir="$1"
+	_repo="$2"
+	_cls=$(classify_repo "$_dir")
+	IFS='	' read -r _act _cur _nxt _rsn <<EOF
+$_cls
+EOF
+	case "$_act" in
+		clean|docs-only)
+			if [ "$BUMP_ALL" -eq 1 ]; then
+				_nxt=$(next_semver_tag "$_cur" patch)
+				echo "needs-bump	$_cur	$_nxt	forced (--all)"
+				return 0
+			elif [ "$CASCADE" -eq 1 ]; then
+				_trig=$(cascade_trigger_for "$_repo")
+				if [ -n "$_trig" ]; then
+					_nxt=$(next_semver_tag "$_cur" patch)
+					echo "needs-bump	$_cur	$_nxt	cascade ($_trig)"
+					return 0
+				fi
+			fi
+			;;
+	esac
+	printf '%s\n' "$_cls"
 }
 
 apply_repo_bump() {
@@ -578,9 +748,7 @@ cmd_status() {
 	printf '%-4s %-18s %-10s %-10s %-14s %s\n' "WAVE" "REPO" "HEAD" "TAG" "TAG_AT_HEAD" "TTYPT_LIVE"
 	while IFS='	' read -r wave repo path flags; do
 		case "$wave" in ""|\#*|-*) continue ;; esac
-		if [ -n "$WAVE_FILTER" ] && [ "$wave" != "$WAVE_FILTER" ]; then
-			continue
-		fi
+		wave_in_scope "$wave" || continue
 		dir="$ROOT/$path"
 		if [ ! -e "$dir/.git" ]; then
 			printf '%-4s %-18s %-10s %-10s %-14s %s\n' "$wave" "$repo" "missing" "-" "-" "-"
@@ -1154,9 +1322,7 @@ cmd_check_docs() {
 	while IFS='	' read -r wave repo path flags; do
 		case "$wave" in ""|\#*|-*) continue ;; esac
 		case ",$flags," in *,archived,*|*,root,*) continue ;; esac
-		if [ -n "$WAVE_FILTER" ] && [ "$wave" != "$WAVE_FILTER" ]; then
-			continue
-		fi
+		wave_in_scope "$wave" || continue
 		dir="$ROOT/$path"
 		[ -e "$dir/.git" ] || continue
 		cls=$(classify_repo "$dir")
@@ -1182,6 +1348,7 @@ EOF
 }
 
 cmd_plan() {
+	build_cascade_map
 	n_bump=0
 	n_push=0
 	n_docs=0
@@ -1194,12 +1361,10 @@ cmd_plan() {
 	while IFS='	' read -r wave repo path flags; do
 		case "$wave" in ""|\#*|-*) continue ;; esac
 		case ",$flags," in *,archived,*|*,root,*) continue ;; esac
-		if [ -n "$WAVE_FILTER" ] && [ "$wave" != "$WAVE_FILTER" ]; then
-			continue
-		fi
+		wave_in_scope "$wave" || continue
 		dir="$ROOT/$path"
 		[ -e "$dir/.git" ] || continue
-		cls=$(classify_repo "$dir")
+		cls=$(effective_classify_repo "$dir" "$repo")
 		IFS='	' read -r action cur_tag next_tag reason <<EOF
 $cls
 EOF
@@ -1244,18 +1409,17 @@ EOF
 }
 
 cmd_bump() {
+	build_cascade_map
 	# Pre-flight pass: fail closed BEFORE mutating any repo on dirty trees or missing API docs
 	dirty=0
 	api_doc_miss=0
 	while IFS='	' read -r wave repo path flags; do
 		case "$wave" in ""|\#*|-*) continue ;; esac
 		case ",$flags," in *,archived,*|*,root,*) continue ;; esac
-		if [ -n "$WAVE_FILTER" ] && [ "$wave" != "$WAVE_FILTER" ]; then
-			continue
-		fi
+		wave_in_scope "$wave" || continue
 		dir="$ROOT/$path"
 		[ -e "$dir/.git" ] || continue
-		cls=$(classify_repo "$dir")
+		cls=$(effective_classify_repo "$dir" "$repo")
 		IFS='	' read -r action cur_tag next_tag reason <<EOF
 $cls
 EOF
@@ -1284,12 +1448,10 @@ EOF
 	while IFS='	' read -r wave repo path flags; do
 		case "$wave" in ""|\#*|-*) continue ;; esac
 		case ",$flags," in *,archived,*|*,root,*) continue ;; esac
-		if [ -n "$WAVE_FILTER" ] && [ "$wave" != "$WAVE_FILTER" ]; then
-			continue
-		fi
+		wave_in_scope "$wave" || continue
 		dir="$ROOT/$path"
 		[ -e "$dir/.git" ] || continue
-		cls=$(classify_repo "$dir")
+		cls=$(effective_classify_repo "$dir" "$repo")
 		IFS='	' read -r action cur_tag next_tag reason <<EOF
 $cls
 EOF
