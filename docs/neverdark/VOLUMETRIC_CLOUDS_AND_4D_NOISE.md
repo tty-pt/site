@@ -3,7 +3,7 @@
 **Document Type**: Canonical Architecture Specification  
 **Status**: Authoritative Reference  
 **Scope**: `libchaff` (`external/libchaff`), NeverDark Seven 3D WebGL2 Renderer (`mods/nd/ux/nd_seven_gl.h`, `mods/nd/ux/nd_seven_gl.c`, `mods/nd/ux/nd_seven.c`)  
-**Related Specifications**: [`docs/MULTI_SCALE_NOISE_AND_GPU_ARCHITECTURE.md`](MULTI_SCALE_NOISE_AND_GPU_ARCHITECTURE.md), [`docs/RECUR_NOISE.md`](RECUR_NOISE.md), [`docs/25D.md`](25D.md), [`docs/WATER_REQUIREMENTS.md`](WATER_REQUIREMENTS.md)
+**Related Specifications**: [`docs/neverdark/MULTI_SCALE_NOISE_AND_GPU_ARCHITECTURE.md`](MULTI_SCALE_NOISE_AND_GPU_ARCHITECTURE.md), [`docs/neverdark/RECUR_NOISE.md`](RECUR_NOISE.md), [`docs/neverdark/25D.md`](25D.md), [`docs/neverdark/WATER_REQUIREMENTS.md`](WATER_REQUIREMENTS.md)
 
 ---
 

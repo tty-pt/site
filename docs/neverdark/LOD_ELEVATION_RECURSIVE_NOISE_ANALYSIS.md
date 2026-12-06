@@ -1,6 +1,6 @@
 # LOD Elevation Growth & Recursive Noise Blending Analysis
 
-> **Status:** `ACTIVE` (technical analysis; pairs with `docs/RECUR_NOISE.md` & `docs/PHOTOREAL_TERRAIN_ROADMAP.md`)
+> **Status:** `ACTIVE` (technical analysis; pairs with `docs/neverdark/RECUR_NOISE.md` & `docs/neverdark/PHOTOREAL_TERRAIN_ROADMAP.md`)
 > **Updated:** `2026-12-06` · **Scope:** `external/libchaff/**`, `external/nd-world/**`, `mods/nd/seven/**` · **Owner of:** LOD elevation growth, slope preservation, and recursive octave blending analysis
 
 **Authoritative Technical Reference & Architecture Document**  

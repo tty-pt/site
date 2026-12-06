@@ -20,5 +20,5 @@ Browser-side WebAssembly enhancement for global site navigation, mobile menu dra
 
 ## Related Docs
 
-- `docs/WEB_HAL_SPECIFICATION.md` — Client-side WASM substrate and event hydration.
+- `docs/wasm/WEB_HAL_SPECIFICATION.md` — Client-side WASM substrate and event hydration.
 - `docs/CONVENTIONS.md` — C-isomorphic compilation rules.

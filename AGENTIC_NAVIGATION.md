@@ -1,6 +1,6 @@
 # Agentic Navigation & Documentation Architecture Roadmap
 
-> **Status:** `ACTIVE` (Pass 1 complete `2026-12-06`; Passes 2–4 queued)
+> **Status:** `ACTIVE` (Passes 1–2 complete `2026-12-06`; Passes 3–4 queued)
 > **Updated:** `2026-12-06` · **Scope:** `AGENTS.md`, `docs/**`, `mods/*/README.md`, `.agents/skills/**`, `scripts/check-docs.sh`, `.pi/extensions/pi-mm/` · **Owner of:** Canonical documentation layout, zero-information-loss rules, and multi-pass optimization roadmap
 
 ---
@@ -100,12 +100,12 @@ Status vocabulary:
 ---
 
 ### Pass 2 — Public `docs/` Domain Taxonomy, Hubs & Lossless Archival
-**Status:** Planned (awaiting user sign-off on path-stability preference for core `docs/*.md`)
-- [ ] Decide core path stability: either keep the ~13 core site manuals (`OVERVIEW.md`, `ARCHITECTURE.md`, `BUILD.md`, `TESTING.md`, etc.) at `docs/*.md` and create subfolders for the remaining domains (`docs/neverdark/`, `docs/wasm/`, `docs/release/`, `docs/ai/`), or group all 5 domains uniformly (`docs/site/`, `docs/neverdark/`, `docs/wasm/`, `docs/release/`, `docs/ai/`).
-- [ ] Create 1-page `README.md` hub in each domain folder clearly separating **Canonical Reference**, **Active Plan**, and **Historical / Archive**.
-- [ ] Move completed roadmaps (`CODEBASE_IMPROVEMENT_ROADMAP.md`, `ND_PERFORMANCE_ROADMAP.md`) and superseded NeverDark/WASM handoffs/analyses into `docs/archive/<domain>/` **verbatim (zero lines lost)**, updating every internal markdown link and in-code doc reference (`rg` check before moving).
-- [ ] Slim `AGENTS.md` Topic Index from 57 flat rows to ~8 domain hub rows (cutting every-turn prompt overhead by ~35% with 1-hop discovery).
-- [ ] Re-verify with `sh scripts/check-docs.sh` + `make test-fast`.
+**Status:** **COMPLETE (`2026-12-06`)**
+- [x] Kept the 14 core site manuals (`OVERVIEW.md`, `ARCHITECTURE.md`, `CONVENTIONS.md`, `DESIGN.md`, `GOALS.md`, `BUILD.md`, `TESTING.md`, `REPORT_TEMPLATE.md`, `STYLING.md`, `SCHEMA.md`, `FILTERS.md`, `PICKERS.md`, `EXTENSIONS.md`, `SIBLING_REPOS.md`) at `docs/*.md` for 100% path stability across Constitution, skills, and hooks; grouped specialized domains into `docs/neverdark/` (20), `docs/wasm/` (5), `docs/release/` (4), and `docs/ai/` (3).
+- [x] Created 1-page `README.md` hubs (`docs/README.md` + `docs/{neverdark,wasm,release,ai}/README.md`) clearly separating **Canonical Reference**, **Active Roadmaps**, and **Archive / Historical**.
+- [x] Code-verified all remaining roadmaps/plans and moved 11 `COMPLETED`/`SUPERSEDED`/`ARCHIVED` docs verbatim (~206 KB, **zero prose lost**) into `docs/archive/` (`CODEBASE_IMPROVEMENT_ROADMAP`, `ADVANCED_GIT_RECOVERY`, `handoffs/handoff-water-realism`, `neverdark/{ND_PERFORMANCE_ROADMAP,TERRAIN_ROADMAP,ND_INTERACTIVITY_AND_LOD_PLAN,CREATURE_NEXTGEN_PLAN,REALISM_MOB,NEXT_GEN_ND_ARCHITECTURE}`, `wasm/{NEXT_GEN_WASM_ARCHITECTURAL_PLAN,WEB_HAL_IMPLEMENTATION_PLAN}`), updating `docs/archive/README.md` and every internal link/reference.
+- [x] Slimmed `AGENTS.md` Topic Index from 57 flat rows to core manuals + 4 domain hubs + archive + root roadmaps.
+- [x] Extended `scripts/check-docs.sh` to enforce domain hub `README.md` presence and verified with `sh scripts/check-docs.sh` + `make test-fast`.
 
 ---
 

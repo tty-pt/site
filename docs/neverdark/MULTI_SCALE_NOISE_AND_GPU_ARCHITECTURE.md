@@ -278,4 +278,4 @@ Switching chunk generation in `chunk_get_or_create()` from 20,480 scalar queries
 7. **Phase 7: 4D Spatiotemporal Noise & Volumetric Clouds (COMPLETE)**:
    * Implemented pure-integer 4D sample/gradient algorithms with $16 \to 8 \to 4$ hypercube dimensional reduction in `libchaff` (`external/libchaff`).
    * Implemented 8-octave observer-gated ("quantum") 4D volumetric cloud deck, Horizon Zero Dawn billow erosion, and single-probe analytical spatial gradient raymarching in NeverDark Seven (`s_fs_cloud`, `nd_seven_gl_flush_clouds`).
-   * See [`docs/VOLUMETRIC_CLOUDS_AND_4D_NOISE.md`](VOLUMETRIC_CLOUDS_AND_4D_NOISE.md) for full specification.
+   * See [`docs/neverdark/VOLUMETRIC_CLOUDS_AND_4D_NOISE.md`](VOLUMETRIC_CLOUDS_AND_4D_NOISE.md) for full specification.

@@ -1,8 +1,9 @@
 # Specification: axil-nd MCP/BCP Protocol Architecture & Modernization
 
-**Status:** Proposed Architecture  
-**Target Subsystems:** `external/axil-nd`, `external/nd-mcp`, `external/nd-bus`, `mods/nd/ux`  
-**Related Documents:** `docs/ND-VIEWPORTS.md`, `external/axil-nd/IDEAS.md`
+> **Status:** `PARTIAL` (`ND_BCP_CHANNEL_DEF` and `nd_bcp_reader_t` landed in `external/axil-nd/include/nd/{bcp-types.h,bcp.h}`; `ND_BCP_ACTION_INVOKE` pending)
+> **Updated:** `2026-12-06` · **Scope:** `external/axil-nd`, `external/nd-mcp`, `external/nd-bus`, `mods/nd/ux` · **Owner of:** MCP/BCP protocol modernization spec
+
+**Related Documents:** `docs/neverdark/ND-VIEWPORTS.md`, `external/axil-nd/IDEAS.md`
 
 ---
 

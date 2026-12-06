@@ -1,6 +1,6 @@
 # NeverDark Procedural 3D Terrain & Cavern Architecture Roadmap
 
-> **Status:** `PARTIAL` (unified `<nd/field.h>` + `<ttypt/chaff_surf.h>` landed; see `docs/PHOTOREAL_TERRAIN_ROADMAP.md` for current Phases 3–8)
+> **Status:** `SUPERSEDED -> docs/neverdark/PHOTOREAL_TERRAIN_ROADMAP.md` (Phases 1–6 foundation landed in `<nd/terrain.h>`, `<nd/field.h>`, `tests/unit/test_terrain_3d.c`, and `mods/nd/seven/`; active roadmap is Phases 3–8 in `docs/neverdark/PHOTOREAL_TERRAIN_ROADMAP.md`)
 > **Updated:** `2026-12-06` · **Scope:** `external/nd-world/**`, `external/nd-seven/**`, `mods/nd/seven/**` · **Owner of:** Centralized 3D procedural terrain & subterranean cavern roadmap
 
 ## 1. Executive Summary & Vision

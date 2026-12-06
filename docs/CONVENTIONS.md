@@ -203,7 +203,7 @@ No `#if`/`#ifdef` for node branching in UX renderers. Branch on runtime
 file outside `ux/` (`GOALS.md:§3`). Allowed only: `#ifndef *_C` include guards,
 `__attribute__((import_module("env")…))` host imports,
 `site_ui.c:#ifndef __wasm__` aggregator, and
-`site_page.c:#if __has_include` fallback (`docs/WEB_HAL_SPECIFICATION.md` id-drift).
+`site_page.c:#if __has_include` fallback (`docs/wasm/WEB_HAL_SPECIFICATION.md` id-drift).
 
 ## Data-layer invariants (write path)
 
@@ -236,8 +236,8 @@ The site is pure C with progressive WASM enhancement. **No site-specific JavaScr
 
 - Do not commit `*.so`, `*.o`, `*.wasm`, swap files, or Rust `target/`.
 - Include-source reuse is sanctioned for C-isomorphic units (see
-  `docs/WEB_HAL_SPECIFICATION.md`): only `site_ui.c|list.c`.
-- `bud_patch_text` must target a TEXT node, not an element (`docs/WEB_HAL_SPECIFICATION.md`).
+  `docs/wasm/WEB_HAL_SPECIFICATION.md`): only `site_ui.c|list.c`.
+- `bud_patch_text` must target a TEXT node, not an element (`docs/wasm/WEB_HAL_SPECIFICATION.md`).
 
 ## Database Retrieval Patterns (`libcorm`)
 

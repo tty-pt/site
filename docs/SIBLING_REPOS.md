@@ -45,8 +45,8 @@ pass through for HTTP/WS-upgrade requests).
 Local LLM inference, OpenAI-compatible streaming chat, and dense vector embeddings engine
 running on port 4242 (`libaxil-auren.so`). `axil-auren` moved to private proprietary
 distribution after historical public release `v1.6.6` while remaining **free to use** as
-an authorized binary service. Full guide and Pi agent setup in `docs/LOCAL_LLM.md`.
-To build custom semantic and hybrid search engines with `axil-auren`, `libsepal`, and `liblemma`, see `docs/SEMANTIC_SEARCH.md`.
+an authorized binary service. Full guide and Pi agent setup in `docs/ai/LOCAL_LLM.md`.
+To build custom semantic and hybrid search engines with `axil-auren`, `libsepal`, and `liblemma`, see `docs/ai/SEMANTIC_SEARCH.md`.
 
 ---
 

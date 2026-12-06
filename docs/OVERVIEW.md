@@ -36,7 +36,7 @@ to wasm32-wasi for browser-side polish.
 | `external/libhyle-react` | React 19 / Next.js components and `useSyncExternalStore` hooks for Hyle datasets (`@tty-pt/hyle-react`) |
 | `external/axil-tty` | WebSocket-to-PTY terminal streaming bridge |
 | `external/axil-nd` | modular NeverDark MUCK engine running in-process behind Axil |
-| `axil-auren` *(optional `.business/axil-auren`)* | proprietary free-to-use local LLM inference, embedding, and System One decision engine (see `docs/SIBLING_REPOS.md` & `docs/LOCAL_LLM.md`) |
+| `axil-auren` *(optional `.business/axil-auren`)* | proprietary free-to-use local LLM inference, embedding, and System One decision engine (see `docs/SIBLING_REPOS.md` & `docs/ai/LOCAL_LLM.md`) |
 | `mods/*` | site modules — thin composition layers wiring the libraries together (`core`, `common`, `i18n`, `source`, `index`, `auth`, `mpfd`, `site_chrome`, `song`, `poem`, `gig`, `grp`, `software`, `nd`, `chat`, `resume`, `forge`) |
 
 ## Framework-pair model (the governing design rule)
@@ -113,15 +113,9 @@ the repo root (prereqs in `docs/BUILD.md`).
 | Run or write tests | `docs/TESTING.md` |
 | Write idiomatic C / handlers / follow conventions | `docs/CONVENTIONS.md` |
 | Change styling or CSS assets | `docs/STYLING.md` |
-| Understand the Web HAL C/WASM systems architecture | `docs/WEB_HAL_SPECIFICATION.md` |
-| Follow the Web HAL implementation roadmap | `docs/WEB_HAL_IMPLEMENTATION_PLAN.md` |
-| Understand unified client WASM kernel & colocated adapters | `docs/MONOREPO_UNIFIED_WASM_KERNEL.md` / `docs/NEXT_GEN_WASM_ARCHITECTURAL_PLAN.md` / `docs/COLOCATED_NODE_WASM_ADAPTERS.md` |
-| Touch filtering / multi-ref semantics | `docs/FILTERS.md` |
-| Touch schema strings / UI hints | `docs/SCHEMA.md` |
-| Touch omni-dropdown pickers | `docs/PICKERS.md` |
-| Build custom semantic & hybrid search (`axil-auren`, `libsepal`, `liblemma`) | `docs/SEMANTIC_SEARCH.md` |
-| Configure local LLM inference & multi-axis memory fusion | `docs/LOCAL_LLM.md` / `docs/MULTI_AXIS_MEMORY_FUSION.md` |
-| Understand NeverDark 2.5D Seven terrain, noise & LOD hierarchy | `docs/25D.md` / `docs/TERRAIN_ROADMAP.md` / `docs/RECUR_NOISE.md` / `docs/LOD_ELEVATION_RECURSIVE_NOISE_ANALYSIS.md` / `docs/ANALYSIS_TERRAIN_CHUNKS_LOD_STRATOSPHERE.md` / `docs/MULTI_SCALE_NOISE_AND_GPU_ARCHITECTURE.md` |
-| Understand physical water optics, shorelines & billboard submergence | `docs/WATER_REQUIREMENTS.md` / `docs/SHORE.md` / `docs/GUIDE_BILLBOARD_SHALLOW_WATER_OPTICS.md` / `docs/handoff-water-realism.md` |
-| Understand NeverDark viewports, collision, persistence, BCP & deployment | `docs/ND-VIEWPORTS.md` / `docs/NEXT_GEN_ND_ARCHITECTURE.md` / `docs/NEVERDARK_FULL_UNIVERSE_DEPLOYMENT.md` / `docs/SEVEN_WAYS_COLLISION_ANALYSIS.md` / `docs/AOT_GAME_CONTENTS_ANALYSIS.md` / `docs/ND-PERSISTENCE-LIFECYCLE.md` / `docs/AXIL_ND_MCP_BCP_IMPROVEMENT_SPEC.md` |
-| Work with sibling repos, CI/NPM distribution, extensions & git recovery | `docs/SIBLING_REPOS.md` / `docs/CI_NPM_DISTRIBUTION.md` / `docs/RELEASE_EXECUTION_STRATEGY.md` / `docs/EXTENSIONS.md` / `docs/ADVANCED_GIT_RECOVERY.md` |
+| Understand Web HAL, unified WASM kernel, `.cx` UI & adapters | `docs/wasm/README.md` (`docs/wasm/WEB_HAL_SPECIFICATION.md`, `docs/wasm/CX_NATIVE_REACTIVE_UI_SPEC.md`) |
+| Touch filtering, schema strings, or omni-dropdown pickers | `docs/FILTERS.md` · `docs/SCHEMA.md` · `docs/PICKERS.md` |
+| Configure local LLM inference, semantic search & memory fusion | `docs/ai/README.md` (`docs/ai/LOCAL_LLM.md`, `docs/ai/SEMANTIC_SEARCH.md`, `docs/ai/MULTI_AXIS_MEMORY_FUSION.md`) |
+| Work on NeverDark MUCK, Seven 2.5D/3D, terrain, water, clouds or creatures | `docs/neverdark/README.md` (`docs/neverdark/PHOTOREAL_TERRAIN_ROADMAP.md`, `docs/neverdark/25D.md`, `docs/neverdark/WORLD_MATH.md`) |
+| Ship releases, CI/NPM packages, or mobile/desktop builds | `docs/release/README.md` (`docs/release/RELEASE_EXECUTION_STRATEGY.md`, `docs/release/RELEASE_PIPELINE_ROADMAP.md`) |
+| Work with sibling repos, Pi extensions, or completed archives | `docs/SIBLING_REPOS.md` · `docs/EXTENSIONS.md` · `docs/archive/README.md` |

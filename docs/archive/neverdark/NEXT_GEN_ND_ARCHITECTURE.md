@@ -1,6 +1,6 @@
 # Next-Generation NeverDark Architecture: Unified Single-Socket WebSocket, Declarative BCP Framework, Reactive Scene Synchronizer, and Full-Fidelity Hydration
 
-> **Status:** `ACTIVE` (core single-socket WS/BCP/hydration architecture implemented)
+> **Status:** `COMPLETED` (`axil-ws.h`, `bcp-meta.h`, `nd_scene.h`, `nd_state_serialize()`, and `scripts/new-nd-module.sh` all shipped; live references: `mods/nd/README.md`, `external/axil-nd/README.md`, `docs/neverdark/ND-VIEWPORTS.md`)
 > **Updated:** `2026-12-06` · **Scope:** `external/axil/**`, `external/axil-nd/**`, `external/axil-tty/**`, `mods/nd/**` · **Owner of:** Single-socket multiplexed WebSocket, declarative BCP, and reactive scene sync
 
 ## Executive Summary

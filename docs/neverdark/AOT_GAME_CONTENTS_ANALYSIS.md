@@ -216,4 +216,4 @@ Handle the kind in the render switch or let the table's `sprite_base` automatica
 | **R4**: Seven Renderer Continuous Rendering | `test_seven_render.c` | Verify rock/stone sprites drawn across visible tiles from map |
 | **R5**: In-Room Spawn & Deduplication | `test_seven_render.c` | Verify no pop-in at `s_spots` when stepping into stone room |
 | **R6**: Extensible Architecture | Framework structure | Verified single-owner decorator chaining in `nd-core` |
-| **R7**: Comprehensive Analysis | Documentation | `docs/AOT_GAME_CONTENTS_ANALYSIS.md` deliverable |
+| **R7**: Comprehensive Analysis | Documentation | `docs/neverdark/AOT_GAME_CONTENTS_ANALYSIS.md` deliverable |

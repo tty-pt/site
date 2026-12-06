@@ -1,6 +1,6 @@
 # TASK HANDOFF: Realistic pure-C water for the NeverDark Seven stage (libnoise, world-anchored)
 
-> **Status:** `SUPERSEDED -> docs/WATER_REQUIREMENTS.md` (Beer-Lambert absorption, Fresnel sky reflection, animated caustics, and submerged refraction implemented in `mods/nd/seven/nd_seven_gl_shaders_water.c`; `libnoise` renamed to `libchaff`; `pi-quest` retired. Preserved verbatim for historical context.)
+> **Status:** `SUPERSEDED -> docs/neverdark/WATER_REQUIREMENTS.md` (Beer-Lambert absorption, Fresnel sky reflection, animated caustics, and submerged refraction implemented in `mods/nd/seven/nd_seven_gl_shaders_water.c`; `libnoise` renamed to `libchaff`; `pi-quest` retired. Preserved verbatim for historical context.)
 > **Updated:** `2026-12-06` · **Scope:** `mods/nd/seven/nd_seven_gl_shaders_water.c`, `external/libchaff` · **Owner of:** Historical water-realism task handoff
 
 *Original handoff status:* ready to pick up. Prior work: noise was constant in WASM until commit

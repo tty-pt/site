@@ -46,7 +46,7 @@ Rules derived from the model:
    component layer decides.
 4. **The SSR markup is the contract.** A React consumer must be able to
    implement components against the same server contract (hyle query API +
-   schema + the documented `data-*` DOM hooks). See `docs/DESIGN.md` and `docs/WEB_HAL_SPECIFICATION.md`.
+   schema + the documented `data-*` DOM hooks). See `docs/DESIGN.md` and `docs/wasm/WEB_HAL_SPECIFICATION.md`.
 5. **Client-side enhancement is optional and framework-paired.** No-JS must
    always work. bud's WASM bridge is *bud's* client layer, purely additive,
    never required by the contract.
@@ -248,9 +248,9 @@ restarting the server.
   caught silently — poem/grp intentionally have none).
 - **The list pages now ship `data-modules="list"`** → `htdocs/list.wasm`
   (from `mods/index/ux/list.c`); poem/grp load it too and the enhancement
-  no-ops (no widget nodes). See `docs/WEB_HAL_SPECIFICATION.md`.
+  no-ops (no widget nodes). See `docs/wasm/WEB_HAL_SPECIFICATION.md`.
 - `.wasm` assets are dual-compiled from the same sources as the `.so` (see
-  `docs/WEB_HAL_SPECIFICATION.md`); `make` probes for a WASI clang and skips if
+  `docs/wasm/WEB_HAL_SPECIFICATION.md`); `make` probes for a WASI clang and skips if
   absent.
 - Precedent for framework-agnostic enhancement: `data-detail-viewer-*`
   (`site_ui_viewer_controls`, plain JS) and `data-menu-toggle`
@@ -287,7 +287,7 @@ data migration.
 
 ## 9. Related docs
 
-- `docs/WEB_HAL_SPECIFICATION.md` — isomorphic SSR + WASM substrate and Web HAL bridge contract.
+- `docs/wasm/WEB_HAL_SPECIFICATION.md` — isomorphic SSR + WASM substrate and Web HAL bridge contract.
 - `docs/FILTERS.md` — multi-ref / filter semantics.
 - `docs/SCHEMA.md` — schema metadata strings and hints.
 - `docs/DESIGN.md` — encapsulation/abstraction philosophy and the

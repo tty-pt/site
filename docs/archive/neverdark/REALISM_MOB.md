@@ -1,6 +1,6 @@
 # NeverDark Realistic Procedural Mobs & Characters (`REALISM_MOB.md`)
 
-> **Status:** `PARTIAL` (active procedural realism spec; pairs with `docs/CREATURES.md` & `docs/CREATURE_NEXTGEN_PLAN.md`)
+> **Status:** `COMPLETED` (all 5 Pillars A–E landed in `nd-mob` v1.1.0, `nd-mob-gl` v0.1.0, and `mods/nd/seven/nd_seven_scene_build.c`; canonical reference: `docs/neverdark/CREATURES.md`)
 > **Updated:** `2026-12-06` · **Scope:** `external/nd-mob/**`, `external/nd-mob-gl/**`, `mods/nd/seven/**` · **Owner of:** Realistic pure-C procedural anatomy, fur/skin/armor shading, and grounded locomotion
 
 **Goal:** Close the visual gap between NeverDark's photorealistic terrain/sky/water

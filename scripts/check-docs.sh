@@ -86,7 +86,15 @@ for m in mod_dirs:
     if not os.path.isfile(readme):
         errors.append(f"MISSING MODULE README: {readme}")
 
-# 4. Known stale-regression checks in core entry docs
+# 4. Every active docs/<domain>/ subfolder has a README.md hub
+for entry in sorted(os.listdir("docs")):
+    dpath = os.path.join("docs", entry)
+    if os.path.isdir(dpath) and entry not in ("archive", "future"):
+        hub = os.path.join(dpath, "README.md")
+        if not os.path.isfile(hub):
+            errors.append(f"MISSING DOMAIN HUB: {hub}")
+
+# 5. Known stale-regression checks in core entry docs
 stale_patterns = [
     ("make matrix-tests", "nonexistent Makefile target (use make unit-c-tests)"),
     ("./mods/nd/seven/nd_seven_gl.c", "removed split file (use nd_seven_gl_core.c)"),
@@ -99,7 +107,7 @@ core_docs = [
     "docs/OVERVIEW.md",
     "docs/BUILD.md",
     "docs/TESTING.md",
-    "docs/LOCAL_LLM.md",
+    "docs/ai/LOCAL_LLM.md",
 ]
 if os.path.isfile(".business/AGENTS.md"):
     core_docs.append(".business/AGENTS.md")

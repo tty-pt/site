@@ -3,7 +3,7 @@
 > **Status:** `PARTIAL` (sovereign `bark publish --open` & `release-wave.sh` active; Phases 2–5 speedups & Authenticode in progress)
 > **Updated:** `2026-12-06` · **Scope:** `scripts/release-dag.tsv`, `scripts/release-wave.sh`, `~/ci/` · **Owner of:** Sovereign 52-repo release pipeline, ABI isolation, and throughput roadmap
 
-> **Scope**: All 52 active public repositories in [`scripts/release-dag.tsv`](../scripts/release-dag.tsv) (Waves 0–12) plus root `site` (Wave 13), published sovereignly to `https://tty.pt/` via `bark publish --open` (`~/ci/bin/ttypt-release`) with minimal Apple-only signing (`macos-sign.yml`).
+> **Scope**: All 52 active public repositories in [`scripts/release-dag.tsv`](../../scripts/release-dag.tsv) (Waves 0–12) plus root `site` (Wave 13), published sovereignly to `https://tty.pt/` via `bark publish --open` (`~/ci/bin/ttypt-release`) with minimal Apple-only signing (`macos-sign.yml`).
 >
 > **Goal**: Make full-ecosystem re-releases **correct by construction**, **standards-compliant (SemVer + ELF/Mach-O ABI isolation)**, **resumable on failure**, and **5–10× faster** (~6–10 minutes locally instead of 45–60+ minutes).
 

@@ -1,6 +1,6 @@
 # CI Automation & Universal C Distribution via NPM
 
-> **Status:** `PARTIAL` (see `docs/RELEASE_PIPELINE_ROADMAP.md` for current sovereign `tty.pt` release pipeline)
+> **Status:** `PARTIAL` (see `docs/release/RELEASE_PIPELINE_ROADMAP.md` for current sovereign `tty.pt` release pipeline)
 > **Updated:** `2026-12-06` · **Scope:** `external/*/npm/**`, `scripts/release-*.sh` · **Owner of:** CI automation and universal C library distribution via `@tty-pt/*` NPM packages
 
 ## 1. Overview & Vision

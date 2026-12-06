@@ -116,7 +116,7 @@ Adding a field = adding a row to the table. No per-field boilerplate anywhere.
 One renderer + one state struct, used by both native SSR and the WASM bundle
 (`list_render(list_state_t*)`, `bud_app_render()`/`app_state_t`). The data path
 differs (corm vs JSON); the render code does not. See
-`docs/WEB_HAL_SPECIFICATION.md` — and note the id-alignment trap this pattern exists
+`docs/wasm/WEB_HAL_SPECIFICATION.md` — and note the id-alignment trap this pattern exists
 to satisfy.
 
 ### 4.6 Centralized response/page helpers

@@ -78,7 +78,7 @@ Legacy endpoints (`/v1/classify` and `/v1/systemzero`) have been completely purg
 
 ## 5. Semantic Classification Decision Surfaces & Audit (`pi-mm` & Historical `pi-quest`)
 
-> **Lifecycle note:** `pi-quest` was retired and removed in Phase 5 of `docs/CODEBASE_IMPROVEMENT_ROADMAP.md`. Its rows below are preserved as historical latency & design reference; only the `pi-mm` surfaces remain active.
+> **Lifecycle note:** `pi-quest` was retired and removed in Phase 5 of `docs/archive/CODEBASE_IMPROVEMENT_ROADMAP.md`. Its rows below are preserved as historical latency & design reference; only the `pi-mm` surfaces remain active.
 
 ### Classification Surfaces
 `pi-mm` leverages `POST /v1/systemone` for fast, zero-disk, SIMD-accelerated decisions:

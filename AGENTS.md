@@ -127,62 +127,28 @@ Operational guides, build steps, and test instructions for sibling ports and aux
 
 ## Topic index
 
+Full directory map: [`docs/README.md`](docs/README.md).
+
+### Core Platform Manuals (`docs/*.md`)
 | Topic | Read |
 |-------|------|
-| Agentic navigation, doc invariants & 4-pass reorganization roadmap | `AGENTIC_NAVIGATION.md` |
-| Sibling repositories (`axil-nd`, `axil-auren`, `axil-resume-search`) | `docs/SIBLING_REPOS.md` |
 | 5-min orientation: stack, framework-pair model, request path, unbreakable rules | `docs/OVERVIEW.md` |
-| Local LLM inference, session continuity & Pi agent integration | `docs/LOCAL_LLM.md` |
-| Invariants & checklists | `docs/GOALS.md` |
-| Encapsulation & abstractions — read before adding a feature | `docs/DESIGN.md` |
 | Module graph, load order, XY contract, data invariants | `docs/ARCHITECTURE.md` |
+| Encapsulation & abstractions — read before adding a feature | `docs/DESIGN.md` |
 | C style, handlers, form parsing, XY, hyle-bud, preprocessor | `docs/CONVENTIONS.md` |
+| Invariants & checklists | `docs/GOALS.md` |
 | Build, WASM rebuild, stale headers, chroot | `docs/BUILD.md` |
-| Tests & e2e prereqs | `docs/TESTING.md` |
-| Styling & CSS cache bust | `docs/STYLING.md` |
-| Filters & schema hints | `docs/FILTERS.md` / `docs/SCHEMA.md` |
-| Pickers & Omni-Dropdowns | `docs/PICKERS.md` |
-| Extension guide & custom Pi workflows | `docs/EXTENSIONS.md` |
-| Advanced Git Recovery | `docs/ADVANCED_GIT_RECOVERY.md` |
-| Web HAL specification (C systems web runtime) | `docs/WEB_HAL_SPECIFICATION.md` |
-| Web HAL implementation plan (rollout roadmap) | `docs/WEB_HAL_IMPLEMENTATION_PLAN.md` |
-| Unified client WASM kernel architecture | `docs/MONOREPO_UNIFIED_WASM_KERNEL.md` |
-| Unified unbounded shared-memory WebAssembly architecture | `docs/WASM_SHARED_MEMORY_ARCHITECTURE.md` |
-| Next-gen WASM architectural plan (`libcorm`/`libxylem` in WASM) | `docs/NEXT_GEN_WASM_ARCHITECTURAL_PLAN.md` |
-| CX & native reactive UI specification (`libbud` + `liblamina` + `.cx`) | `docs/CX_NATIVE_REACTIVE_UI_SPEC.md` |
-| Colocated Node.js N-API & WebAssembly adapters | `docs/COLOCATED_NODE_WASM_ADAPTERS.md` |
-| CI automation & universal C distribution via NPM | `docs/CI_NPM_DISTRIBUTION.md` |
-| Mobile & cross-platform distribution roadmap (Android, iOS, Desktop, `~/ci`) | `docs/MOBILE_DISTRIBUTION_ROADMAP.md` |
-| Ecosystem release execution strategy | `docs/RELEASE_EXECUTION_STRATEGY.md` |
-| Sovereign release pipeline & full-ecosystem re-release roadmap | `docs/RELEASE_PIPELINE_ROADMAP.md` |
-| Custom semantic & hybrid search (`axil-auren`, `libsepal`, `liblemma`) | `docs/SEMANTIC_SEARCH.md` |
-| Multi-axis memory fusion (`axil-auren`, `pi-mm`, `libcorm` axes) | `docs/MULTI_AXIS_MEMORY_FUSION.md` |
-| Realistic pure-C water for the NeverDark Seven stage (handoff) | `docs/handoff-water-realism.md` |
-| Shallow water optical extinction calibration for billboards | `docs/GUIDE_BILLBOARD_SHALLOW_WATER_OPTICS.md` |
-| NeverDark 2.5D Seven continuous 3D terrain renderer specification | `docs/25D.md` |
-| NeverDark procedural 3D terrain & cavern architecture roadmap | `docs/TERRAIN_ROADMAP.md` |
-| Photorealistic real-world terrain roadmap (45 wu/m, scalable planets) | `docs/PHOTOREAL_TERRAIN_ROADMAP.md` |
-| NeverDark interactivity, native threading, & pop-free LOD fix plan | `docs/ND_INTERACTIVITY_AND_LOD_PLAN.md` |
-| Procedural 3D creature architecture (`nd-mob` / `nd-mob-gl`) | `docs/CREATURES.md` |
-| NeverDark pure-C procedural creatures next-gen architecture plan | `docs/CREATURE_NEXTGEN_PLAN.md` |
-| NeverDark realistic procedural mobs & characters | `docs/REALISM_MOB.md` |
-| Recursive noise algorithm & `libchaff` mathematical foundation | `docs/RECUR_NOISE.md` |
-| LOD elevation growth & recursive noise blending analysis | `docs/LOD_ELEVATION_RECURSIVE_NOISE_ANALYSIS.md` |
-| Client-side chunk merging, LOD smoothing & stratosphere camera | `docs/ANALYSIS_TERRAIN_CHUNKS_LOD_STRATOSPHERE.md` |
-| Physical water optics, volumetric absorption & rendering specification | `docs/WATER_REQUIREMENTS.md` |
-| Seamless shoreline & continuous bathymetry ("chunks can't disagree") | `docs/SHORE.md` |
-| Seven-Ways collision map analysis & 2.5D obstacle modeling | `docs/SEVEN_WAYS_COLLISION_ANALYSIS.md` |
-| Ahead-of-Time (AOT) vs. on-room-entry game content architecture | `docs/AOT_GAME_CONTENTS_ANALYSIS.md` |
-| NeverDark entity persistence lifecycle & Corm DB consistency | `docs/ND-PERSISTENCE-LIFECYCLE.md` |
-| `axil-nd` MCP/BCP protocol architecture & modernization | `docs/AXIL_ND_MCP_BCP_IMPROVEMENT_SPEC.md` |
-| Multi-scale noise, client GPU acceleration & stratosphere architecture | `docs/MULTI_SCALE_NOISE_AND_GPU_ARCHITECTURE.md` |
-| 4D spatiotemporal noise & wind-coupled volumetric clouds | `docs/VOLUMETRIC_CLOUDS_AND_4D_NOISE.md` |
-| 3D planetary, ridge-line, cloud-shell & alt-planet occlusion | `docs/OCCLUSION.md` |
-| GPU instancing, draw-call collapse & async workqueue optimization | `docs/OPTIMIZATION.md` |
-| Planetary & atmospheric mathematics (`libcorolla`, orbits, 19 biomes) | `docs/WORLD_MATH.md` |
-| Next-generation NeverDark architecture (single-socket WS, BCP, hydration) | `docs/NEXT_GEN_ND_ARCHITECTURE.md` |
-| NeverDark full universe deployment, seeder & E2E harness | `docs/NEVERDARK_FULL_UNIVERSE_DEPLOYMENT.md` |
-| NeverDark pluggable viewports (ANSI TTY, 2D Lamina, 3D WebGL) | `docs/ND-VIEWPORTS.md` |
-| Hyle ecosystem & cross-framework convergence (React/Next.js) | `ROADMAP.md` |
-| Codebase improvement roadmap (asset sync, WASM, bud arena, Seven, hygiene) | `docs/CODEBASE_IMPROVEMENT_ROADMAP.md` |
-| NeverDark performance & efficiency roadmap (profiler, JS bridge, CPU/GPU, server) | `docs/ND_PERFORMANCE_ROADMAP.md` |
+| Tests & Tier 0–3 quality gates | `docs/TESTING.md` |
+| Styling, filters, schema & pickers | `docs/STYLING.md` · `docs/FILTERS.md` · `docs/SCHEMA.md` · `docs/PICKERS.md` |
+| Pi extensions & sibling repositories | `docs/EXTENSIONS.md` · `docs/SIBLING_REPOS.md` |
+
+### Domain Hubs & Trackers (Layer 1 — 1 hop to every specialized spec)
+| Domain | Hub / Entry | Scope |
+|--------|-------------|-------|
+| **NeverDark & Seven 3D** | `docs/neverdark/README.md` | 20 active docs: 2.5D/3D Seven, terrain/noise/LOD, water optics, clouds, occlusion, creatures, viewports, BCP & `PHOTOREAL_TERRAIN_ROADMAP.md` |
+| **WASM, Web HAL & `.cx`** | `docs/wasm/README.md` | 5 active docs: Web HAL spec, shared memory, unified WASM kernel, `.cx` reactive UI & colocated Node/WASM adapters |
+| **Release, CI & Mobile** | `docs/release/README.md` | 4 active docs + `RELEASES.md`: sovereign release pipeline, execution playbook, CI/NPM & mobile/desktop distribution |
+| **AI, Local LLM & Memory** | `docs/ai/README.md` | 3 active docs: `axil-auren` local LLM, semantic/hybrid search (`libsepal`/`liblemma`) & multi-axis memory fusion |
+| **Archive (Zero Loss)** | `docs/archive/README.md` | Completed roadmaps (`ND_PERFORMANCE_ROADMAP`, `CODEBASE_IMPROVEMENT_ROADMAP`, creature/terrain/WASM plans), superseded handoffs & journals (`ST.md`) |
+| **Root Roadmaps** | `ROADMAP.md` · `AGENTIC_NAVIGATION.md` | Hyle ecosystem convergence (`ROADMAP.md`) & 4-pass doc navigation architecture (`AGENTIC_NAVIGATION.md`) |
+

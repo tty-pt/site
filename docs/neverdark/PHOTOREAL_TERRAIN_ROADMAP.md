@@ -5,7 +5,7 @@
 
 Authoritative engineering plan for transforming NeverDark's procedural terrain from extruded/toy-scale noise into **photograph-grade real-world landscapes** across all terrestrial landforms, grounded in **1:1 physical metric calibration** (`45.0 wu/m`) and engineered from day one so **planet size scales cleanly** from `planet_bits = 16` up to Earth-scale (`planet_bits = 22..23`).
 
-> **Companion documents:** [TERRAIN.md](../TERRAIN.md) (initial realism audit), [docs/WORLD_MATH.md](WORLD_MATH.md) (orbital/climate math), [docs/TERRAIN_ROADMAP.md](TERRAIN_ROADMAP.md) (prior 2.5D/cavern milestones), [docs/WATER_REQUIREMENTS.md](WATER_REQUIREMENTS.md), [docs/OCCLUSION.md](OCCLUSION.md).
+> **Companion documents:** [TERRAIN.md](../../TERRAIN.md) (initial realism audit), [docs/neverdark/WORLD_MATH.md](WORLD_MATH.md) (orbital/climate math), [docs/archive/neverdark/TERRAIN_ROADMAP.md](../archive/neverdark/TERRAIN_ROADMAP.md) (prior 2.5D/cavern milestones), [docs/neverdark/WATER_REQUIREMENTS.md](WATER_REQUIREMENTS.md), [docs/neverdark/OCCLUSION.md](OCCLUSION.md).
 
 ---
 
@@ -29,7 +29,7 @@ Authoritative engineering plan for transforming NeverDark's procedural terrain f
 
 ## 1. Fundamental Metric Anchor (`45.0 wu/m`)
 
-All physical measurements are anchored to the canonical standing lamb mesh in [`external/nd-plant/include/nd/plant_mesh3d.h`](../external/nd-plant/include/nd/plant_mesh3d.h):
+All physical measurements are anchored to the canonical standing lamb mesh in [`external/nd-plant/include/nd/plant_mesh3d.h`](../../external/nd-plant/include/nd/plant_mesh3d.h):
 
 - **Standing lamb height:** `ND_MESH3D_LAMB_HEIGHT_M = 0.40 m` (`40 cm`)
 - **Standing lamb body height in world units:** `ND_MESH3D_LAMB_BODY_WU = 18.0 wu`

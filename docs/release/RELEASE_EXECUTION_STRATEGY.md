@@ -1,6 +1,6 @@
 # Ecosystem Release Execution Strategy
 
-> **Location**: `docs/RELEASE_EXECUTION_STRATEGY.md`  
+> **Location**: `docs/release/RELEASE_EXECUTION_STRATEGY.md`  
 > **Status**: Active Operational Playbook  
 > **Author**: Core Systems Architecture & Release Engineering  
 
@@ -233,5 +233,5 @@ Every release job runs through `tty-pt/ci/.github/workflows/all-in-one.yml`:
 - [x] **Wave 2 (`libxylem v1.9.4`):** `f655dea` → CI run `47437714245` **GREEN** (9/9 platforms + npm + docs).
 - [x] **Wave 3 (`axil v1.11.0`):** `61119f8` → CI run `47438734756` **GREEN** (9/9 platforms + npm + docs).
 - [x] **Wave 4 (`axil-auth v1.4.1`):** `ad4caad` → CI run `47440748092` **GREEN** (9/9 platforms + npm + docs).
-- [x] **Final (`site`):** Bumped `external/{libstele,libxylem,axil,axil-auth}` submodule pointers, updated [`RELEASES.md`](../RELEASES.md), verified `make test-fast` + `release-preflight.sh`, pushed `origin/main`, and staged the OpenBSD deploy bundle on `tty.pt:~/deploy-stage/`.
+- [x] **Final (`site`):** Bumped `external/{libstele,libxylem,axil,axil-auth}` submodule pointers, updated [`RELEASES.md`](../../RELEASES.md), verified `make test-fast` + `release-preflight.sh`, pushed `origin/main`, and staged the OpenBSD deploy bundle on `tty.pt:~/deploy-stage/`.
 

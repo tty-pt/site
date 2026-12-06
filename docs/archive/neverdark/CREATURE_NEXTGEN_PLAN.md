@@ -1,6 +1,6 @@
 # NeverDark Pure-C Procedural Creatures — Next-Gen Architecture Plan
 
-> **Status:** `PARTIAL` (anatomy/subdiv/atlas/SDF landed in `external/nd-mob/include/nd/mob_*.h`; pairs with `docs/CREATURES.md` & `docs/REALISM_MOB.md`)
+> **Status:** `COMPLETED` (all 5 phases + V2 landed in `nd-mob` v1.1.0, `nd-mob-gl` v0.1.0, and `mods/nd/nd_{customizer_ui.cx,seven_customizer.c}`; canonical reference: `docs/neverdark/CREATURES.md`)
 > **Updated:** `2026-12-06` · **Scope:** `external/nd-mob/**`, `external/nd-mob-gl/**` · **Owner of:** Next-gen procedural creature geometry, PBR atlas, hair cards, and customization plan
 
 Pure-C procedural anatomy, UV-mapped procedural PBR textures, Catmull-Clark

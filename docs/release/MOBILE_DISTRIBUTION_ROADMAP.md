@@ -42,4 +42,4 @@ Offline-first native distribution of the pure-C + isomorphic WASM stack (`axil`,
 3. **Signing & Distribution:**
    - Android keystore signing (`.aab` -> Play Store / direct `.apk`).
    - Apple Developer provisioning & notarization (`.ipa` -> TestFlight / App Store, macOS `.dmg`).
-   - Artifact publishing (NPM packages per `docs/CI_NPM_DISTRIBUTION.md`, GitHub Releases, self-hosted).
+   - Artifact publishing (NPM packages per `docs/release/CI_NPM_DISTRIBUTION.md`, GitHub Releases, self-hosted).

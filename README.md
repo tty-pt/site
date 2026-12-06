@@ -126,19 +126,18 @@ When running Situation A (`./start.sh`), **Planet 2 ("Aethelgard")** is pre-conf
 
 ## Documentation Index
 
-The repository maintains comprehensive architectural specifications and manuals under [`docs/`](./docs/):
+The repository maintains comprehensive architectural specifications and manuals under [`docs/README.md`](./docs/README.md):
 
-### Foundations & Quick Reference
+### Foundations & Quick Reference (`docs/*.md`)
 | Document | Focus |
 | :--- | :--- |
 | **[`docs/OVERVIEW.md`](./docs/OVERVIEW.md)** | **5-minute orientation**: technology stack, framework-pair model, request path, and invariants. |
 | **[`docs/BUILD.md`](./docs/BUILD.md)** | Toolchain installation, native and WASI compilation, chroot execution, and dependencies. |
 | **[`docs/GOALS.md`](./docs/GOALS.md)** | Core system goals, structural invariants, and regression checklists. |
-| **[`docs/SIBLING_REPOS.md`](./docs/SIBLING_REPOS.md)** | Sibling repositories and auxiliary services (`axil-nd`, `axil-auren`, `axil-resume-search`). |
+| **[`docs/SIBLING_REPOS.md`](./docs/SIBLING_REPOS.md)** | Sibling repositories and auxiliary services (`external/axil-nd`, optional `axil-auren`). |
 | **[`AGENTS.md`](./AGENTS.md)** | Developer index, cross-module boundary rules, and development conventions. |
+| **[`AGENTIC_NAVIGATION.md`](./AGENTIC_NAVIGATION.md)** | 4-pass documentation architecture roadmap and zero-information-loss invariants. |
 | **[`ROADMAP.md`](./ROADMAP.md)** | Hyle ecosystem & cross-framework convergence roadmap (React/Next.js). |
-| **[`docs/CODEBASE_IMPROVEMENT_ROADMAP.md`](./docs/CODEBASE_IMPROVEMENT_ROADMAP.md)** | Completed codebase improvement roadmap (asset sync, WASM size/caching, `bud_arena`, Seven extraction, repo hygiene). |
-| **[`docs/ND_PERFORMANCE_ROADMAP.md`](./docs/ND_PERFORMANCE_ROADMAP.md)** | Completed NeverDark performance roadmap (profiler, JS bridge, CPU/GPU shader optimization, SIMD, instanced terrain). |
 
 ### Architecture & System Design
 | Document | Focus |
@@ -146,64 +145,47 @@ The repository maintains comprehensive architectural specifications and manuals 
 | **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)** | Dynamic module graph (`mods.load`), load order, XY hook contract, and data integrity. |
 | **[`docs/DESIGN.md`](./docs/DESIGN.md)** | Component encapsulation, abstraction barriers, and architectural boundaries. |
 | **[`docs/CONVENTIONS.md`](./docs/CONVENTIONS.md)** | C coding style, request handlers, form parsing, XY macros, and preprocessor constraints. |
-| **[`docs/MONOREPO_UNIFIED_WASM_KERNEL.md`](./docs/MONOREPO_UNIFIED_WASM_KERNEL.md)** | Unified client WASM kernel architecture for the pure-C monorepo. |
-| **[`docs/NEXT_GEN_WASM_ARCHITECTURAL_PLAN.md`](./docs/NEXT_GEN_WASM_ARCHITECTURAL_PLAN.md)** | Capability bridge distribution, technical debt elimination, and `libcorm`/`libxylem` in WASM. |
-| **[`docs/COLOCATED_NODE_WASM_ADAPTERS.md`](./docs/COLOCATED_NODE_WASM_ADAPTERS.md)** | Colocated Node.js N-API and WebAssembly reactor adapters across `@tty-pt/*` packages. |
-
-### NeverDark MUCK, Procedural Terrain & 3D WebGL
-| Document | Focus |
-| :--- | :--- |
-| **[`docs/25D.md`](./docs/25D.md)** | **2.5D Seven continuous 3D terrain specification**: 55° diorama camera, continuous heightfield meshes, and billboard entity anchors. |
-| **[`docs/TERRAIN_ROADMAP.md`](./docs/TERRAIN_ROADMAP.md)** | **Procedural 3D terrain & cavern roadmap**: multi-scale topography, subterranean caverns, and LOD pipeline. |
-| **[`docs/RECUR_NOISE.md`](./docs/RECUR_NOISE.md)** | **Recursive noise mathematics**: pure-integer spatial subdivision (`noise_fix_v`), dimensional collapse, and octave hierarchy. |
-| **[`docs/LOD_ELEVATION_RECURSIVE_NOISE_ANALYSIS.md`](./docs/LOD_ELEVATION_RECURSIVE_NOISE_ANALYSIS.md)** | **LOD elevation & recursive noise blending**: multi-scale octave blending (`chaff_octave_blend_recursive`) and slope analysis. |
-| **[`docs/ANALYSIS_TERRAIN_CHUNKS_LOD_STRATOSPHERE.md`](./docs/ANALYSIS_TERRAIN_CHUNKS_LOD_STRATOSPHERE.md)** | **Terrain chunks, LOD smoothing & stratosphere camera**: client chunk merging, `libareole` quadtree culling, and orbital views. |
-| **[`docs/MULTI_SCALE_NOISE_AND_GPU_ARCHITECTURE.md`](./docs/MULTI_SCALE_NOISE_AND_GPU_ARCHITECTURE.md)** | **Multi-scale GPU architecture**: client WebGL acceleration, server zero-OpenGL invariant, and stratosphere scaling. |
-| **[`docs/VOLUMETRIC_CLOUDS_AND_4D_NOISE.md`](./docs/VOLUMETRIC_CLOUDS_AND_4D_NOISE.md)** | **4D spatiotemporal noise & volumetric clouds**: 3-deck atmospheric raymarching, sliding 2-octave cascade, half-res FBO, 1-tap CSM tower occlusion, and wind-coupled cloud evolution. |
-| **[`docs/OCCLUSION.md`](./docs/OCCLUSION.md)** | **3D planetary, ridge-line, cloud-shell & alt-planet occlusion**: front-to-back terrain sorting, 1D CPU horizon culling, `ar_cull_3d_fn` manifold normal-cone culling, and secondary body occlusion. |
-| **[`docs/OPTIMIZATION.md`](./docs/OPTIMIZATION.md)** | **GPU instancing, draw-call collapse & async workqueue roadmap**: `GL_TEXTURE_2D_ARRAY` batching, `glDrawArraysInstanced`, `row_sampler` scanlines, 4-corner noise cell caching, and `stele_wq` background chunk population. |
-| **[`docs/WORLD_MATH.md`](./docs/WORLD_MATH.md)** | **Planetary & atmospheric mathematics**: `libcorolla` 2-manifolds, 3D Keplerian orbits, insolation, 19-biome climate synthesis, and hydrology. |
-| **[`docs/WATER_REQUIREMENTS.md`](./docs/WATER_REQUIREMENTS.md)** | **Authoritative water specification**: Beer-Lambert volumetric optical absorption ($L = d / \cos\theta$) and physical parameters. |
-| **[`docs/GUIDE_BILLBOARD_SHALLOW_WATER_OPTICS.md`](./docs/GUIDE_BILLBOARD_SHALLOW_WATER_OPTICS.md)** | **Shallow water optical extinction for billboards**: submergence depth calibration and refractive billboard shading. |
-| **[`docs/handoff-water-realism.md`](./docs/handoff-water-realism.md)** | **Water realism handoff**: world-anchored pure-C procedural water optics for the NeverDark Seven stage. |
-| **[`docs/SHORE.md`](./docs/SHORE.md)** | **Seamless shoreline & bathymetry**: continuous 7×7 depth fields, organic coastlines, and topological boundary invariants. |
-| **[`docs/SEVEN_WAYS_COLLISION_ANALYSIS.md`](./docs/SEVEN_WAYS_COLLISION_ANALYSIS.md)** | **Seven-Ways collision map analysis**: 2.5D obstacle modeling and spatial walkability masks. |
-| **[`docs/AOT_GAME_CONTENTS_ANALYSIS.md`](./docs/AOT_GAME_CONTENTS_ANALYSIS.md)** | **Ahead-of-Time (AOT) vs. on-room-entry content**: procedural world materialization and persistence trade-offs. |
-| **[`docs/ND-PERSISTENCE-LIFECYCLE.md`](./docs/ND-PERSISTENCE-LIFECYCLE.md)** | **World & UX persistence lifecycle**: entity mutation consistency, stone picking, and Corm DB synchronization. |
-| **[`docs/AXIL_ND_MCP_BCP_IMPROVEMENT_SPEC.md`](./docs/AXIL_ND_MCP_BCP_IMPROVEMENT_SPEC.md)** | **MCP/BCP protocol modernization**: structured Binary Client Protocol and Model Context Protocol integration for `axil-nd`. |
-| **[`docs/NEXT_GEN_ND_ARCHITECTURE.md`](./docs/NEXT_GEN_ND_ARCHITECTURE.md)** | Master specification: single-socket WebSocket multiplexer, declarative BCP framework, reactive 3D/2D scene synchronizer, and SSR state hydration. |
-| **[`docs/NEVERDARK_FULL_UNIVERSE_DEPLOYMENT.md`](./docs/NEVERDARK_FULL_UNIVERSE_DEPLOYMENT.md)** | Operational deployment guide: single-port architecture, seeder, and automated E2E test harness. |
-| **[`docs/ND-VIEWPORTS.md`](./docs/ND-VIEWPORTS.md)** | Viewport drivers: ANSI TTY terminal, 2D Lamina tilemap, and WebGL 3D scene engine. |
-
-### Frontend & Isomorphic UX
-| Document | Focus |
-| :--- | :--- |
-| **[`docs/CX_NATIVE_REACTIVE_UI_SPEC.md`](./docs/CX_NATIVE_REACTIVE_UI_SPEC.md)** | `.cx` native reactive UI syntax, transpiler (`cx.mk`), `cx-lsp`, and `bud_arena` integration. |
-| **[`docs/WEB_HAL_SPECIFICATION.md`](./docs/WEB_HAL_SPECIFICATION.md)** | Web Hardware Abstraction Layer: systems C/WASM boundary, 60fps frame loop, and multi-modal viewports. |
-| **[`docs/WEB_HAL_IMPLEMENTATION_PLAN.md`](./docs/WEB_HAL_IMPLEMENTATION_PLAN.md)** | Sequenced rollout roadmap: Web HAL bridges, frame loop contracts, and NeverDark/site harmonization. |
 | **[`docs/STYLING.md`](./docs/STYLING.md)** | CSS design tokens, asset versioning, and cache busting. |
+| **[`docs/SCHEMA.md`](./docs/SCHEMA.md)** · **[`FILTERS.md`](./docs/FILTERS.md)** · **[`PICKERS.md`](./docs/PICKERS.md)** | Canonical `hyle_schema_desc_t` descriptors, FTS filters, and omni-dropdown pickers. |
 
-### Data Engine, AI Inference & Multi-Axis Memory
+### NeverDark MUCK, Procedural Terrain & 3D WebGL ([`docs/neverdark/README.md`](./docs/neverdark/README.md))
 | Document | Focus |
 | :--- | :--- |
-| **[`docs/SCHEMA.md`](./docs/SCHEMA.md)** | Canonical `hyle_schema_desc_t` data descriptors and validation rules. |
-| **[`docs/FILTERS.md`](./docs/FILTERS.md)** | Full-text search (FTS), term interning, and schema hints via `libhyle-bud`. |
-| **[`docs/PICKERS.md`](./docs/PICKERS.md)** | Omni-dropdowns, asynchronous option search, and keyboard navigation. |
-| **[`docs/LOCAL_LLM.md`](./docs/LOCAL_LLM.md)** | Local LLM inference (`axil-auren`), streaming chat sessions, and Pi agent integration. |
-| **[`docs/SEMANTIC_SEARCH.md`](./docs/SEMANTIC_SEARCH.md)** | Custom semantic and hybrid search using `axil-auren`, `libsepal`, `liblemma`, and `libcorm`. |
-| **[`docs/MULTI_AXIS_MEMORY_FUSION.md`](./docs/MULTI_AXIS_MEMORY_FUSION.md)** | Multi-axis memory fusion combining dense vectors (`libsepal`), symbolic epistemology (`pi-mm`), and Corm axes (`libjoint`, `libislet`, `liblemma`). |
+| **[`docs/neverdark/PHOTOREAL_TERRAIN_ROADMAP.md`](./docs/neverdark/PHOTOREAL_TERRAIN_ROADMAP.md)** | **Active 1:1 metric (`45 wu/m`) terrain roadmap**: Phases 0–2 complete, Phases 3–8 planned (pairs with [`TERRAIN.md`](./TERRAIN.md)). |
+| **[`docs/neverdark/25D.md`](./docs/neverdark/25D.md)** | **2.5D Seven continuous 3D terrain specification**: 55° diorama camera, continuous heightfield meshes, and billboard anchors. |
+| **[`docs/neverdark/WORLD_MATH.md`](./docs/neverdark/WORLD_MATH.md)** | **Planetary & atmospheric mathematics**: `libcorolla` 2-manifolds, 3D Keplerian orbits, insolation, 19-biome climate, and hydrology. |
+| **[`docs/neverdark/RECUR_NOISE.md`](./docs/neverdark/RECUR_NOISE.md)** · **[`MULTI_SCALE_NOISE_AND_GPU_ARCHITECTURE.md`](./docs/neverdark/MULTI_SCALE_NOISE_AND_GPU_ARCHITECTURE.md)** | Recursive integer noise (`libchaff`), client GPU acceleration, and server zero-OpenGL invariant. |
+| **[`docs/neverdark/LOD_ELEVATION_RECURSIVE_NOISE_ANALYSIS.md`](./docs/neverdark/LOD_ELEVATION_RECURSIVE_NOISE_ANALYSIS.md)** · **[`ANALYSIS_TERRAIN_CHUNKS_LOD_STRATOSPHERE.md`](./docs/neverdark/ANALYSIS_TERRAIN_CHUNKS_LOD_STRATOSPHERE.md)** | Multi-scale octave blending, chunk merging, `libareole` quadtree culling, and stratosphere camera. |
+| **[`docs/neverdark/WATER_REQUIREMENTS.md`](./docs/neverdark/WATER_REQUIREMENTS.md)** · **[`SHORE.md`](./docs/neverdark/SHORE.md)** · **[`GUIDE_BILLBOARD_SHALLOW_WATER_OPTICS.md`](./docs/neverdark/GUIDE_BILLBOARD_SHALLOW_WATER_OPTICS.md)** | Physical Beer-Lambert water optics, seamless shorelines, and shallow-water billboard calibration. |
+| **[`docs/neverdark/VOLUMETRIC_CLOUDS_AND_4D_NOISE.md`](./docs/neverdark/VOLUMETRIC_CLOUDS_AND_4D_NOISE.md)** · **[`OCCLUSION.md`](./docs/neverdark/OCCLUSION.md)** · **[`OPTIMIZATION.md`](./docs/neverdark/OPTIMIZATION.md)** | 4D volumetric clouds, 3D horizon/ridge/cloud occlusion, GPU instancing, and `stl_wq_t` async chunk workqueue. |
+| **[`docs/neverdark/CREATURES.md`](./docs/neverdark/CREATURES.md)** | **Procedural 3D creature architecture** (`nd-mob` / `nd-mob-gl`). |
+| **[`docs/neverdark/ND-VIEWPORTS.md`](./docs/neverdark/ND-VIEWPORTS.md)** · **[`ND-PERSISTENCE-LIFECYCLE.md`](./docs/neverdark/ND-PERSISTENCE-LIFECYCLE.md)** · **[`NEVERDARK_FULL_UNIVERSE_DEPLOYMENT.md`](./docs/neverdark/NEVERDARK_FULL_UNIVERSE_DEPLOYMENT.md)** | Pluggable viewports (ANSI TTY, 2D Lamina, 3D WebGL), Corm persistence lifecycle, and turnkey universe deployment. |
+| **[`docs/neverdark/AXIL_ND_MCP_BCP_IMPROVEMENT_SPEC.md`](./docs/neverdark/AXIL_ND_MCP_BCP_IMPROVEMENT_SPEC.md)** · **[`AOT_GAME_CONTENTS_ANALYSIS.md`](./docs/neverdark/AOT_GAME_CONTENTS_ANALYSIS.md)** · **[`SEVEN_WAYS_COLLISION_ANALYSIS.md`](./docs/neverdark/SEVEN_WAYS_COLLISION_ANALYSIS.md)** | MCP/BCP protocol modernization, AOT content trade-offs, and 2.5D collision analysis. |
 
-### Testing, Release Distribution & Operations
+### WASM, Web HAL & `.cx` Reactive UI ([`docs/wasm/README.md`](./docs/wasm/README.md))
 | Document | Focus |
 | :--- | :--- |
-| **[`docs/TESTING.md`](./docs/TESTING.md)** | Unit, integration, and Playwright end-to-end testing requirements. |
-| **[`docs/REPORT_TEMPLATE.md`](./docs/REPORT_TEMPLATE.md)** | Mandatory Torvalds Doctrine task completion and verification report template. |
-| **[`docs/CI_NPM_DISTRIBUTION.md`](./docs/CI_NPM_DISTRIBUTION.md)** | CI automation and universal C/WASM package distribution via `@tty-pt/*` on NPM. |
-| **[`docs/RELEASE_EXECUTION_STRATEGY.md`](./docs/RELEASE_EXECUTION_STRATEGY.md)** | Ecosystem release sequencing and topological publishing strategy across submodules. |
-| **[`RELEASES.md`](./RELEASES.md)** | Live topological release tracker, version matrix, and CI status across all ecosystem packages. |
-| **[`docs/EXTENSIONS.md`](./docs/EXTENSIONS.md)** | Pi coding agent extension workflows and custom agent commands. |
-| **[`docs/ADVANCED_GIT_RECOVERY.md`](./docs/ADVANCED_GIT_RECOVERY.md)** | Git recovery workflows, reflog reconstruction, and submodule state preservation. |
-| **[`docs/archive/`](./docs/archive/)** | Completed architecture journals (`ST.md`, `NO_WIZ.md`), past release wave records, and historical audits. |
+| **[`docs/wasm/WEB_HAL_SPECIFICATION.md`](./docs/wasm/WEB_HAL_SPECIFICATION.md)** | Web Hardware Abstraction Layer: C/WASM host boundary, capability bridges (`*-cap.js`), and 60fps loop. |
+| **[`docs/wasm/WASM_SHARED_MEMORY_ARCHITECTURE.md`](./docs/wasm/WASM_SHARED_MEMORY_ARCHITECTURE.md)** | Unified unbounded shared-memory WebAssembly architecture (`libstele`). |
+| **[`docs/wasm/MONOREPO_UNIFIED_WASM_KERNEL.md`](./docs/wasm/MONOREPO_UNIFIED_WASM_KERNEL.md)** | Unified client WASM kernel architecture (`htdocs/site.wasm`). |
+| **[`docs/wasm/CX_NATIVE_REACTIVE_UI_SPEC.md`](./docs/wasm/CX_NATIVE_REACTIVE_UI_SPEC.md)** | `.cx` native reactive UI syntax, `bud_reconcile`, `cx` transpiler, and `cx-lsp`. |
+| **[`docs/wasm/COLOCATED_NODE_WASM_ADAPTERS.md`](./docs/wasm/COLOCATED_NODE_WASM_ADAPTERS.md)** | Colocated Node.js N-API and WebAssembly adapters across `external/*/npm/`. |
+
+### AI Inference, Semantic Search & Multi-Axis Memory ([`docs/ai/README.md`](./docs/ai/README.md))
+| Document | Focus |
+| :--- | :--- |
+| **[`docs/ai/LOCAL_LLM.md`](./docs/ai/LOCAL_LLM.md)** | Local LLM inference (`axil-auren` on `:4242`), `/v1/systemone`, streaming chat, and Pi agent integration. |
+| **[`docs/ai/SEMANTIC_SEARCH.md`](./docs/ai/SEMANTIC_SEARCH.md)** | Custom semantic and hybrid search using `axil-auren`, `libsepal`, `liblemma`, and `libcorm`. |
+| **[`docs/ai/MULTI_AXIS_MEMORY_FUSION.md`](./docs/ai/MULTI_AXIS_MEMORY_FUSION.md)** | Multi-axis memory fusion combining dense vectors (`libsepal`), symbolic epistemology (`pi-mm`), and Corm axes. |
+
+### Testing, Release Distribution & Archive ([`docs/release/README.md`](./docs/release/README.md))
+| Document | Focus |
+| :--- | :--- |
+| **[`docs/TESTING.md`](./docs/TESTING.md)** · **[`docs/REPORT_TEMPLATE.md`](./docs/REPORT_TEMPLATE.md)** | Tiered verification gates (Tier 0–3), E2E suites, and mandatory Torvalds Doctrine report template. |
+| **[`docs/release/RELEASE_EXECUTION_STRATEGY.md`](./docs/release/RELEASE_EXECUTION_STRATEGY.md)** · **[`RELEASE_PIPELINE_ROADMAP.md`](./docs/release/RELEASE_PIPELINE_ROADMAP.md)** | Topological release playbook and sovereign 52-repo release pipeline. |
+| **[`docs/release/CI_NPM_DISTRIBUTION.md`](./docs/release/CI_NPM_DISTRIBUTION.md)** · **[`MOBILE_DISTRIBUTION_ROADMAP.md`](./docs/release/MOBILE_DISTRIBUTION_ROADMAP.md)** · **[`RELEASES.md`](./RELEASES.md)** | CI/NPM universal C distribution, mobile/desktop packaging, and live ecosystem version matrix. |
+| **[`docs/EXTENSIONS.md`](./docs/EXTENSIONS.md)** | Pi coding agent extension workflows (`pi-mm`, worktrees). |
+| **[`docs/archive/README.md`](./docs/archive/README.md)** | Completed roadmaps (`CODEBASE_IMPROVEMENT_ROADMAP`, `ND_PERFORMANCE_ROADMAP`, creature/terrain/WASM plans), superseded handoffs, git recovery playbook, and historical journals (`ST.md`, `NO_WIZ.md`) preserved verbatim. |
 
 ---
 

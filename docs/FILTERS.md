@@ -110,15 +110,15 @@ is generic (hint absent = grid).
 - Checkboxes are real form fields → they submit **repeated keys** natively
   (`type=a&type=b`); no-JS works. The backend union-within-field /
   intersect-across-fields semantics (§4) are implemented and tested.
-- Enhancement (bud WASM bundle, per `docs/WEB_HAL_SPECIFICATION.md`) adds live
+- Enhancement (bud WASM bundle, per `docs/wasm/WEB_HAL_SPECIFICATION.md`) adds live
   option search (class-toggle only — never re-render option rows, it would
   kill the `data-bud-on` bindings) and summary label sync via
-  `bud_patch_text` **targeted at the text node** (see `docs/WEB_HAL_SPECIFICATION.md`);
+  `bud_patch_text` **targeted at the text node** (see `docs/wasm/WEB_HAL_SPECIFICATION.md`);
   the summary shows labels joined with `; ` (display only).
 - The `bud-state` JSON for the list page carries: cols (key/label/type/hint/
   current selection), options (id/label) per multi-ref col, rows (id + display
   values), pagination/sort/user, so the WASM tree reproduces the SSR tree
-  exactly (id alignment — see `docs/WEB_HAL_SPECIFICATION.md`).
+  exactly (id alignment — see `docs/wasm/WEB_HAL_SPECIFICATION.md`).
 - The widget's field wrapper `.hyle-ms-field` mirrors `.hyle-filter-bar
   label` sizing so the trigger matches sibling inputs; its styles must
   out-specify the bar's generic `label`/`input` rules (see `docs/STYLING.md`).
@@ -139,4 +139,4 @@ is generic (hint absent = grid).
 
 - `docs/SCHEMA.md` — the `"f"` hint and schema metadata.
 - `docs/PICKERS.md` — guidelines on the omnisearch picker component and widget DOM contract.
-- `docs/WEB_HAL_SPECIFICATION.md` — how the enhancement ships as a wasm bundle.
+- `docs/wasm/WEB_HAL_SPECIFICATION.md` — how the enhancement ships as a wasm bundle.

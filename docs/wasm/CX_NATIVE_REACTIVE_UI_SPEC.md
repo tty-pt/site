@@ -1,6 +1,6 @@
 # CX & Native Reactive UI Specification (`libbud` + `liblamina` + `.cx`)
 
-> **Status:** Implemented (Steps 1–3 complete: `bud_reconcile`, `lam-bud.h`, `cx`, `cx-lsp`, `tree-sitter-cx`)  
+> **Status:** `ACTIVE` (Steps 1–3 implemented: `bud_reconcile`, `cx`, `cx-lsp`, `tree-sitter-cx`, and `.cx` production UI in `mods/*/ux/` & `mods/nd/`)  
 > **Scope:** Pure-C reactive component runtime (`libbud`), host-agnostic reconciliation (`bud_host_ops`), `liblamina` native/WebGL UI host (`lam-bud.h`), `.cx` JSX-to-C transpiler, and `cx-lsp` `clangd` proxy.
 
 ---

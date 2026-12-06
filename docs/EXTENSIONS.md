@@ -13,7 +13,7 @@ Project-local extensions are loaded automatically by Pi when opening this reposi
 
 - **Location**: `.pi/extensions/` (currently `.pi/extensions/pi-mm/`)
 - **Hot-reload**: Execute `/reload` in Pi at any time to reload modified extensions, prompt files, and skills without restarting Pi.
-- **Retired Extension (`pi-quest`)**: `.pi/extensions/pi-quest/` was deactivated and removed in Phase 5 of `docs/CODEBASE_IMPROVEMENT_ROADMAP.md`. Multi-step session tracking uses Pi's built-in `todo` tool, worktrees use `scripts/worktree.sh`, and cross-session memory uses `pi-mm`.
+- **Retired Extension (`pi-quest`)**: `.pi/extensions/pi-quest/` was deactivated and removed in Phase 5 of `docs/archive/CODEBASE_IMPROVEMENT_ROADMAP.md`. Multi-step session tracking uses Pi's built-in `todo` tool, worktrees use `scripts/worktree.sh`, and cross-session memory uses `pi-mm`.
 
 ---
 
