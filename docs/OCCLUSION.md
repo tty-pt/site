@@ -1,5 +1,8 @@
 # NeverDark Seven 3D Occlusion & Culling Architecture Plan (`OCCLUSION.md`)
 
+> **Status:** `ACTIVE` (partially implemented in `mods/nd/seven/nd_seven_gl_occ.c` & `external/libareole/`)
+> **Updated:** `2026-12-06` · **Scope:** `mods/nd/seven/nd_seven_gl_occ.c`, `external/libareole/**` · **Owner of:** 3D planetary back-face, ridge-line, cloud-shell, and companion-planet occlusion design
+
 ## 1. Problem Diagnosis (The 5 Performance Bottlenecks)
 
 1. **No Planetary Back-Face / Horizon Culling on the CPU**

@@ -1,5 +1,8 @@
 # Web HAL Implementation Plan: Sequenced Rollout Roadmap
 
+> **Status:** `COMPLETED` (Web HAL capability bridges, `stele-client.js`, and unified WASM substrate shipped; preserved as rollout record)
+> **Updated:** `2026-12-06` · **Scope:** `external/libstele/**`, `htdocs/*-cap.js`, `mods/*/ux/**` · **Owner of:** Sequenced Web HAL rollout milestones and historical implementation record
+
 ## 1. Roadmap Overview & Timeline
 
 The implementation of the Web Hardware Abstraction Layer (Web HAL) converges NeverDark, the main site, and external projects onto an isomorphic systems architecture across 5 sequenced rollout milestones.

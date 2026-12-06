@@ -1,5 +1,8 @@
 # Seven-Ways Collision Map Analysis & 2.5D Obstacle Modeling
 
+> **Status:** `ACTIVE` (reference analysis)
+> **Updated:** `2026-12-06` · **Scope:** `mods/nd/**`, `external/nd-world/**` · **Owner of:** Seven-Ways collision map analysis and 2.5D obstacle modeling
+
 ## 1. Background & Investigation of `~/seven-ways`
 
 In `~/seven-ways`, map collision is evaluated in `src/view.c:view_collides()`:

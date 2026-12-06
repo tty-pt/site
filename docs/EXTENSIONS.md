@@ -1,5 +1,8 @@
 # Project Extensions (`.pi/extensions/`)
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `.pi/extensions/pi-mm/**` · **Owner of:** Project-local Pi extensions (`pi-mm` commands/tools; `pi-quest` retirement note)
+
 This repository includes custom TypeScript extensions located in `.pi/extensions/` that extend Pi's functionality for persistent multi-axis memory and project workflows.
 
 ---

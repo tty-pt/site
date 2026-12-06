@@ -1,5 +1,8 @@
 # Ahead-of-Time (AOT) vs. On-Room-Entry Game Content Architecture
 
+> **Status:** `ACTIVE` (architectural analysis)
+> **Updated:** `2026-12-06` · **Scope:** `external/axil-nd/**`, `external/nd-world/**`, `mods/nd/**` · **Owner of:** Ahead-of-time geographic feature synthesis vs. on-room-entry dynamic entity design
+
 ## 1. Executive Summary & Problem Statement
 
 In continuous graphical 2D/3D client views (such as NeverDark's **Seven** stage renderer) layered over a spatial MUCK/MUD world, a fundamental design tension exists between:

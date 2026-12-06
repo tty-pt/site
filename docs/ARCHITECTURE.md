@@ -1,5 +1,8 @@
 # Architecture — the framework-pair model
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `mods/*`, `mods.load`, `external/*` · **Owner of:** Framework-pair model, library dependency direction, module load order, XY contract, and data invariants
+
 > Read this first. It states the governing design rule of this repository: the
 > **framework-pair model**. Every other doc in `docs/` assumes it.
 
@@ -122,14 +125,15 @@ and `external/libbud/src` must contain no database/storage symbols.
 
 ## 3. Module load order
 
-Independent modules that explicitly declare immediate dependencies via `xy_load` in `xy_install`. `mods/core/core.c` loads only host foundations (`common` + `source`; `common` itself `xy_load`s `mpfd`) then `mods.load`:
+Independent modules that explicitly declare immediate dependencies via `xy_load` in `xy_install`. `mods/core/core.c` loads host foundations (`i18n`, `common`, `source`; `common` itself `xy_load`s `mpfd`) then `mods.load`:
 
 ```
 core.so
+ ├── i18n.so     locale dictionary / i18n helpers
  ├── common.so   response/page/CSRF/storage helpers, declarative forms (XY_DECL in common.h)
  │    └── mpfd.so     multipart/form-data parser (xy_load in common)
  ├── source.so   thin XY/HTTP transport wrapper over libhyle-source
- └── mods.load → poem, song, grp, gig           (order respects DAG)
+ └── mods.load → i18n, poem, song, grp, gig, software, nd, libaxil-nd, chat, resume, forge
       ├── poem → index
       ├── song → index, mpfd
       ├── grp  → index, mpfd, song
@@ -140,14 +144,13 @@ core.so
   auth  → common, libaxil-auth (external, not ./mods/*)
 ```
 
-Site modules declare their own immediate **true** `xy_load` deps (not centrally owned by `core` — maximally independent does not mean zero deps). `mods.load` order `poem→song→grp→gig` respects `song→grp→gig`; `libxylem` deduplicates repeated loads. External deps like `libaxil-auth` are marked external.
+Site modules declare their own immediate **true** `xy_load` deps (not centrally owned by `core` — maximally independent does not mean zero deps). `mods.load` order `poem→song→grp→gig` respects `song→grp→gig`; `libxylem` deduplicates repeated loads. External deps like `libaxil-auth` and `libaxil-nd` are loaded by soname.
 
 - `index` registers `GET:/` and default handlers; `index_open()` or `index_module_init()`
   adds the generic `/module/*` CRUD routes (add GET/POST, edit GET/POST, detail, list)
   automatically from schema descriptors. `auth` registers `/api/csrf`,
   `/auth/login`, `/auth/register` and dlopens `libaxil-auth.so`.
-- `mods/redir/` exists but is never loaded; its `/sb` and `/chords` redirects
-  were duplicated into `core.c`.
+- Legacy `mods/redir/` has been removed; its `/sb` and `/chords` redirects live directly in `mods/core/core.c`.
 
 - `mods/site_chrome/` is **WASM-only** (`WASM_ONLY=1` in its Makefile) — it
   produces `htdocs/site_chrome.wasm` for global chrome enhancement but has no

@@ -1,5 +1,8 @@
 # NeverDark Procedural 3D Terrain & Cavern Architecture Roadmap
 
+> **Status:** `PARTIAL` (unified `<nd/field.h>` + `<ttypt/chaff_surf.h>` landed; see `docs/PHOTOREAL_TERRAIN_ROADMAP.md` for current Phases 3–8)
+> **Updated:** `2026-12-06` · **Scope:** `external/nd-world/**`, `external/nd-seven/**`, `mods/nd/seven/**` · **Owner of:** Centralized 3D procedural terrain & subterranean cavern roadmap
+
 ## 1. Executive Summary & Vision
 
 NeverDark is built on a pure-C, high-performance foundation: an event-driven MUCK engine (`axil-nd`), an islet-based 4D Morton spatial database (`libislet`), an isomorphic Virtual DOM HUD (`libbud`), and pluggable rendering viewports (`liblamina`, ASCII terminal, and the continuous 2D stage "Seven").

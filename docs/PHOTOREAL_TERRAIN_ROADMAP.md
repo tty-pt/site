@@ -1,5 +1,8 @@
 # NeverDark Photorealistic Real-World Terrain Roadmap (1:1 Physical Scale & Scalable Planets)
 
+> **Status:** `PARTIAL` (Phases 0–2 COMPLETE; Phases 3–8 planned)
+> **Updated:** `2026-12-06` · **Scope:** `external/nd-world/**`, `external/libchaff/**`, `mods/nd/seven/**` · **Owner of:** Active 1:1 metric (`45 wu/m`) photorealistic terrain & scalable planet roadmap
+
 Authoritative engineering plan for transforming NeverDark's procedural terrain from extruded/toy-scale noise into **photograph-grade real-world landscapes** across all terrestrial landforms, grounded in **1:1 physical metric calibration** (`45.0 wu/m`) and engineered from day one so **planet size scales cleanly** from `planet_bits = 16` up to Earth-scale (`planet_bits = 22..23`).
 
 > **Companion documents:** [TERRAIN.md](../TERRAIN.md) (initial realism audit), [docs/WORLD_MATH.md](WORLD_MATH.md) (orbital/climate math), [docs/TERRAIN_ROADMAP.md](TERRAIN_ROADMAP.md) (prior 2.5D/cavern milestones), [docs/WATER_REQUIREMENTS.md](WATER_REQUIREMENTS.md), [docs/OCCLUSION.md](OCCLUSION.md).

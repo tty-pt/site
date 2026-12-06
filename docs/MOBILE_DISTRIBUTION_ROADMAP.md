@@ -1,5 +1,8 @@
 # Mobile & Cross-Platform Distribution Roadmap (Android, iOS, Desktop, `~/ci`)
 
+> **Status:** `PARTIAL` (`XY_STATIC_MOD` landed in `external/libxylem/include/ttypt/xy-mod.h`; mobile/desktop packaging active)
+> **Updated:** `2026-12-06` · **Scope:** `external/libxylem/**`, `external/axil/**`, `~/ci/` · **Owner of:** Android, iOS, and desktop cross-platform distribution architecture
+
 Offline-first native distribution of the pure-C + isomorphic WASM stack (`axil`, `libxylem`, `hyle`, `corm`, `bud`, and external/application modules) across Android, iOS, Linux, macOS, and Windows, orchestrated by `~/ci`.
 
 ---

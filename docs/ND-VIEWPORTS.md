@@ -1,5 +1,8 @@
 # NeverDark Client Architecture — Pluggable Viewports & liblamina
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `mods/nd/**`, `external/liblamina/**`, `external/axil-tty/**` · **Owner of:** Pluggable NeverDark viewport architecture (ANSI TTY, 2D Lamina, 3D WebGL)
+
 This document specifies the pluggable viewport architecture for NeverDark (`axil-nd`), enabling modders to deploy custom rendering surfaces (such as 2D graphical tilemaps rendered via `liblamina`) while preserving the pure-C isomorphic Bud UI shell (SSR + WASM) and strict separation of concerns across house libraries.
 
 ---

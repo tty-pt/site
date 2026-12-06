@@ -1,5 +1,8 @@
 # NeverDark Interactivity, Native Threading, & Pop-Free LOD Fix Plan
 
+> **Status:** `PARTIAL` (Phase 1 `apps/nd-native` wired into root `Makefile` `all:`; threading/LOD work ongoing)
+> **Updated:** `2026-12-06` · **Scope:** `apps/nd-native/**`, `lib/bud-lamina/**`, `mods/nd/seven/**` · **Owner of:** Native desktop integration, worker threading, and pop-free LOD plan
+
 Roadmap for eliminating startup hangs, activating `libstele` native multi-threading, keeping camera-distance LOD smooth and cache-hot across 360° rotation, and integrating `apps/nd-native` into the main build.
 
 ---

@@ -66,7 +66,7 @@ Incomplete report = task not complete.
    Declare deps via `xy_load()` in `xy_install()` — modules are reusable;
    maximally independent = explicit DAG, not zero edges
    (`poem→index`, `song→index+mpfd`, `grp→index+mpfd+song`,
-   `gig→index+mpfd+song+source+grp`; `core` loads only `common+source`).
+   `gig→index+mpfd+song+source+grp`; `core` loads `i18n+common+source`, then `mods.load`).
    See `ARCHITECTURE §5`, `CONVENTIONS`.
 
 4. **hyle stays neutral; SSR is the contract.** `external/libhyle` owns
@@ -122,13 +122,14 @@ Operational guides, build steps, and test instructions for sibling ports and aux
 `.business/` is an optional private submodule (`update = none` in `.gitmodules`) present only on authorized maintainer machines.
 
 - **If `.business/AGENTS.md` exists**, read it before touching any file under `.business/` — it documents private submodules, build/install/test targets, day-2 production runbooks, and confidentiality boundaries.
-- **Tooling integration**: When `.business/` is checked out, `pi-mm` (`memory_recall` code index, nested `diff`, and `.business/.agents/skills/`) and `scripts/worktree.sh` automatically discover it; when absent, all public `site` tooling works unchanged.
+- **Tooling integration**: When `.business/` is checked out, `pi-mm` (`memory_recall` code index and nested `diff`) and `scripts/worktree.sh` automatically discover it; when absent, all public `site` tooling works unchanged.
 - **Public/Private Boundary**: Never copy private `.business/` notes, secrets, or internal codenames into public `site` files or public commit messages. If `.business/scripts/check-no-internal-names.sh` is present, run `sh .business/scripts/check-no-internal-names.sh --all` before committing.
 
 ## Topic index
 
 | Topic | Read |
 |-------|------|
+| Agentic navigation, doc invariants & 4-pass reorganization roadmap | `AGENTIC_NAVIGATION.md` |
 | Sibling repositories (`axil-nd`, `axil-auren`, `axil-resume-search`) | `docs/SIBLING_REPOS.md` |
 | 5-min orientation: stack, framework-pair model, request path, unbreakable rules | `docs/OVERVIEW.md` |
 | Local LLM inference, session continuity & Pi agent integration | `docs/LOCAL_LLM.md` |

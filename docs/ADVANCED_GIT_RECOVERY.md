@@ -1,5 +1,8 @@
 # Advanced Git Recovery — How the Pi-Quest Plan Was Recovered and How to Recover Anything
 
+> **Status:** `ARCHIVED` (historical post-mortem & reusable `git fsck`/reflog recovery playbook; `pi-quest` retired)
+> **Updated:** `2026-12-06` · **Scope:** `.git/`, `.agents/skills/advanced-git-recovery/` · **Owner of:** Advanced Git object/reflog recovery procedure and historical recovery log
+
 > **Context:** `2026-09-01` `pi-quest` `docs/archive/HIGH_LEVEL_PLAN_CONFIGURABLE_REVIEWER.md` (`743 lines` `B3 1788269285`) + `src/logging` `src/hooks` `src/persistence` B2/B3 edits were lost after `git reset --hard HEAD 2719b52 pi-quest refactor`. Plan was recovered byte-identical via `git fsck --lost-found`, src was not — this doc explains why and how to recover/prevent any case.
 
 ## 1. How we recovered the situation

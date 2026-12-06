@@ -31,7 +31,7 @@ memory_recall({ scope: "session", session: "parallel", query: "<module or symbol
 
 Bare `git worktree add` or `/worktree` leaves all 50+ `external/*` submodule directories empty and `node_modules/@tty-pt/*` unlinked, which breaks builds or causes silent fallback to stale `/usr/include` headers.
 
-Always manage or bootstrap worktrees with [`scripts/worktree.sh`](../../scripts/worktree.sh):
+Always manage or bootstrap worktrees with [`scripts/worktree.sh`](../../../scripts/worktree.sh):
 
 ```bash
 # Create a new worktree at .worktrees/<branch> with zero-network submodule links & unified .pi/mm:

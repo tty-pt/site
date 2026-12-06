@@ -1,5 +1,8 @@
 # Styling — CSS source of truth, tokens, cache bust, filter-bar traps
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `htdocs/*.css`, `mods/common/ux/site_page.c`, `scripts/gen-asset-version.sh` · **Owner of:** CSS source of truth, design tokens, and automatic content-hash cache busting
+
 Where the CSS actually lives, how to ship a change, and the specificity traps
 that make widget styles silently not apply.
 

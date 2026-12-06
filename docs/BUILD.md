@@ -1,5 +1,8 @@
 # Build & rebuild — make, wasm, headers, chroot
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `Makefile`, `build.mk`, `mods/*/Makefile`, `scripts/*-jail.sh` · **Owner of:** Build targets, WASI/WASM deps, header shadowing, chroot jail, and `$PREFIX/lib` authority
+
 How to build, rebuild, lint, format, and what bites you when you rebuild.
 Read before touching any build files (`Makefile`, `build.mk`, module
 `Makefile`s) or changing C/CSS that must reach a running server.
@@ -7,20 +10,22 @@ Read before touching any build files (`Makefile`, `build.mk`, module
 ## Commands
 
 ```bash
-./start.sh                # singular turnkey runner (auto-seeds universe.db, sets paths, runs on :8080)
-make                      # build everything (native .so + wasm assets)
-make dev                  # one-command dev server (auto-cleans stale axil, builds, starts)
-make watch                # auto-rebuild + restart on :8080 with entr
-make doctor               # verify toolchain, chroot, ports, and boundaries
-make compile_commands.json# generate LSP compilation database for clangd / IDEs
+./start.sh                 # singular turnkey runner (auto-seeds universe.db, sets paths, runs on :8080)
+make                       # build everything (native .so + wasm assets + nd-native)
+make dev                   # one-command dev server (auto-cleans stale axil, builds, starts)
+make watch                 # auto-rebuild + restart on :8080 with entr
+make doctor                # verify toolchain, chroot, ports, and boundaries
+make compile_commands.json # generate LSP compilation database for clangd / IDEs
 make new-mod NAME=xyz DISPLAY="Xyz" # scaffold complete CRUD module in 1 second
-make test-mod MOD=song    # run targeted test suite for a specific module
-make test-fast            # run standalone unit + matrix + pages smoke tests
-make test-wasm            # run all 12 @tty-pt/* npm packages and ~/duna test suite
-make test-e2e FILE=...    # run targeted e2e test with auto-server
-make install-libs         # install libs + axil into $PREFIX (SUDO=doas/sudo)
-make lint                 # clang-tidy (max 4 indent levels enforced)
-make format               # clang-format on all .c/.h
+make test-mod MOD=song     # run targeted test suite for a specific module
+make test-fast             # run boundary-check + standalone-unit-tests (<3s, no server)
+make test-integration      # run unit-c-tests, pages-test, test-nd-harvest, test-wasm, test-graphics
+make test-wasm             # run external/* @tty-pt/* npm/WASM packages and ~/duna test suite
+make test-e2e FILE=...     # run targeted e2e test with auto-server
+make site-wasm             # build browser WASM bundles into htdocs/*.wasm
+make install-libs          # install libs + axil into $PREFIX (SUDO=doas/sudo)
+make lint                  # clang-tidy (max 4 indent levels enforced)
+make format                # clang-format on all .c/.h
 make clean / make distclean
 ```
 

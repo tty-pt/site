@@ -1,5 +1,8 @@
 # NeverDark Realistic Procedural Mobs & Characters (`REALISM_MOB.md`)
 
+> **Status:** `PARTIAL` (active procedural realism spec; pairs with `docs/CREATURES.md` & `docs/CREATURE_NEXTGEN_PLAN.md`)
+> **Updated:** `2026-12-06` · **Scope:** `external/nd-mob/**`, `external/nd-mob-gl/**`, `mods/nd/seven/**` · **Owner of:** Realistic pure-C procedural anatomy, fur/skin/armor shading, and grounded locomotion
+
 **Goal:** Close the visual gap between NeverDark's photorealistic terrain/sky/water
 and its 3D characters & fauna—achieving grounded, realistic anatomy, fur/wool,
 skin, weathered armor, and terrain-locked motion **100% reproducibly in pure C**

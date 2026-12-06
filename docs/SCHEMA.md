@@ -1,5 +1,8 @@
 # Schema — field metadata strings and the hint mechanism
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `external/libhyle/**`, `external/libhyle-bud/**`, `mods/*` · **Owner of:** Canonical `hyle_schema_desc_t` field metadata strings and opaque UI hints
+
 How field metadata is stored and parsed, and how UI hints ride it **opaquely**
 through the data layer.
 

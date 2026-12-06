@@ -97,7 +97,7 @@ make watch          # auto-rebuild + restart on :8080 (requires entr)
 
 ## Showcase: The 3D WebGL World (Planet 2: Aethelgard)
 
-NeverDark features an in-WASM hardware-accelerated 2.5D/3D Seven scene engine ([`mods/nd/seven/nd_seven.c`](./mods/nd/seven/nd_seven.c) and [`mods/nd/seven/nd_seven_gl.c`](./mods/nd/seven/nd_seven_gl.c)) running alongside the 2D tile blitter.
+NeverDark features an in-WASM hardware-accelerated 2.5D/3D Seven scene engine ([`mods/nd/seven/nd_seven.c`](./mods/nd/seven/nd_seven.c) and [`mods/nd/seven/nd_seven_gl_core.c`](./mods/nd/seven/nd_seven_gl_core.c) + sibling `nd_seven_gl_*.c` modules) running alongside the 2D tile blitter.
 
 When running Situation A (`./start.sh`), **Planet 2 ("Aethelgard")** is pre-configured as a multi-room 3D architectural showcase:
 - **(0, 0, 0, 2) — The High Crystal Sanctum**: Central hall with floating Crystal Core and open archways in all 4 cardinal directions.

@@ -1,5 +1,8 @@
 # Unified Client WASM Kernel Architecture for the Pure-C Monorepo
 
+> **Status:** `ACTIVE` (implemented in `external/libstele/` + `htdocs/site.wasm`)
+> **Updated:** `2026-12-06` · **Scope:** `external/libstele/**`, `mods/*/ux/**`, `htdocs/*.wasm` · **Owner of:** Unified single-instantiation client WASM kernel and slot model
+
 ## 1. Executive Summary & Current Diagnostic
 
 The `site` monorepo currently delivers an SSR-first pure-C music platform progressively enhanced with WebAssembly (`mods/*/ux/*.c`). While this ensures No-JS compliance, an audit of the current client-side WASM pipeline reveals substantial structural inefficiencies:

@@ -1,5 +1,8 @@
 # NeverDark / Seven Engine Optimization & Multi-Threading Architecture
 
+> **Status:** `ACTIVE` (architecture reference; see `docs/ND_PERFORMANCE_ROADMAP.md` for completed P0–P6 benchmarks)
+> **Updated:** `2026-12-06` · **Scope:** `mods/nd/seven/**`, `external/libareole/**`, `external/libxylem/**` · **Owner of:** GPU instancing, draw-call collapse, and async workqueue optimization architecture
+
 Here is a comprehensive technical breakdown of how the NeverDark / Seven engine currently operates across all five optimization areas, where the exact bottlenecks live in the codebase, and how to evolve each subsystem—including a clean, POSIX-compatible (`pthread` + `libxylem` workqueue) multi-threading standard for the Web HAL.
 
 ---

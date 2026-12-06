@@ -1,35 +1,45 @@
 # Testing — commands, prereqs, known failures, debug
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `Makefile`, `tests/**`, `mods/*/test.sh`, `scripts/check-*.sh` · **Owner of:** Test commands, tiered verification gates, server prerequisites, WASM/DOM debugging, and E2E anti-flake rules
+
 How to run the test suites, what the server must look like, what fails
 pre-existing, and how to write e2e assertions that don't flake.
 
-## Iteration rule: targeted tests first
+## Iteration & verification rule: tiered gates (matches `AGENTS.md` Rule 8)
 
-While iterating on a change, run **only the tests that cover it** — never the
-full suite mid-task (it takes ~2–3 minutes and floods output):
+While iterating and when verifying a change, run **only the tier matching the scope of your diff** — never run the full monolithic `make test` for single-module, UI, docs, or client asset fixes (it takes ~2–3 minutes and floods output):
 
-```bash
-# one e2e file
-AUTH_SKIP_CONFIRM=1 deno test --allow-all tests/e2e/song-type.test.ts
-# a few related files
-deno test --allow-all tests/e2e/picker-omni.test.ts tests/e2e/gig-zoom.test.ts
-```
-
-Pick files by feature area (picker → `picker-*`, `song-type`, `gig-*`;
-list/search → `song-search*`, `song-ssr-filter`; hydration → `bud-hydration`).
-Run the **full** `make test` once, as the final quality gate before declaring a
-task complete.
+- **Tier 0 (Targeted Module / UX / Asset):** `make test-mod MOD=<M>` (or `(cd mods/<M> && ./test.sh)`), `sh scripts/check-module-boundaries.sh`, `sh scripts/check-wasm-imports.sh`, `sh scripts/check-no-site-specific-js.sh`, `sh scripts/check-docs.sh`, or a single E2E file:
+  ```bash
+  # one e2e file (auto-spawns server)
+  make test-e2e FILE=song-type.test.ts
+  # one e2e file against an already-running server
+  AUTH_SKIP_CONFIRM=1 deno test --allow-all tests/e2e/song-type.test.ts
+  # a few related files
+  deno test --allow-all tests/e2e/picker-omni.test.ts tests/e2e/gig-zoom.test.ts
+  ```
+  Pick files by feature area (picker → `picker-*`, `song-type`, `gig-*`;
+  list/search → `song-search*`, `song-ssr-filter`; hydration → `bud-hydration`).
+- **Tier 1 (Fast Repo Suite, <3s, no server):** `make test-fast` (`boundary-check` + `standalone-unit-tests`).
+- **Tier 2 (Integration Suite):** `make test-integration` (`unit-c-tests`, `pages-test`, `test-nd-harvest`, `test-wasm`, `test-graphics`).
+- **Tier 3 (Monolithic Suite — reserved ONLY for cross-cutting core HTTP/TCP/storage changes):** `make test`.
 
 ## Commands
 
 | Command | What |
 |---------|------|
-| `make test` | Full test quality gate: boundaries, unit tests, pages smoke, integration, and all E2E suites. |
-| `make test-fast` | Fast matrix, slugify, i18n, BCP, and pages smoke tests. |
-| `make test-e2e` | Runs all 121 Playwright browser E2E test suites with auto-managed server. |
-| `make unit-tests` | Runs `test.sh` in each module directory + standalone C unit tests (`run-dsv-legacy.sh`). Needs axil on :8080. |
-| `make matrix-tests` | Runs C cross-library memory/matrix tests under ASAN. |
-| `make pages-test` | Page-render HTTP smoke test (curls :8080 for DOCTYPE/markup). |
+| `make test-mod MOD=<M>` | Tier 0: builds + runs `mods/<M>/test.sh` against a transient server. |
+| `make test-fast` | Tier 1: `boundary-check` + `standalone-unit-tests` (<3s, no daemon or Deno E2E). |
+| `make standalone-unit-tests` | Compiles/runs standalone C contract tests + `tests/unit/run-*.sh` without spawning `axil`. |
+| `make test-integration` | Tier 2: `unit-c-tests`, `pages-test`, `test-nd-harvest`, `test-wasm`, and `test-graphics`. |
+| `make unit-c-tests` | Runs C cross-library memory/matrix tests (`tests/scripts/repro-matrix.sh --build`). |
+| `make test-graphics` | Runs `external/libareole` tests + NeverDark/Seven/Lamina graphics unit scripts. |
+| `make test-wasm` | Runs `@tty-pt/*` npm/WASM package suites across `external/lib*/npm` (and `~/duna` if present). |
+| `make pages-test` | Page-render HTTP smoke tests (`tests/pages/*.sh`) against a transient server. |
+| `make unit-tests` | Runs `test.sh` for each module in `mods.load` (transient server) + `standalone-unit-tests`. |
+| `make test-e2e` | Runs Playwright/Deno E2E suites (`FILE=foo.test.ts` for a single file) with auto-managed server. |
+| `make test` | Tier 3 (cross-cutting core changes only): `boundary-check`, `unit-c-tests`, `unit-tests`, `pages-test`, `integration-tests`, `test-e2e`. |
 | `./scripts/run-with-server.sh deno test --allow-all tests/e2e/<file>.test.ts` | Run specific E2E test against an auto-spawned transient axil instance. |
 | `AUTH_SKIP_CONFIRM=1 deno test --allow-all tests/e2e/<file>.test.ts` | Single e2e file execution against already-running server. |
 | `DEBUG=1 AUTH_SKIP_CONFIRM=1 deno test --allow-all tests/e2e/<file>.test.ts` | Single e2e file with WASM/DOM lookahead and browser console diagnostics. |

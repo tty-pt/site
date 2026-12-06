@@ -1,5 +1,8 @@
 # Web HAL Specification: C Systems Web Platform
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `external/libstele/include/ttypt/stele_wasm.h`, `htdocs/stele-client.js`, `htdocs/*-cap.js` · **Owner of:** Web HAL C/WASM systems ABI and host capability bridge specification
+
 ## 1. Executive Vision
 
 WebAssembly in the browser is not an HTML template engine or a JavaScript helper; it is a **virtual 32-bit CPU operating over linear memory**.

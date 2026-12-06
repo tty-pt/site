@@ -1,5 +1,8 @@
 # NeverDark World & UX Architecture: Stone Picking Persistence and Consistency
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `external/axil-nd/**`, `external/nd-stone/**`, `mods/nd/**` · **Owner of:** NeverDark resource harvesting persistence and Corm DB consistency across viewports
+
 ## Overview
 
 This document specifies how resource harvesting (specifically stones, rocks, boulders, and ground entities) is persisted in the database and maintained consistently across the **Seven 2D Stage Renderer** (`mods/nd/ux/nd_seven.c`), the **Lamina 2D Minimap Renderer** (`mods/nd/ux/nd_lamina.c`), and the server-side **Corm DB** spacetime engine.

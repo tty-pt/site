@@ -1,5 +1,8 @@
 # Unified Unbounded Shared-Memory WebAssembly Architecture
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `external/libstele/**`, `htdocs/stele-client.js`, `mods/*/ux/**` · **Owner of:** Unified unbounded shared-memory WebAssembly linear-memory architecture
+
 **Scope:** `external/libstele` (including `mk/`), `external/libcorm`, `external/liblemma`, `external/libsepal`, `external/libjoint`, `external/libislet`, `external/libhyle`, `external/libhyle-source`, `external/libxylem`, `external/libpitch`, `external/libbud`, `external/liblamina`, `external/libchaff`, `external/libareole`, `external/axil-auren`, and `site`.
 
 ---

@@ -1,6 +1,11 @@
+# Recursive Noise Algorithm & `libchaff` Mathematical Foundation
+
+> **Status:** `ACTIVE` (canonical mathematical reference; note `external/libnoise` was renamed to `external/libchaff` — headers live at `external/libchaff/include/ttypt/{chaff.h,noise.h}`)
+> **Updated:** `2026-12-06` · **Scope:** `external/libchaff/**`, `external/nd-world/include/nd/field.h` · **Owner of:** Recursive spatial subdivision, dimensional collapse, octave hierarchy, and modular wrapping math
+
  PART I: The Recurring & Recursive Nature of the Noise Algorithm
 
- The genius of libnoise (external/libnoise/include/ttypt/noise.h; canonical noise engine, eliminating legacy noise_impl.h) is that
+ The genius of libnoise (now `external/libchaff/include/ttypt/noise.h` & `chaff.h`; canonical noise engine, eliminating legacy noise_impl.h) is that
  recursion is built into every layer of its mathematics:
  1. Recursive Spatial Subdivision (cy < x): Sub-matrices recursively pre-step parent quad vertices (noise_fix_v).
  2. Recursive Dimensional Collapse (noise_quad): Hypercubes of dimension N are recursively collapsed down to

@@ -1,5 +1,8 @@
 # Goals — architecture invariants
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `mods/**`, `external/**`, `htdocs/**` · **Owner of:** Core architecture invariants and pre-merge checklists
+
 > What the architecture *wants* to be. Read `docs/OVERVIEW.md` first,
 > then this file, then `docs/ARCHITECTURE.md` / `docs/DESIGN.md`.
 > Every other doc assumes these invariants.

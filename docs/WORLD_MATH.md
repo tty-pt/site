@@ -1,5 +1,8 @@
 # NeverDark World Math: Physical Scale, Planetary Torus Geometry & Viewport Coverage
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `external/libcorolla/**`, `external/nd-world/**`, `external/nd-biome/**` · **Owner of:** Planetary torus scale, orbital mechanics, climate math, and 19-biome system
+
 This document derives the exact physical dimensions of the NeverDark universe from first principles in the codebase (`external/nd-world/include/nd/field.h`, `external/nd-seven/include/nd/seven-world.h`, `mods/nd/ux/nd_seven.h`, `mods/nd/ux/nd_seven.c`, `mods/nd/ux/nd_seven_gl.c`, and `mods/nd/ux/nd_seven_atlas.h`), anchoring the coordinate system against the pixel-art lamb (`NDS_LAMB`) and real-world sheep/lamb anatomy (`Ovis aries`), then comparing the planet to Earth and computing exact screen counts at default zoom.
 
 ---

@@ -1,5 +1,8 @@
 # Overview — what this project is and how it fits together
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `mods/*`, `external/*`, `htdocs/*` · **Owner of:** 5-minute orientation, stack map, request path, and unbreakable rules
+
 Read this first. It is the 5-minute orientation; every claim here is expanded
 in a `docs/` file linked below. The golden rule for every other doc:
 **the SSR markup + the hyle query API are the only cross-framework interface.**
@@ -33,8 +36,8 @@ to wasm32-wasi for browser-side polish.
 | `external/libhyle-react` | React 19 / Next.js components and `useSyncExternalStore` hooks for Hyle datasets (`@tty-pt/hyle-react`) |
 | `external/axil-tty` | WebSocket-to-PTY terminal streaming bridge |
 | `external/axil-nd` | modular NeverDark MUCK engine running in-process behind Axil |
-| `external/axil-auren` | local LLM inference, embedding, and classification engine |
-| `mods/*` | site modules — thin composition layers wiring the libraries together (`core`, `common`, `i18n`, `source`, `index`, `auth`, `mpfd`, `redir`, `site_chrome`, `song`, `poem`, `gig`, `grp`, `software`, `nd`, `chat`) |
+| `axil-auren` *(optional `.business/axil-auren`)* | proprietary free-to-use local LLM inference, embedding, and System One decision engine (see `docs/SIBLING_REPOS.md` & `docs/LOCAL_LLM.md`) |
+| `mods/*` | site modules — thin composition layers wiring the libraries together (`core`, `common`, `i18n`, `source`, `index`, `auth`, `mpfd`, `site_chrome`, `song`, `poem`, `gig`, `grp`, `software`, `nd`, `chat`, `resume`, `forge`) |
 
 ## Framework-pair model (the governing design rule)
 
@@ -80,8 +83,9 @@ docs/              architectural specs & manuals (OVERVIEW, GOALS, ARCHITECTURE,
 external/          axil, libxylem, libcorm, libjoint, libislet, liblemma,
                    libsepal, libhyle, libhyle-source, libhyle-bud, libbud,
                    libstele, libchaff, libareole, liblamina, libpitch, axil-nd
-mods/              core, common, i18n, source, index, auth, mpfd, redir,
-                   site_chrome, song, poem, gig, grp, software, nd, chat
+mods/              core, common, i18n, source, index, auth, mpfd,
+                   site_chrome, song, poem, gig, grp, software, nd, chat,
+                   resume, forge
 htdocs/            static web root: styles.css, hyle.css, *.wasm, stele-client.js
 var/<source>       data directories (server chroots at the repo root)
 tests/             unit (per-module test.sh), pages, e2e (Deno+Playwright)

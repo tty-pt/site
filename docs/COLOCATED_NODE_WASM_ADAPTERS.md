@@ -1,5 +1,8 @@
 # Colocated Node.js & WebAssembly Adapters Architecture
 
+> **Status:** `ACTIVE` (implemented across `external/lib*/npm/`)
+> **Updated:** `2026-12-06` · **Scope:** `external/*/npm/**`, `external/libstele/mk/` · **Owner of:** Colocated Node.js N-API and WebAssembly reactor adapter convention
+
 ## 1. Overview & Core Philosophy
 
 The `tty.pt` systems ecosystem is built upon pure-C99 computational kernels and data engines (`libcorm`, `libjoint`, `libsepal`, `liblemma`, `libhyle`, `libbud`, `libislet`, `libxylem`). When higher-level runtimes (Node.js servers, Next.js applications like `duna`, browser frontends, or CLI tools) consume these engines, creating separate standalone git repositories for each adapter induces repository bloat and maintenance overhead.

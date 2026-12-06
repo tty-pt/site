@@ -1,5 +1,8 @@
 # Design — encapsulation, abstraction, and minimal caller complexity
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `mods/**`, `external/libhyle*`, `external/libbud` · **Owner of:** Encapsulation philosophy, abstraction barriers, and minimal call-site design
+
 > Think Linus Torvalds, but for the web: small libraries with small surfaces,
 > where complex features are **evoked, not reimplemented**. The goal is low
 > repetition and high maintainability. Read this before designing anything.

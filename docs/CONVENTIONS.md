@@ -1,5 +1,8 @@
 # Conventions — C style, handlers, form parsing, memory, XY
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `mods/**`, `include/**`, `external/**` · **Owner of:** C coding style, Axil handlers, form parsing, XY two-header rules, and preprocessor limits
+
 The coding conventions and request-handler patterns. `clang-format` +
 `clang-tidy` enforce the mechanical parts (`make lint` / `make format`, see
 `docs/BUILD.md`). Encapsulation rules below are enforced by

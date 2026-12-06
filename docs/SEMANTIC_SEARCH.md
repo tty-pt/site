@@ -1,5 +1,8 @@
 # Semantic & Hybrid Search: Complete Guide
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `external/lib{corm,sepal,lemma}/**`, `.business/axil-auren`, `.business/axil-resume-search` · **Owner of:** End-to-end semantic & hybrid search guide across CLI tools, collections, and C APIs
+
 This guide explains how semantic and hybrid search work in this pure-C stack, and how to use them either via **base command-line tools** (`corm`, `libsepal`, `liblemma`, `axil-auren`), via **persistent multi-tenant collections** (`/v1/collections/*` in `axil-auren`), or via **turnkey HTTP services** (`axil-resume-search` for PDF documents).
 
 ---

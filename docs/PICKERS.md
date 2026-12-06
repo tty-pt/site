@@ -1,5 +1,8 @@
 # Pickers (Omni-Dropdowns)
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `external/libhyle-source/include/hyle-source/picker.h`, `external/libhyle-bud/**`, `mods/source/**` · **Owner of:** Omni-dropdown picker DTOs, `/pick/:id/options` fragment contract, and WASM hydration
+
 The `site` utilizes a unified, JS-degradable "omni-dropdown" architecture for resolving references (e.g. `type`, `grp`) within forms. This ensures forms remain strictly functional without JavaScript, while progressively enhancing into infinitely-scrollable, debounced searchable dropdowns.
 
 ## Architecture

@@ -1,5 +1,8 @@
 # Mandatory Completion Report Template
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** All tasks (Constitution / Mandatory Completion Report) · **Owner of:** Required Torvalds Doctrine completion report template
+
 **Pi MUST output this exact template before claiming any task is complete.**
 Copy, fill every field, and paste in your final response. Incomplete = not done.
 

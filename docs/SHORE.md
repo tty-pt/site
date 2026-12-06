@@ -1,5 +1,8 @@
 # Seamless Shoreline & Continuous Water Architecture (SHORE.md)
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `external/nd-world/**`, `mods/nd/seven/**`, `external/liblamina/**` · **Owner of:** Seamless shoreline and continuous bathymetry invariant ("chunks can't disagree")
+
 ## 1. Executive Summary & Core Invariants
 
 The fundamental architectural invariant governing 2D continuous rendering in NeverDark is:

@@ -1,5 +1,8 @@
 # Procedural Creature Architecture (`CREATURES.md`)
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `external/nd-mob/**`, `external/nd-mob-gl/**`, `mods/nd/seven/**` · **Owner of:** Procedural 3D creature architecture (`nd-mob` / `nd-mob-gl`)
+
 Pure-C, deterministic procedural 3D creature pipeline split cleanly across:
 
 1. **`external/nd-mob`** — Dependency-free genotype, watertight skeletal mesh builders, and

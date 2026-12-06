@@ -1,5 +1,8 @@
 # NeverDark Full Universe Deployment: Single-Port Unified axil, Spacetime Seeder, and Automated E2E Test Suite
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `start.sh`, `Makefile`, `mods/nd/**`, `external/axil-nd/**` · **Owner of:** Single-port NeverDark universe deployment, seeder, and E2E harness
+
 ## 1. Unified Single-Port Service Architecture
 
 In NeverDark, **all web and game services run on ONE single port in ONE single process**.

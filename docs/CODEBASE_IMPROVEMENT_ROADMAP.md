@@ -1,5 +1,8 @@
 # Codebase Improvement Roadmap
 
+> **Status:** `COMPLETED` (Phases P0–P5 all landed; preserved verbatim as historical record & baseline)
+> **Updated:** `2026-12-06` · **Scope:** `Makefile`, `htdocs/`, `external/libbud/`, `mods/nd/seven/`, `scripts/worktree.sh` · **Owner of:** Completed codebase cleanup, asset sync, WASM bundle, `bud_arena`, and Seven extraction record
+
 Phased, dependency-ordered plan to make the codebase leaner, faster to build and run, and easier to understand — while preserving all SSR/No-JS contracts, XY module boundaries, and existing userspace/test invariants.
 
 ---

@@ -1,46 +1,42 @@
 # Sibling Repositories & External Services
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `external/axil-nd`, `.business/axil-auren`, `.business/axil-resume-search` · **Owner of:** Build, run, and integration guides for `axil-nd` and optional auxiliary services
+
 This document contains operational, build, and test guides for sibling repositories and services that integrate with or run alongside this site.
 
 ---
 
-## axil-nd (sibling module port) — build, run & test
+## axil-nd (in-tree submodule `external/axil-nd`) — build, run & test
 
-Sibling repo **`~/axil-nd`**: NeverDark MUCK engine as a generic axil module
-(`libaxil-nd.so`), port status + remaining work in `~/nd/ND_PORT.md` (what is
-missing to complete the port; the old full-plan file was removed). Builds
-against the **system-installed**
+In-tree submodule **`external/axil-nd`** (historically developed as sibling `~/axil-nd` alongside `~/nd/ND_PORT.md`, now consolidated into `external/axil-nd/`): NeverDark MUCK engine as a generic axil module
+(`libaxil-nd.so`). Builds via root `make axil-nd-lib` or locally against the **system-installed**
 axil/corm/xylem (`/usr/bin/axil`, headers `/usr/include/ttypt`, libs
-`/lib`+`/usr/lib`).
+`/lib`+`/usr/lib` or `PREFIX="$HOME/.local"`).
 
 ```sh
-make                  # builds lib/libaxil-nd.so (+ lib/axil-nd.so SONAME link)
-./test                # RUN the suite (test.sh). NOTE: `make test` only bakes
-                      #   test.sh into a `test` artifact (mk recipe) — it does
-                      #   NOT run it. Use ./test or ./test.sh.
+make -C external/axil-nd   # builds lib/libaxil-nd.so (+ lib/axil-nd.so SONAME link)
+(cd external/axil-nd && ./test.sh)   # RUN the suite (`make test` only bakes the `test` artifact — it does NOT run it)
 ```
 
 Run manually (module loader appends `.so`, so pass the SONAME path):
 
 ```sh
-( LD_LIBRARY_PATH=$PWD/lib axil -d -A -p 28000 -m /home/quirinpa/axil-nd/lib/axil-nd & )
+( cd external/axil-nd && LD_LIBRARY_PATH=$PWD/lib axil -d -A -p 28000 -m "$PWD/lib/axil-nd" & )
 ```
 
 Known issues:
 - `test.sh` flakes ~1 in 4 (`FAIL: no 101 in response` — real connection gets
-  `HTTP/1.1 200 OK`+COOP instead of 101). Recorded in `~/nd/ND_PORT.md`
-  (Known quirks);
-  first check: does `~/axil-tty/test.sh` (identical structure) flake too?
+  `HTTP/1.1 200 OK`+COOP instead of 101); compare against `external/axil-tty/test.sh` (identical structure) when diagnosing.
 - `make` prints `find: './htdocs': No such file or directory` — harmless
-  (htdocs/ is gitignored/absent, same as axil-tty).
+  (htdocs/ is gitignored/absent, same as `external/axil-tty`).
 - After debug sessions run `pgrep -x axil` to catch stray axil daemons left
   on fixed ports.
 
 Key axil wiring (verified from axil source): `on_axil_connect` fires ONLY on
 WS upgrade; raw TCP accepts use the weak `axil_accept` hook; returning <0
 from `on_axil_parse` skips `cmd_parse` (which routes HTTP methods, so it must
-pass through for HTTP/WS-upgrade requests). See `~/nd/ND_PORT.md` (Library
-usage findings + Locked decisions).
+pass through for HTTP/WS-upgrade requests).
 
 ---
 

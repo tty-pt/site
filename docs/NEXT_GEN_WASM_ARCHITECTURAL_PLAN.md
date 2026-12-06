@@ -1,5 +1,8 @@
 # Architectural Blueprint: Capability Bridge Distribution, Technical Debt Elimination, and libcorm/libxylem in WebAssembly
 
+> **Status:** `COMPLETED` (capability bridges colocated in `external/*/htdocs/`; `libcorm`/`libxylem` WASM adapters shipped in `external/lib{corm,xylem}/npm/`)
+> **Updated:** `2026-12-06` · **Scope:** `external/lib{corm,xylem,lamina}/**`, `external/axil-tty/**` · **Owner of:** Capability bridge colocation and `libcorm`/`libxylem` WASM port blueprint
+
 **Author:** Technical Architecture Review  
 **Date:** October 2026  
 **Scope:** `site`, `axil-nd`, `liblamina`, `axil-tty`, `libcorm`, `libxylem`, and tenant game modules.

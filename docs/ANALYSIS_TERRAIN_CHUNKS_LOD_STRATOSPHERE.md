@@ -1,5 +1,8 @@
 # Architectural Analysis: Client-Side Chunk Merging, LOD Smoothing, and Stratospheric Camera Navigation in NeverDark Seven
 
+> **Status:** `ACTIVE` (architectural analysis; complements `docs/PHOTOREAL_TERRAIN_ROADMAP.md` & `docs/WORLD_MATH.md`)
+> **Updated:** `2026-12-06` · **Scope:** `external/libareole/**`, `mods/nd/seven/**` · **Owner of:** Client-side chunk merging, LOD smoothing, and stratosphere camera analysis
+
 ---
 
 ## Document Control & Meta-Information

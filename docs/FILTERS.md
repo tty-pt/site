@@ -1,5 +1,8 @@
 # Filters — multi-ref and field-filter semantics
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `external/libhyle/**`, `external/libhyle-source/**`, `external/libhyle-bud/**`, `mods/index/**` · **Owner of:** Multi-ref filtering, query-string parsing, and FTS pre-filtering semantics
+
 Everything an agent needs to know before touching list filtering. Covers storage,
 query parsing, the pre-filter pipeline, the multi-ref union/intersect semantics,
 and the widget wire format.

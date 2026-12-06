@@ -1,5 +1,8 @@
 # Engineering Guide: Calibrating Shallow Water Optical Extinction for Billboards
 
+> **Status:** `ACTIVE`
+> **Updated:** `2026-12-06` · **Scope:** `mods/nd/seven/nd_seven_gl_shaders_water.c`, `mods/nd/seven/nd_seven_gl_sprite.c` · **Owner of:** Shallow-water optical extinction calibration guide for submerged billboards
+
 ## 1. Executive Summary & Scope Boundary
 - **Mob Buoyancy Scope Exclusion (R1)**: Complex floating behaviors for general mobs (dependent on creature species, mass, swim animations, and aquatic AI states) are explicitly out of scope for the current rendering pass. Living mob entities remain grounded on terrain seabed/soil until dedicated entity simulation quests introduce swimming physics.
 - **Objective (R2)**: Provide a comprehensive technical blueprint for making optical extinction significantly less pronounced in shallow water so that shallows appear crystal-clear and radiant, while ensuring partial and entire submersion remain unmistakably visible through physical optical boundary cues.

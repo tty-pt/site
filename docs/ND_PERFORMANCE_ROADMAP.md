@@ -1,5 +1,8 @@
 # NeverDark Performance & Efficiency Roadmap
 
+> **Status:** `COMPLETED` (Phases P0–P6 all complete; preserved verbatim as performance measurement baseline)
+> **Updated:** `2026-12-06` · **Scope:** `mods/nd/seven/**`, `external/libareole/**`, `external/liblamina/**`, `external/axil-nd/**` · **Owner of:** Completed NeverDark CPU/GPU/FFI/WASM performance optimization record
+
 Phased, measurement-driven roadmap to make NeverDark (`mods/nd`, `libareole`, `liblamina`, `axil-nd`, `nd-world`, `nd-view`) dramatically faster on both integrated GPUs and modest CPUs — while preserving pure-C isomorphic UX, zero site-specific JS, visual fidelity, and existing unit/integration contracts.
 
 Cross-references:

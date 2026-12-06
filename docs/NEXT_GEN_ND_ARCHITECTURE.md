@@ -1,5 +1,8 @@
 # Next-Generation NeverDark Architecture: Unified Single-Socket WebSocket, Declarative BCP Framework, Reactive Scene Synchronizer, and Full-Fidelity Hydration
 
+> **Status:** `ACTIVE` (core single-socket WS/BCP/hydration architecture implemented)
+> **Updated:** `2026-12-06` · **Scope:** `external/axil/**`, `external/axil-nd/**`, `external/axil-tty/**`, `mods/nd/**` · **Owner of:** Single-socket multiplexed WebSocket, declarative BCP, and reactive scene sync
+
 ## Executive Summary
 This document establishes the architecture for the modernized NeverDark MUCK web and WASM runtime. It resolves the architectural debt identified across networking, binary wire protocols, viewport rendering, client hydration, and tenant module developer experience.
 
