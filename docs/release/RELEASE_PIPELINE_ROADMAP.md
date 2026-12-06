@@ -125,9 +125,8 @@ Across all 52 public repos, an audit of every `.ttypt-pkg.env` confirmed only **
 ### Phase 5 — Unified `zig cc` Cross-Compilation Engine *(In Progress — Waves 0–2 Parity Gate Passed)*
 *Target: compile all 52 public repos (and protected Bark builds) locally on one Linux host across every target ABI using `zig 0.13.0` + cached per-target sysroots inside Bark (`bark sysroot` / `bark build`).*
 
-- [ ] **5.1 Reproducible per-target sysroot bootstrap (`bark sysroot`, `~/.cache/ttypt-sysroot/<target>/`)**
-  - [x] Implemented `bark sysroot` (`init`, `status`, `env`, `clean`) populating all 8 targets (`x86_64-linux-gnu.2.17`, `aarch64-linux-gnu.2.17`, `x86_64-linux-musl`, `x86_64-windows-gnu`, `x86_64-openbsd`, `aarch64-macos`, `x86_64-macos`, `wasm32-freestanding`): `libxxhash` compiled via `zig cc` across all 7 native targets, OpenBSD 7.8 headers/CRT/`libc` from `cdn.openbsd.org` (zero build dependency on `tty.pt`), macOS `libobjc.A.tbd` stub, and Win64 `libmman.dll`/`mman.lib` + `pthread_time.h`.
-  - [ ] Remaining external C deps for Wave 3+: add `openssl` (`axil*`), `libpng`/`glfw3`/`glew` (`liblamina`), and Windows `pcre2`/`libiconv` into `bark sysroot`.
+- [x] **5.1 Reproducible per-target sysroot bootstrap (`bark sysroot`, `~/.cache/ttypt-sysroot/<target>/`)**
+  - Implemented `bark sysroot` (`init`, `status`, `env`, `clean`) populating all 8 targets (`x86_64-linux-gnu.2.17`, `aarch64-linux-gnu.2.17`, `x86_64-linux-musl`, `x86_64-windows-gnu`, `x86_64-openbsd`, `aarch64-macos`, `x86_64-macos`, `wasm32-freestanding`): `libxxhash`, OpenBSD 7.8 headers/CRT/`libc`/LibreSSL from `cdn.openbsd.org` (zero build dependency on `tty.pt`), Win64 `libmman.dll`/`mman.lib` + `pthread_time.h`, and target-native ABI link stubs + headers for `openssl` (`libssl`/`libcrypto`), `zlib`, `libpng`, `glfw3`, `EGL`/`GL`/`GLEW`, and `iconv` (verified building `axil` across all 7 native targets in 2.0s).
 - [x] **5.2 Single-pass local DAG compiler driver (`bark build`)**
   - Implemented `bark build` inside Bark: builds from clean `git archive` export across targets in parallel, generates target POSIX `sh` `zig cc` wrappers (OpenBSD `ld.lld` linking, Win64 `EXPORTS` `.def` + `.lib`/`.dll.a` + sysroot dep-DLL staging), stages per-repo `DESTDIR`, promotes wave outputs into `~/.cache/ttypt-sysroot/<target>/usr/local` via `--stage-sysroot`, and verifies every emitted binary via `file -b`.
   - Emits one portable `x86_64-linux-gnu.2.17` build per repo shared by `deb`, `rpm`, `pacman`, `node-linux-x64`, and `bark-open`.
@@ -143,15 +142,11 @@ Across all 52 public repos, an audit of every `.ttypt-pkg.env` confirmed only **
 *Target: wrap every `zig cc` staged `DESTDIR` into native OS packages right on Linux in ~100–200 ms per format, restricting real target OS hosts strictly to signing/packaging steps that genuinely require them.*
 
 - [ ] **6.1 Unified containerless Linux/Windows emitters under Bark (`bark-dist` + `~/ci/bin/ttypt-pkg-build`)**
-  - `.deb` via host `dpkg-deb` + `apt-ftparchive` + `gpg`.
-  - `.rpm` via host `nfpm` (single static binary, zero Docker) + `createrepo_c` + `gpg`.
-  - `.pkg.tar.zst` via `tar`/`bsdtar` + `zstd` + `.PKGINFO` + `gpg`.
-  - `.apk` via deterministic signed concatenated `tar.gz` + `openssl` RSA key (`ttypt.rsa`).
-  - `.msix` / `winget` `.zip` via `zip` + manifest generator.
-  - `bark-open` `.xypkg` via `bark pack --open` (Ed25519) and `@tty-pt/*` `npm` tarballs.
+  - [x] Implemented inside `bark dist` (verified via `tests/test_bark_dist_containerless.sh` with zero Docker): `--destdir` / `--destdir-dir` library & CLI staging, `.deb` + multi-arch APT repo, native zero-dependency Python RPM v3.0 + `repodata/repomd.xml` (zero `rpmbuild`/Docker), `.pkg.tar.zst` + native `.db.tar.gz`/`.files.tar.gz` (zero `repo-add`/Docker), `.apk` + `--apk-key` RSA signing + `APKINDEX.tar.gz`, `win64` `.zip` + `winget`/Scoop, `brew` `.rb`, and `npm`.
+  - [ ] Wire `~/ci/bin/ttypt-pkg-build` to delegate packaging to `bark dist --destdir-dir`.
 - [ ] **6.2 Local OpenBSD `.tgz` packaging (zero compilation on `tty.pt`)**
-  - Emit `+CONTENTS` (`@name`, `@depend`, `@sha`, `@size`, `@ts`), `+DESC`, and gzipped `.tgz` directly on Linux from the `x86_64-openbsd` staged `DESTDIR`.
-  - If cryptographic `pkg_sign` / `signify` signing is kept on OpenBSD, run it as a single batched ~2-second signing/index pass on uploaded `.tgz` files — never compiling inside a chroot on `tty.pt`.
+  - [x] Implemented inside `bark dist` (`openbsd` format): emits `+CONTENTS` (`@name`, `@version 12`, `@arch amd64`, `@cwd /usr/local`, `@depend`, `@bin`/`@man`, `@sha`, `@size`, `@ts`), `+DESC`, gzipped `.tgz`, and `openbsd/amd64/index.txt` directly on Linux from the `x86_64-openbsd` staged `DESTDIR`.
+  - [ ] Cut `~/ci/bin/ttypt-pkg-build` OpenBSD path over to `bark dist --os openbsd` + thin batched `pkg_sign` tail on `tty.pt` (zero compilation on `tty.pt`).
 - [ ] **6.3 Thin macOS packaging/signing boundary**
   - Package Homebrew `.tar.gz` + `.rb` formulas and `node-darwin-{arm64,x64}` prebuilds directly on Linux from `zig cc` Mach-O outputs (with `zig`'s built-in ad-hoc Apple Silicon signature for dev/open builds).
   - Reserve GitHub Actions macOS runners (or `rcodesign` on Linux) **solely** for final Apple Developer ID `codesign` + `notarytool` notarization (and iOS `xcframework` signing if required) — zero C compilation on macOS runners.
