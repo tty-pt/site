@@ -359,6 +359,14 @@ for repo, (wave, path) in by_repo.items():
             if os.path.isfile(pj):
                 try:
                     pdata = json.load(open(pj, encoding="utf-8"))
+                    bark = pdata.get("bark")
+                    if isinstance(bark, dict):
+                        bdeps = bark.get("deps") or bark.get("depends") or []
+                        if isinstance(bdeps, str):
+                            bdeps = re.split(r"[,\s]+", bdeps.strip())
+                        for tok in bdeps:
+                            if tok in by_repo:
+                                deps.add(tok)
                     for dep_key in pdata.get("dependencies", {}) or {}:
                         if dep_key.startswith("@tty-pt/"):
                             short = dep_key[len("@tty-pt/"):]
@@ -590,9 +598,30 @@ if os.path.isfile(env_path):
                 v = v[1:-1]
             env[k] = v
 
-fmts = env.get("publish_to", env.get("PKG_FORMATS", env.get("formats", "")))
-if not os.path.isfile(env_path) and os.path.isfile(os.path.join(d, "Makefile")):
-    fmts = "deb,apk,rpm,pacman,brew,openbsd,winget,android-lib,ios-lib"
+pj_path = os.path.join(d, "package.json")
+pj_bark = {}
+if os.path.isfile(pj_path):
+    try:
+        pj_data = json.load(open(pj_path, encoding="utf-8"))
+        if isinstance(pj_data.get("bark"), dict):
+            pj_bark = pj_data["bark"]
+    except Exception:
+        pass
+
+if "formats" in pj_bark:
+    bf = pj_bark["formats"]
+    if isinstance(bf, list):
+        fmts = ",".join(str(x) for x in bf if str(x) != "npm")
+    else:
+        fmts = ",".join(x.strip() for x in str(bf).split(",") if x.strip() and x.strip() != "npm")
+else:
+    fmts = env.get("publish_to", env.get("PKG_FORMATS", env.get("formats", "")))
+    if not os.path.isfile(env_path) and os.path.isfile(os.path.join(d, "Makefile")):
+        fmts = "deb,apk,rpm,pacman,brew,openbsd,winget,android-lib,ios-lib"
+if "open" in pj_bark:
+    env["bark_open"] = "true" if pj_bark["open"] else "false"
+if isinstance(pj_bark.get("npm"), dict) and "node" in pj_bark["npm"]:
+    env["node_addon"] = "true" if pj_bark["npm"]["node"] else "false"
 fmt_set = {x.strip() for x in fmts.split(",") if x.strip()}
 has_apple = 1 if ("brew" in fmt_set or "ios-lib" in fmt_set) else 0
 

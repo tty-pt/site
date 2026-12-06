@@ -99,6 +99,14 @@ for repo, (wave, path, flags) in sorted(by_repo.items()):
             try:
                 import json as _json
                 pdata = _json.load(open(pj))
+                bark = pdata.get("bark")
+                if isinstance(bark, dict):
+                    bdeps = bark.get("deps") or bark.get("depends") or []
+                    if isinstance(bdeps, str):
+                        bdeps = re.split(r"[,\s]+", bdeps.strip())
+                    for tok in bdeps:
+                        if tok in by_repo:
+                            deps.add(tok)
                 for dep_key in pdata.get("dependencies", {}) or {}:
                     if dep_key.startswith("@tty-pt/"):
                         short = dep_key[len("@tty-pt/"):]
