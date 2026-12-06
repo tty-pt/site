@@ -30,20 +30,52 @@ check_one() {
 	echo "PASS [$mk_cmd] $label"
 }
 
-TMP_ERR=$(mktemp "${TMPDIR:-/tmp}/check-makefiles.XXXXXX")
-trap 'rm -f "$TMP_ERR"' EXIT
+TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/check-makefiles.XXXXXX")
+trap 'rm -rf "$TMP_DIR"' EXIT
 
 cd "$ROOT"
 
-check_suite() {
+CHK_N=0
+CHK_PIDS=""
+
+queue_one() {
+	mk_cmd="$1"
+	label="$2"
+	shift 2
+	CHK_N=$((CHK_N + 1))
+	_idx="$CHK_N"
+	(
+		if ! "$@" >/dev/null 2>"$TMP_DIR/${_idx}.err"; then
+			{
+				echo "FAIL [$mk_cmd] $label:"
+				cat "$TMP_DIR/${_idx}.err"
+			} > "$TMP_DIR/${_idx}.out"
+			echo 1 > "$TMP_DIR/${_idx}.rc"
+			exit 1
+		fi
+		echo "PASS [$mk_cmd] $label" > "$TMP_DIR/${_idx}.out"
+		echo 0 > "$TMP_DIR/${_idx}.rc"
+	) &
+	CHK_PIDS="${CHK_PIDS:+$CHK_PIDS }$!:${_idx}"
+}
+
+queue_suite() {
 	m="$1"
-	check_one "$m" "root Makefile (BUSINESS=0)" "$m" -n BUSINESS=0 all
-	check_one "$m" "root Makefile headless (HAVE_LAMINA_GL=0 WASI_CC=)" "$m" -n BUSINESS=0 HAVE_LAMINA_GL=0 WASI_CC= site-wasm lamina-lib nd-native
-	check_one "$m" "apps/nd-native/Makefile" "$m" -C apps/nd-native -n all
+	queue_one "$m" "root Makefile (BUSINESS=0)" "$m" -n BUSINESS=0 all
+	queue_one "$m" "root Makefile headless (HAVE_LAMINA_GL=0 WASI_CC=)" "$m" -n BUSINESS=0 HAVE_LAMINA_GL=0 WASI_CC= site-wasm lamina-lib nd-native
+	queue_one "$m" "apps/nd-native/Makefile" "$m" -C apps/nd-native -n all
 	if [ "$BUSINESS_OPT" = "1" ] && [ -f .business/Makefile ]; then
-		check_one "$m" ".business/Makefile" "$m" -C .business -n all
+		queue_one "$m" ".business/Makefile" "$m" -C .business -n all
 		if [ -f .business/scripts/check-makefiles.sh ]; then
-			sh .business/scripts/check-makefiles.sh "$m"
+			CHK_N=$((CHK_N + 1))
+			_idx="$CHK_N"
+			(
+				_rc=0
+				sh .business/scripts/check-makefiles.sh "$m" > "$TMP_DIR/${_idx}.out" 2>&1 || _rc=$?
+				echo "$_rc" > "$TMP_DIR/${_idx}.rc"
+				exit "$_rc"
+			) &
+			CHK_PIDS="${CHK_PIDS:+$CHK_PIDS }$!:${_idx}"
 		fi
 	fi
 }
@@ -74,16 +106,33 @@ check_no_nonsuffix_lt() {
 	' "$@"
 }
 
-check_suite make
+queue_suite make
 
+SKIP_BMAKE_MSG=""
 if command -v bmake >/dev/null 2>&1; then
-	check_suite bmake
+	queue_suite bmake
 elif [ "$REQUIRE_BMAKE" -eq 1 ]; then
 	echo "FAIL: bmake not found (required by --require-bmake)" >&2
 	exit 1
 else
-	echo "SKIP: bmake not installed (install bmake to test BSD make portability locally)"
+	SKIP_BMAKE_MSG="SKIP: bmake not installed (install bmake to test BSD make portability locally)"
 fi
+
+FAIL=0
+for _ent in $CHK_PIDS; do
+	_pid="${_ent%%:*}"
+	_idx="${_ent#*:}"
+	wait "$_pid" 2>/dev/null || true
+	_rc=$(cat "$TMP_DIR/${_idx}.rc" 2>/dev/null || echo 1)
+	if [ "$_rc" -ne 0 ]; then
+		cat "$TMP_DIR/${_idx}.out" >&2 || true
+		FAIL=1
+	else
+		cat "$TMP_DIR/${_idx}.out" || true
+	fi
+done
+[ "$FAIL" -eq 0 ] || exit 1
+[ -n "$SKIP_BMAKE_MSG" ] && echo "$SKIP_BMAKE_MSG"
 
 check_no_nonsuffix_lt Makefile apps/nd-native/Makefile
 echo "PASS [openbsd-make] zero non-suffix \$< idioms (public)"

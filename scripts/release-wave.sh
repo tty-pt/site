@@ -7,8 +7,8 @@
 #   sh scripts/release-wave.sh plan [--wave N] [--allow-dirty] [--allow-undocumented-api] [--porcelain]
 #   sh scripts/release-wave.sh check-docs [--wave N] [--allow-undocumented-api]
 #   sh scripts/release-wave.sh bump [--wave N] [--apply] [--allow-dirty] [--allow-undocumented-api]
-#   sh scripts/release-wave.sh push --wave N [--apply] [--no-wait] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
-#   sh scripts/release-wave.sh advance [--from N] [--to M] [--apply] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
+#   sh scripts/release-wave.sh push --wave N [--apply] [--jobs N] [--no-wait] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
+#   sh scripts/release-wave.sh advance [--from N] [--to M] [--apply] [--jobs N] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
 #   sh scripts/release-wave.sh ledger [--no-gh]
 set -eu
 
@@ -37,6 +37,7 @@ ALLOW_UNDOC_API=0
 PORCELAIN=0
 POLL_SEC=20
 TIMEOUT_SEC=1800
+WAVE_JOBS="${RELEASE_WAVE_JOBS:-2}"
 
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -44,6 +45,7 @@ while [ $# -gt 0 ]; do
 		--from)                   FROM_WAVE="$2"; shift 2 ;;
 		--to)                     TO_WAVE="$2"; shift 2 ;;
 		--apply)                  APPLY=1; shift ;;
+		--jobs)                   WAVE_JOBS="$2"; shift 2 ;;
 		--no-wait)                NO_WAIT=1; shift ;;
 		--no-gh)                  NO_GH=1; shift ;;
 		--no-mac)                 NO_MAC=1; shift ;;
@@ -580,10 +582,26 @@ cmd_ledger() {
 	done < "$DAG"
 }
 
+# Unlock GPG once upfront before multi-repo wave pushes so gpg-agent caches the key
+# and parallel `bark publish --open` workers never prompt or fail mid-wave.
+ensure_wave_gpg_ready() {
+	[ "$APPLY" -eq 1 ] && [ "$NO_SIGN" -eq 0 ] || return 0
+	_common="${BARK_CI_DIR:-$HOME/ci}/bin/ttypt-pkg-common.sh"
+	[ -f "$_common" ] || return 0
+	(
+		# shellcheck disable=SC1090
+		. "$_common"
+		_kid="$(ttypt_detect_gpg_keyid "$TTYPT_HOST")"
+		[ -n "$_kid" ] && ttypt_ensure_gpg_ready "$_kid"
+	)
+}
+
 push_one_wave() {
 	w="$1"
 	echo "=== Wave $w ==="
 	mac_wait_list=""
+	pub_queue=""
+	pub_count=0
 	while IFS='	' read -r repo path flags; do
 		[ -n "$repo" ] || continue
 		case ",$flags," in *,archived,*) continue ;; esac
@@ -642,9 +660,29 @@ EOF
 		if [ "$need_tag" -eq 1 ]; then
 			git -C "$dir" push origin "refs/tags/$tag"
 			if [ "$is_root" -eq 0 ]; then
+				pub_queue="$pub_queue $repo|$tag|$path|$has_apple|$is_addon"
+				pub_count=$((pub_count + 1))
+			fi
+		fi
+	done <<EOF
+$(wave_repos "$w")
+EOF
+
+	if [ "$APPLY" -eq 1 ] && [ "$pub_count" -gt 0 ]; then
+		ensure_wave_gpg_ready
+		_wlog="$(mktemp -d "/tmp/release-wave-w${w}-XXXXXX")"
+		_fmt_jobs="${RELEASE_FMT_JOBS:-4}"
+		[ "$pub_count" -eq 1 ] && _fmt_jobs="${RELEASE_FMT_JOBS:-6}"
+
+		if [ "$pub_count" -eq 1 ] || [ "$WAVE_JOBS" -le 1 ]; then
+			for item in $pub_queue; do
+				IFS='|' read -r repo tag path has_apple is_addon <<EOF
+$item
+EOF
+				ver="${tag#v}"
 				dispatch_ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-				echo "  PUBLISH $repo v$ver via bark publish --open..."
-				set -- --repo "$dir" --version "$ver" \
+				echo "  PUBLISH $repo v$ver via bark publish --open (jobs=$_fmt_jobs)..."
+				set -- --repo "$ROOT/$path" --version "$ver" --jobs "$_fmt_jobs" \
 					--host "$TTYPT_HOST" --user "$TTYPT_PUBLISH_USER" --org "$GH_ORG"
 				[ "$NO_SIGN" -eq 1 ] && set -- "$@" --no-sign
 				triggered_mac=0
@@ -660,11 +698,90 @@ EOF
 				if [ "$triggered_mac" -eq 1 ]; then
 					mac_wait_list="$mac_wait_list $repo|$tag|$path|$is_addon|$dispatch_ts"
 				fi
+			done
+		else
+			echo "  PUBLISH $pub_count repo(s) in Wave $w in parallel (wave_jobs=$WAVE_JOBS, fmt_jobs=$_fmt_jobs)..."
+			_running=""
+			_failed=""
+			_reap_wave() {
+				_still=""
+				for _ent in $_running; do
+					_pid="${_ent%%:*}"
+					_rname="${_ent#*:}"
+					_rcf="$_wlog/${_rname}.rc"
+					_z=0
+					if [ -r "/proc/$_pid/stat" ]; then
+						case "$(awk '{print $3}' "/proc/$_pid/stat" 2>/dev/null || true)" in Z|X) _z=1 ;; esac
+					fi
+					if [ ! -f "$_rcf" ] && [ "$_z" -eq 0 ] && kill -0 "$_pid" 2>/dev/null; then
+						_still="${_still:+$_still }$_ent"
+					else
+						wait "$_pid" 2>/dev/null || true
+						_rc="$(cat "$_rcf" 2>/dev/null || echo 1)"
+						_dt="$(cat "$_wlog/${_rname}.sec" 2>/dev/null || echo 0)"
+						if [ "$_rc" -eq 0 ]; then
+							echo "  OK   publish $_rname (${_dt}s)"
+						else
+							echo "  FAIL publish $_rname (rc=$_rc, ${_dt}s)" >&2
+							_failed="${_failed:+$_failed }$_rname"
+						fi
+					fi
+				done
+				_running="$_still"
+			}
+			_cnt_wave() { _c=0; for _x in $_running; do _c=$((_c + 1)); done; printf '%s' "$_c"; }
+
+			for item in $pub_queue; do
+				IFS='|' read -r repo tag path has_apple is_addon <<EOF
+$item
+EOF
+				while [ "$(_cnt_wave)" -ge "$WAVE_JOBS" ]; do
+					_reap_wave
+					[ "$(_cnt_wave)" -ge "$WAVE_JOBS" ] && sleep 0.3
+				done
+				ver="${tag#v}"
+				dispatch_ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+				triggered_mac=0
+				if [ "$has_apple" -eq 1 ] && [ -z "$TTYPT_MAC_HOST" ] && [ "$NO_GH" -eq 0 ] && [ "$NO_MAC" -eq 0 ]; then
+					triggered_mac=1
+					mac_wait_list="$mac_wait_list $repo|$tag|$path|$is_addon|$dispatch_ts"
+				fi
+				(
+					_t0="$(date +%s)"
+					_rc=0
+					set -- --repo "$ROOT/$path" --version "$ver" --jobs "$_fmt_jobs" \
+						--host "$TTYPT_HOST" --user "$TTYPT_PUBLISH_USER" --org "$GH_ORG"
+					[ "$NO_SIGN" -eq 1 ] && set -- "$@" --no-sign
+					if [ "$has_apple" -eq 1 ]; then
+						if [ -n "$TTYPT_MAC_HOST" ]; then
+							set -- "$@" --mac-host "$TTYPT_MAC_HOST"
+						elif [ "$NO_GH" -eq 0 ] && [ "$NO_MAC" -eq 0 ]; then
+							set -- "$@" --trigger-mac
+						fi
+					fi
+					run_open_publish "$@" > "$_wlog/${repo}.log" 2>&1 || _rc=$?
+					printf '%s\n' "$(($(date +%s) - _t0))" > "$_wlog/${repo}.sec"
+					printf '%s\n' "$_rc" > "$_wlog/${repo}.rc.tmp"
+					mv -f "$_wlog/${repo}.rc.tmp" "$_wlog/${repo}.rc"
+					exit "$_rc"
+				) &
+				_running="${_running:+$_running }$!:${repo}"
+			done
+			while [ -n "$_running" ]; do
+				_reap_wave
+				[ -n "$_running" ] && sleep 0.3
+			done
+			if [ -n "$_failed" ]; then
+				for _fr in $_failed; do
+					echo "──── Failed publish log: $_fr ────" >&2
+					tail -n 60 "$_wlog/${_fr}.log" >&2 || true
+				done
+				rm -rf "$_wlog"
+				return 1
 			fi
 		fi
-	done <<EOF
-$(wave_repos "$w")
-EOF
+		rm -rf "$_wlog"
+	fi
 
 	if [ "$APPLY" -eq 0 ] || [ "$NO_WAIT" -eq 1 ] || [ -z "$mac_wait_list" ]; then
 		return 0
@@ -709,7 +826,9 @@ EOF
 		elapsed=$((elapsed + POLL_SEC))
 	done
 
-	# Stage 3: Finalize complete 6-platform @tty-pt/* npm packages for native-addon repos
+	# Stage 3: Finalize complete 6-platform @tty-pt/* npm packages in parallel
+	_flog="$(mktemp -d "/tmp/release-wave-npm-w${w}-XXXXXX")"
+	_fpids=""
 	for item in $mac_wait_list; do
 		IFS='|' read -r repo tag path is_addon dispatch_ts <<EOF
 $item
@@ -717,12 +836,34 @@ EOF
 		[ "$is_addon" = "1" ] || continue
 		ver="${tag#v}"
 		echo "  FINALIZE-NPM $repo v$ver (6-platform prebuilds -> https://$TTYPT_HOST/npm/)..."
-		set -- --repo "$ROOT/$path" --version "$ver" \
-			--host "$TTYPT_HOST" --user "$TTYPT_PUBLISH_USER" --org "$GH_ORG" \
-			--finalize-npm
-		[ "$NO_SIGN" -eq 1 ] && set -- "$@" --no-sign
-		run_open_publish "$@"
+		(
+			_rc=0
+			set -- --repo "$ROOT/$path" --version "$ver" \
+				--host "$TTYPT_HOST" --user "$TTYPT_PUBLISH_USER" --org "$GH_ORG" \
+				--finalize-npm
+			[ "$NO_SIGN" -eq 1 ] && set -- "$@" --no-sign
+			run_open_publish "$@" > "$_flog/${repo}.log" 2>&1 || _rc=$?
+			printf '%s\n' "$_rc" > "$_flog/${repo}.rc"
+			exit "$_rc"
+		) &
+		_fpids="${_fpids:+$_fpids }$!:${repo}"
 	done
+	_ffail=0
+	for _fe in $_fpids; do
+		_pid="${_fe%%:*}"
+		_rname="${_fe#*:}"
+		wait "$_pid" 2>/dev/null || true
+		_rc="$(cat "$_flog/${_rname}.rc" 2>/dev/null || echo 1)"
+		if [ "$_rc" -ne 0 ]; then
+			echo "  FAIL finalize-npm $_rname (rc=$_rc)" >&2
+			tail -n 50 "$_flog/${_rname}.log" >&2 || true
+			_ffail=1
+		else
+			echo "  OK   finalize-npm $_rname"
+		fi
+	done
+	rm -rf "$_flog"
+	[ "$_ffail" -eq 0 ] || return 1
 
 	echo "=== Wave $w GREEN ==="
 	return 0
