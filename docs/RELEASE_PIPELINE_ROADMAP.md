@@ -1,0 +1,145 @@
+# Sovereign Release Pipeline & Full-Ecosystem Re-Release Roadmap
+
+> **Scope**: All 52 active public repositories in [`scripts/release-dag.tsv`](../scripts/release-dag.tsv) (Waves 0–12) plus root `site` (Wave 13), published sovereignly to `https://tty.pt/` via `bark publish --open` (`~/ci/bin/ttypt-release`) with minimal Apple-only signing (`macos-sign.yml`).
+>
+> **Goal**: Make full-ecosystem re-releases **correct by construction**, **standards-compliant (SemVer + ELF/Mach-O ABI isolation)**, **resumable on failure**, and **5–10× faster** (~6–10 minutes locally instead of 45–60+ minutes).
+
+---
+
+## 1. Current Bottlenecks & Failure Modes (Measured Baseline)
+
+On a 16-thread / 14 GiB Linux build host, 43 of the 52 public repositories build 9 OS formats (`deb`, `apk`, `rpm`, `pacman`, `brew`, `openbsd`, `winget`, `android-lib`, `ios-lib`) plus `bark-open`, `node-arm64`, `npm`, `docs`, `prebuilds`, and `release`.
+
+| Bottleneck / Bug | Observed Impact | Root Cause |
+|---|---|---|
+| **O(N²) repo re-indexing & lock contention** | 43 repos × 4 indexed Linux repos = **172 lock cycles, 172 Docker indexer boots, 172 GPG re-signs, 172 rsyncs** | Each repo invokes `ttypt-pkg-publish` independently instead of batching all artifacts in a wave into one index update per format. |
+| **QEMU user-mode `node-arm64` emulation** | **~21s/repo** (~15 min across addon repos) | `build_node_arm64_container` runs inside `--platform linux/arm64` QEMU instead of native x86_64 → `aarch64-linux-gnu-gcc` cross-compilation. |
+| **Uncached container dep downloads** | Every `deb`/`apk`/`rpm`/`pacman` container re-downloads metadata and upstream deps from scratch (~300+ cold installs) | No shared host package-manager cache mounts (`apt`/`apk`/`dnf`/`pacman`) in `ttypt-pkg-build`. |
+| **macOS GitHub Actions blocks local waves** | Local 16-core host sits idle waiting on GitHub macOS runners between Wave `W` and Wave `W+1` | `release-wave.sh` waits for Wave `W` `macos-sign.yml` before advancing local Linux/Win/Android/OpenBSD builds in Wave `W+1`. |
+| **Under-utilized parallelism + per-repo SSH sockets** | `WAVE_JOBS=2`, `_pub_jobs=4` leaves >60% of CPU idle; every repo creates its own SSH ControlMaster | Conservative defaults and per-repo SSH socket lifecycle in `release-wave.sh` / `ttypt-release`. |
+| **ELF SONAME collision across `@tty-pt/*` addons** | `deno: symbol lookup error: ... stele.node: undefined symbol: stl_file_lock_is_held` | `build-node-addon.sh` previously placed transitive `.so`s directly in `prebuilds/linux-*/` with `RPATH=$ORIGIN`. If any older addon loaded before `@tty-pt/stele`, `ld.so` loaded its stale bundled `libstele.so` globally for the whole process. |
+| **`run_tests=false` ignored during `--format npm`** | `pi-mm` executed `npm test` despite `run_tests=false` in `.ttypt-pkg.env` | `ttypt-release` checks `PKG_RUN_TESTS` only for `make test` and does not forward `--skip-test` to `ttypt-pkg-build --format npm`. |
+| **Wave placement & non-resumable push** | `pi-mm` sat in Wave 0 despite depending on W0–W3 packages; mid-wave publish failure leaves a pushed git tag skipped on retry | `release-dag.tsv` wave assignment + `release-wave.sh push` only checking git `origin` tag instead of live `https://tty.pt` state. |
+
+---
+
+## 2. Architectural Invariants
+
+1. **Standard SemVer Cascade Policy (No Blind Cascades)**
+   - **Patch (`x.y.Z`)**: bugfix or metadata change; ABI backwards-compatible → no automatic downstream cascade.
+   - **Minor (`x.Y.0`)**: backwards-compatible API/symbol additions → consumers only bump when adopting new APIs; existing Node addons remain safe because bundled `.so` SONAMEs are content-hashed.
+   - **Major (`X.0.0`)**: breaking ABI/API change → cascades rebuild to transitive dependents.
+   - **Explicit Full Re-Release (`--all` / `--cascade`)**: operator opt-in for platform-wide migrations (such as post-GitHub sovereign `tty.pt` verification).
+2. **Process-Safe Addon Isolation (Sibling-First `RPATH` + `prebuilds/<key>/deps/` Separation)**
+   - Each package's **primary** native files (`<stem>.node` + `lib<stem>.so`) stay directly in `prebuilds/<key>/` (preserving `CORM_AXIS_PATH` & `resolveSiblingPrebuildDirs` exact discovery).
+   - **Transitive fallback** copies (`libstele.so`, `libcorm.so`, `libxxhash.so.0`, etc.) are placed in `prebuilds/<key>/deps/`.
+   - `DT_RPATH` searches `$ORIGIN` → sibling canonical `$ORIGIN/../../../<dep>/prebuilds/<key>` (plus nested `node_modules/@tty-pt/<dep>/prebuilds/<key>`) → `$ORIGIN/deps` fallback.
+   - Result: multi-package installs **always** bind every addon to the single canonical `@tty-pt/<dep>` library regardless of load order (preserving global registries like `rec_axis_register()` and preventing stale-copy symbol collisions), while standalone single-package installs seamlessly fall back to `$ORIGIN/deps`.
+   - OS packages (`deb`/`apk`/`rpm`/`pacman`/OpenBSD/Homebrew) keep normal system libraries and standard SemVer rules.
+3. **Two-Track Wave Execution (Decoupled Sovereign vs. Apple Tracks)**
+   - **Track A — Local Sovereign Track (Waves 0 → 12)**: builds & wave-batch-publishes `deb`, `apk`, `rpm`, `pacman`, `openbsd`, `winget`, `android-lib`, `bark-open`, `node-{linux-x64,linux-arm64,win32-x64}`, `prebuilds`, `docs`, and `release`. Never waits on GitHub Actions.
+   - **Track B — Async Apple Track (Waves 0 → 12)**: dispatches `macos-sign.yml` in topological wave order (so Wave `W+1` `brew`/`ios-lib` sees Wave `W` on `https://tty.pt/homebrew-tap` and `/releases/`), running concurrently behind Track A and running `--finalize-npm` for each 6-platform addon as soon as its macOS job finishes.
+4. **Resumable & Idempotent State Machine**
+   - Every repo step checks live `https://tty.pt` state (`ttypt_release_state` / release manifest) in addition to git tags. Re-running after a partial failure resumes only unpublished/unfinalized targets cleanly.
+
+---
+
+## 3. Phased Execution Plan
+
+### Phase 1 — Correctness, ABI Isolation & Resumability
+*Target: eliminate all blockers and make single-wave and retry flows rock-solid.*
+
+- [x] **1.1 Sibling-first `RPATH` + `prebuilds/<key>/deps/` isolation (`~/ci/scripts/build-node-addon.sh`)**
+  - In `bundle_linux()`, keep primary `lib<stem>.so*` in `prebuilds/<key>/` and move transitive `.so`s into `prebuilds/<key>/deps/`.
+  - Patch `DT_RPATH` to search `$ORIGIN` → sibling canonical `@tty-pt/<dep>/prebuilds/<key>` → `$ORIGIN/deps` fallback (preserving single-instance `libcorm.so` / `libstele.so` global registries and eliminating stale-copy symbol collisions).
+  - Add real compiled C/ELF/Node.js test in `~/ci/scripts/test-standalone-ci.sh` proving order-independent canonical binding AND standalone `deps/` fallback.
+- [x] **1.2 Forward `run_tests=false` to npm packaging (`~/ci/bin/ttypt-release`, `~/ci/bin/ttypt-pkg-build`)**
+  - Pass `--skip-test` to `ttypt-pkg-build --format npm` whenever `SKIP_TEST=1` or `PKG_RUN_TESTS=false`, and honor `PKG_RUN_TESTS=false` directly inside `ttypt-pkg-build`.
+- [x] **1.3 Fix `pi-mm` wave order & harden DAG verifier (`scripts/release-dag.tsv`, `scripts/check-release-dag.sh`)**
+  - Move `pi-mm` from **Wave 0 → Wave 4** (after `libstele` W0, `libcorm` W1, `libislet`/`libjoint`/`liblemma`/`libsepal` W2, `axil` W3).
+  - Extend `scripts/check-release-dag.sh` to validate `.ttypt-pkg.env` `deps*=` and `package.json` / `npm/package.json` `@tty-pt/*` dependencies (0 inversions).
+- [x] **1.4 Resumable publish detection + `--republish` (`scripts/release-wave.sh`)**
+  - In `push_one_wave`, if `tag` is already at `HEAD` and pushed to `origin`, check live `ttypt_release_state` (or `--republish`): if the version is not yet live on `https://tty.pt`, queue it for publish instead of skipping.
+  - Add regression tests in `tests/unit/run-test-release-tools.sh`.
+
+**Phase 1 Exit Criteria**: `~/ci/scripts/test-standalone-ci.sh`, `tests/unit/run-test-release-tools.sh`, and `scripts/release-preflight.sh` all exit `0`; `pi-mm v0.9.3` publishes cleanly without symbol errors.
+
+---
+
+### Phase 2 — Wave-Batch Publishing & Two-Track Async Execution (5–8× Speedup)
+*Target: eliminate O(N²) repo re-indexing, lock thrashing, and macOS wave stalls.*
+
+- [ ] **2.1 Split `--build-only` and `--batch-dir` publishing (`~/ci/bin/ttypt-release`, `~/ci/bin/ttypt-pkg-publish`)**
+  - Support `ttypt-release --skip-publish --out <wave-dist>/<repo>` so all repos in Wave `W` build concurrently into a wave staging root.
+  - Add batch ingestion mode in `ttypt-pkg-publish` (`--batch-dir <wave-dist> --format <fmt>`) for indexed/locked formats (`deb`, `apk`, `rpm`, `pacman`, `openbsd`, `winget`, `bark-open`):
+    - Acquires `publish.lock` **once** per format per wave.
+    - Copies all Wave `W` packages for `<fmt>` into the local delta-rsync mirror.
+    - Runs the indexer (`dpkg-scanpackages`, `apk index`, `createrepo_c`, `repo-add`, OpenBSD `SHA256.sig`, Winget `index.json`) **once**.
+    - GPG-signs **once** and delta-rsyncs **once**.
+  - Publish per-repo independent targets (`prebuilds`, `docs`, `release`, non-deferred `npm`) in parallel alongside the 7 batched format publishers.
+- [ ] **2.2 Wave-wide shared SSH ControlMaster (`scripts/release-wave.sh`, `~/ci/bin/ttypt-release`)**
+  - Open **one** SSH ControlMaster at wave start and export `TTYPT_SSH_CONTROL_PATH` to all child `ttypt-release` / `ttypt-pkg-publish` / `publish-software-docs.sh` / `publish-npm-static.sh` processes; tear down on exit.
+- [ ] **2.3 Two-Track Async Apple Pipeline (`scripts/release-wave.sh`)**
+  - Decouple `macos-sign.yml` from blocking Wave `W+1` local builds:
+    - Local Track runs Waves `0 → 12` back-to-back without waiting on GitHub Actions.
+    - Apple Track advances Waves `0 → 12` asynchronously in topological order (respecting `brew`/`ios-lib` wave dependencies) via a background wave coordinator or `release-wave.sh mac-finalize`.
+    - As each addon's `macos-sign.yml` succeeds, run `ttypt-release --finalize-npm` in parallel to publish the complete 6-platform `@tty-pt/*` npm tarball.
+- [ ] **2.4 Tuned concurrency defaults (`scripts/release-wave.sh`, `~/ci/bin/ttypt-release`)**
+  - Raise default `WAVE_JOBS` from `2` → `4` (configurable via `RELEASE_WAVE_JOBS`) with bounded total build slots (`<= nproc`), and allow up to 8 parallel publish format jobs per wave (one per format — zero lock overlap).
+
+**Phase 2 Exit Criteria**: Benchmark a multi-repo wave (e.g. Wave 1 or Wave 2) before vs. after; verify single-index-per-format-per-wave behavior, valid GPG signatures over live HTTPS, and `test-standalone-ci.sh` green.
+
+---
+
+### Phase 3 — Per-Repo Build Speedups (2–4× Additional Speedup)
+*Target: cut per-repo container & QEMU overhead.*
+
+- [ ] **3.1 Native x86_64 → aarch64 cross-compilation for `node-arm64` (`~/ci/bin/ttypt-pkg-build`)**
+  - Replace slow QEMU `--platform linux/arm64` container execution (~21s/repo) with native x86_64 cross-compilation (`aarch64-linux-gnu-gcc` + arm64 sysroot/headers + `patchelf`) → **~1–2s/repo**.
+  - Keep QEMU container as automatic fallback if cross-toolchain is absent.
+- [ ] **3.2 Persistent host package-manager caches for Docker builds (`~/ci/bin/ttypt-pkg-build`)**
+  - Mount `~/.cache/ttypt-ci/pkg-cache/{apt,apk,dnf,pacman}` (per-distro cache dirs, concurrency-safe or read-warmed per wave) so 43 container runs don't re-download distro metadata/packages repeatedly.
+  - Pre-warm/refresh distro caches once at the start of each wave after the previous wave's batch publish finishes.
+- [ ] **3.3 Host-native repo indexers where installed (`~/ci/bin/ttypt-pkg-publish`)**
+  - Prefer host `dpkg-scanpackages` / `apt-ftparchive` / `createrepo_c` when installed, falling back to Docker images cleanly.
+
+**Phase 3 Exit Criteria**: Single-repo full local build time drops from ~126s to <30–40s; full 6-platform `verify-node-addon.mjs` passes on cross-compiled `linux-arm64` prebuilds.
+
+---
+
+### Phase 4 — Full-Ecosystem Sovereign Re-Release & Verification
+*Target: re-release all 52 public repos (Waves 0–12) + `site` (Wave 13) cleanly on `https://tty.pt/`.*
+
+- [ ] **4.1 Add explicit `--all` / `--cascade` ergonomics (`scripts/release-wave.sh`)**
+  - `release-wave.sh bump --all [--apply]` (or `--from N --to M`): bumps patch version across all active public repos for full-platform verification while keeping default `bump` strictly SemVer-diff driven.
+  - `release-wave.sh plan --cascade`: optional flag for major ABI bumps to include transitive dependents.
+- [ ] **4.2 Execute full Waves 0 → 12 sovereign re-release**
+  - Run `release-preflight.sh` (must pass 100%).
+  - Run Local Sovereign Track (Waves 0 → 12) + Async Apple Track (`macos-sign.yml` → `--finalize-npm`).
+  - Finalize `libstele v1.10.2` (already pushed in W0) and verify all 52 repos are live on `https://tty.pt` via `release-wave.sh ledger`.
+- [ ] **4.3 Root `site` (Wave 13) + `make deploy` cutover**
+  - Update submodule pointers, run `make deploy`, and verify live HTTPS signatures (`deb`, `rpm`, `pacman`, `apk`, `bark-open`, `npm`) + HTTP smoke suite (28/28 green).
+
+---
+
+### Phase 5 — Windows Authenticode & End-to-End Trust Hardening (Post-Cutover)
+*Target: eliminate Windows Defender SmartScreen ("Unknown publisher") warnings on `.exe`, `.dll`, `.msix`, and `win32-x64/*.node`.*
+
+- [ ] **5.1 Provision Microsoft-trusted Authenticode signing**
+  - Provision **Azure Trusted Signing** (recommended: Microsoft-rooted short-lived certs, immediate SmartScreen reputation) or cloud HSM / SignPath.io code-signing credentials.
+- [ ] **5.2 Integrate Authenticode signing into `~/ci/bin/ttypt-pkg-build` (`winget` format)**
+  - Sign all staged PE binaries (`.exe`, `.dll`, `*.node`) and the final `.msix` using `jsign` / `osslsigncode` (with RFC 3161 timestamping) directly from Linux when Authenticode credentials are configured.
+  - Verify Authenticode signatures (`osslsigncode verify` / `jsign`) before uploading to `https://tty.pt/winget/`.
+- [ ] **5.3 Audit Apple Developer ID & notarization secrets (`macos-sign.yml`)**
+  - Verify `APPLE_CODESIGN_IDENTITY`, P12 certificate, and `notarytool` credentials so macOS Gatekeeper trusts downloaded `.dylib` / binaries out of the box without ad-hoc warnings.
+
+---
+
+## 4. Expected Timeline Impact
+
+| Stage | Current Pipeline | After Phase 2 | After Phase 3 |
+|---|---:|---:|---:|
+| Repo re-indexes (43 repos × 4 formats) | 172 (~18–25 min) | ~24–40 (~2–3 min) | ~24–40 (~1–2 min) |
+| `node-arm64` builds (~18 addons) | ~6–8 min (QEMU) | ~3–4 min (parallel) | **<30s (native cross)** |
+| Local Wave 0–12 wall-clock total | ~45–60+ min | ~12–16 min | **~6–10 min** |
+| Apple `macos-sign.yml` blocking local waves | Blocks every wave | **0s (decoupled async)** | **0s (decoupled async)** |

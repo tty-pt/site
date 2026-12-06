@@ -153,6 +153,7 @@ Operational guides, build steps, and test instructions for sibling ports and aux
 | CI automation & universal C distribution via NPM | `docs/CI_NPM_DISTRIBUTION.md` |
 | Mobile & cross-platform distribution roadmap (Android, iOS, Desktop, `~/ci`) | `docs/MOBILE_DISTRIBUTION_ROADMAP.md` |
 | Ecosystem release execution strategy | `docs/RELEASE_EXECUTION_STRATEGY.md` |
+| Sovereign release pipeline & full-ecosystem re-release roadmap | `docs/RELEASE_PIPELINE_ROADMAP.md` |
 | Custom semantic & hybrid search (`axil-auren`, `libsepal`, `liblemma`) | `docs/SEMANTIC_SEARCH.md` |
 | Multi-axis memory fusion (`axil-auren`, `pi-mm`, `libcorm` axes) | `docs/MULTI_AXIS_MEMORY_FUSION.md` |
 | Realistic pure-C water for the NeverDark Seven stage (handoff) | `docs/handoff-water-realism.md` |

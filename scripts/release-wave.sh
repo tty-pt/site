@@ -7,8 +7,8 @@
 #   sh scripts/release-wave.sh plan [--wave N] [--allow-dirty] [--allow-undocumented-api] [--porcelain]
 #   sh scripts/release-wave.sh check-docs [--wave N] [--allow-undocumented-api]
 #   sh scripts/release-wave.sh bump [--wave N] [--apply] [--allow-dirty] [--allow-undocumented-api]
-#   sh scripts/release-wave.sh push --wave N [--apply] [--jobs N] [--no-wait] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
-#   sh scripts/release-wave.sh advance [--from N] [--to M] [--apply] [--jobs N] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
+#   sh scripts/release-wave.sh push --wave N [--apply] [--republish] [--jobs N] [--no-wait] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
+#   sh scripts/release-wave.sh advance [--from N] [--to M] [--apply] [--republish] [--jobs N] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
 #   sh scripts/release-wave.sh ledger [--no-gh]
 set -eu
 
@@ -32,6 +32,7 @@ NO_WAIT=0
 NO_GH=0
 NO_MAC=0
 NO_SIGN="${RELEASE_NO_SIGN:-0}"
+REPUBLISH=0
 ALLOW_DIRTY=0
 ALLOW_UNDOC_API=0
 PORCELAIN=0
@@ -50,6 +51,7 @@ while [ $# -gt 0 ]; do
 		--no-gh)                  NO_GH=1; shift ;;
 		--no-mac)                 NO_MAC=1; shift ;;
 		--no-sign)                NO_SIGN=1; shift ;;
+		--republish)              REPUBLISH=1; shift ;;
 		--allow-dirty)            ALLOW_DIRTY=1; shift ;;
 		--allow-undocumented-api) ALLOW_UNDOC_API=1; shift ;;
 		--porcelain)              PORCELAIN=1; shift ;;
@@ -426,7 +428,8 @@ for cand in (os.path.join(d, "npm", "package.json"), os.path.join(d, "package.js
         except Exception:
             pass
 
-print(f"{has_apple}\t{is_addon}\t{has_bark_open}\t{npm_name}")
+has_pkgs = 1 if (fmt_set or has_bark_open or npm_name != "-") else 0
+print(f"{has_apple}\t{is_addon}\t{has_bark_open}\t{npm_name}\t{has_pkgs}")
 PY
 }
 
@@ -464,7 +467,7 @@ ttypt_release_state() {
 		return
 	fi
 	prof=$(repo_release_profile "$dir")
-	IFS='	' read -r _p_apple _p_addon _p_bo _p_npm <<EOF
+	IFS='	' read -r _p_apple _p_addon _p_bo _p_npm _p_pkgs <<EOF
 $prof
 EOF
 	ver="${tag#v}"
@@ -621,33 +624,63 @@ push_one_wave() {
 		remote_main=$(git -C "$dir" rev-parse origin/main 2>/dev/null || echo "")
 		need_main=0
 		need_tag=0
+		need_pub=0
+		tag_at_head=0
+		live_state=""
 		[ "$head_full" != "$remote_main" ] && need_main=1
 		if [ "$tag" != "-" ] && [ "$(tag_commit "$dir" "$tag")" = "$head_full" ]; then
+			tag_at_head=1
 			remote_tag=$(remote_tag_commit "$dir" "$tag")
 			if [ "$remote_tag" != "$head_full" ]; then
 				need_tag=1
 			fi
-		fi
-		if [ "$need_main" -eq 0 ] && [ "$need_tag" -eq 0 ]; then
-			echo "  OK   $repo (up-to-date: ${head_full%"${head_full#???????}"} tag=$tag)"
-			continue
 		fi
 
 		is_root=0
 		case ",$flags," in *,root,*) is_root=1 ;; esac
 		has_apple=0
 		is_addon=0
+		has_pkgs=0
 		if [ "$is_root" -eq 0 ]; then
 			prof=$(repo_release_profile "$dir")
-			IFS='	' read -r has_apple is_addon _p_bo _p_npm <<EOF
+			IFS='	' read -r has_apple is_addon _p_bo _p_npm has_pkgs <<EOF
 $prof
 EOF
+		fi
+
+		if [ "$is_root" -eq 0 ] && [ "$tag_at_head" -eq 1 ]; then
+			if [ "$need_tag" -eq 1 ] || [ "$REPUBLISH" -eq 1 ]; then
+				need_pub=1
+			elif [ "$NO_GH" -eq 0 ]; then
+				live_state=$(ttypt_release_state "$repo" "$tag" "$dir" "$flags")
+				case "$live_state" in
+					"released:$tag"|"open:$tag"|"npm:$tag"|n/a|root)
+						;;
+					docs:live)
+						[ "$has_pkgs" -eq 1 ] && need_pub=1
+						;;
+					unpublished)
+						need_pub=1
+						;;
+				esac
+			fi
+		fi
+
+		if [ "$need_main" -eq 0 ] && [ "$need_tag" -eq 0 ] && [ "$need_pub" -eq 0 ]; then
+			echo "  OK   $repo (up-to-date: ${head_full%"${head_full#???????}"} tag=$tag)"
+			continue
 		fi
 		ver="${tag#v}"
 
 		if [ "$APPLY" -eq 0 ]; then
-			echo "  [dry-run] would push $repo to origin (main=$need_main tag=$tag:$need_tag)"
-			if [ "$need_tag" -eq 1 ] && [ "$is_root" -eq 0 ]; then
+			if [ "$need_main" -eq 1 ] || [ "$need_tag" -eq 1 ]; then
+				echo "  [dry-run] would push $repo to origin (main=$need_main tag=$tag:$need_tag)"
+			elif [ "$need_pub" -eq 1 ]; then
+				_why="${live_state:+live=$live_state}"
+				[ "$REPUBLISH" -eq 1 ] && _why="republish"
+				echo "  [dry-run] would resume publish $repo $tag (${_why:-unpublished})"
+			fi
+			if [ "$need_pub" -eq 1 ] && [ "$is_root" -eq 0 ]; then
 				mac_note=""
 				if [ "$has_apple" -eq 1 ]; then
 					if [ -n "$TTYPT_MAC_HOST" ]; then
@@ -661,14 +694,18 @@ EOF
 			continue
 		fi
 
-		echo "  PUSH $repo (main=$need_main tag=$tag:$need_tag)..."
-		[ "$need_main" -eq 1 ] && git -C "$dir" push origin HEAD:main
-		if [ "$need_tag" -eq 1 ]; then
-			git -C "$dir" push origin "refs/tags/$tag"
-			if [ "$is_root" -eq 0 ]; then
-				pub_queue="$pub_queue $repo|$tag|$path|$has_apple|$is_addon"
-				pub_count=$((pub_count + 1))
-			fi
+		if [ "$need_main" -eq 1 ] || [ "$need_tag" -eq 1 ]; then
+			echo "  PUSH $repo (main=$need_main tag=$tag:$need_tag)..."
+			[ "$need_main" -eq 1 ] && git -C "$dir" push origin HEAD:main
+			[ "$need_tag" -eq 1 ] && git -C "$dir" push origin "refs/tags/$tag"
+		elif [ "$need_pub" -eq 1 ]; then
+			_why="${live_state:+live=$live_state}"
+			[ "$REPUBLISH" -eq 1 ] && _why="republish"
+			echo "  RESUME $repo (tag=$tag on origin, ${_why:-unpublished})..."
+		fi
+		if [ "$need_pub" -eq 1 ] && [ "$is_root" -eq 0 ]; then
+			pub_queue="$pub_queue $repo|$tag|$path|$has_apple|$is_addon"
+			pub_count=$((pub_count + 1))
 		fi
 	done <<EOF
 $(wave_repos "$w")

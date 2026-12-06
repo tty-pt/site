@@ -349,4 +349,35 @@ if printf '%s\n' "$push_noop" | grep -q 'would push'; then
 fi
 echo "PASS: annotated tag push + remote_tag_commit peeling are idempotent"
 
+# Verify --republish queues already-pushed tags without pushing git again
+repub_dry=$(RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" push --wave 1 --republish --no-wait --no-gh)
+printf '%s\n' "$repub_dry" | grep -q 'would resume publish libminor v1.3.0 (republish)' || {
+	echo "FAIL: --republish did not queue libminor v1.3.0: $repub_dry" >&2
+	exit 1
+}
+echo "PASS: --republish queues already-pushed tags cleanly"
+
+# Verify live-state resume detects pushed-but-unpublished tags (e.g. mid-wave failure recovery)
+cat > "$WS/bin/curl" <<'EOF'
+#!/bin/sh
+# Simulate libminor published on npm (1.3.0) while libminor_pre is still unpublished
+case "$*" in
+  *libminor_pre*) exit 22 ;;
+  *libminor*) printf '{"versions":{"1.3.0":{}}}\n'; exit 0 ;;
+  *) exit 22 ;;
+esac
+EOF
+chmod +x "$WS/bin/curl"
+resume_dry=$(RELEASE_DAG="$WS/scripts/release-dag-plan.tsv" sh "$WS/scripts/release-wave.sh" push --wave 1 --no-wait --no-mac)
+printf '%s\n' "$resume_dry" | grep -q 'OK   libminor ' || {
+	echo "FAIL: already-live libminor should be OK, got: $resume_dry" >&2
+	exit 1
+}
+printf '%s\n' "$resume_dry" | grep -q 'would resume publish libminor_pre v1.3.0 (live=unpublished)' || {
+	echo "FAIL: unpublished libminor_pre should be resumed, got: $resume_dry" >&2
+	exit 1
+}
+rm -f "$WS/bin/curl"
+echo "PASS: live-state resume skips published repos and resumes unpublished tags"
+
 echo "run-test-release-tools: ALL PASS"

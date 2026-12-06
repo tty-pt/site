@@ -87,6 +87,25 @@ for repo, (wave, path, flags) in sorted(by_repo.items()):
             for tok in re.split(r"[,\s]+", m.group(1).strip()):
                 if tok in by_repo:
                     deps.add(tok)
+    pkg_env = os.path.join(d, ".ttypt-pkg.env")
+    if os.path.isfile(pkg_env):
+        txt = open(pkg_env).read()
+        for m in re.finditer(r"^\s*(?:PKG_)?deps(?:_[a-z]+)?\s*=\s*['\"]?([^'\"\n#]+)", txt, re.M | re.I):
+            for tok in re.split(r"[,\s]+", m.group(1).strip()):
+                if tok in by_repo:
+                    deps.add(tok)
+    for pj in (os.path.join(d, "package.json"), os.path.join(d, "npm", "package.json")):
+        if os.path.isfile(pj):
+            try:
+                import json as _json
+                pdata = _json.load(open(pj))
+                for dep_key in pdata.get("dependencies", {}) or {}:
+                    if dep_key.startswith("@tty-pt/"):
+                        short = dep_key[len("@tty-pt/"):]
+                        if short in lib_to_repo:
+                            deps.add(lib_to_repo[short])
+            except Exception:
+                pass
     mk = os.path.join(d, "Makefile")
     if os.path.isfile(mk):
         txt = open(mk).read()
