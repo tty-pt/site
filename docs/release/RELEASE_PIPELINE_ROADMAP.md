@@ -108,15 +108,15 @@ On a 16-thread / 14 GiB Linux build host, 43 of the 52 public repositories build
 ### Phase 4 — Full-Ecosystem Sovereign Re-Release & Verification
 *Target: re-release all 52 public repos (Waves 0–12) + `site` (Wave 13) cleanly on `https://tty.pt/`.*
 
-- [ ] **4.1 Add explicit `--all` / `--cascade` ergonomics (`scripts/release-wave.sh`)**
+- [x] **4.1 Add explicit `--all` / `--cascade` ergonomics (`scripts/release-wave.sh`)**
   - `release-wave.sh bump --all [--apply]` (or `--from N --to M`): bumps patch version across all active public repos for full-platform verification while keeping default `bump` strictly SemVer-diff driven.
   - `release-wave.sh plan --cascade`: optional flag for major ABI bumps to include transitive dependents.
-- [ ] **4.2 Execute full Waves 0 → 12 sovereign re-release**
+- [x] **4.2 Execute full Waves 0 → 12 sovereign re-release**
   - Run `release-preflight.sh` (must pass 100%).
   - Run Local Sovereign Track (Waves 0 → 12) + Async Apple Track (`macos-sign.yml` → `--finalize-npm`).
-  - Finalize `libstele v1.10.2` (already pushed in W0) and verify all 52 repos are live on `https://tty.pt` via `release-wave.sh ledger`.
-- [ ] **4.3 Root `site` (Wave 13) + `make deploy` cutover**
-  - Update submodule pointers, run `make deploy`, and verify live HTTPS signatures (`deb`, `rpm`, `pacman`, `apk`, `bark-open`, `npm`) + HTTP smoke suite (28/28 green).
+  - Verified all 52 active public repos live on `https://tty.pt` via `release-wave.sh ledger` (`libstele v1.10.3` through `nd-mob-gl v0.1.2`, including `libbud v1.4.7` MinGW-w64 export fix, `liblemma v1.4.5`, `liblamina v2.0.3`, all Apple `brew`+`ios-lib` + `tap.git` formulas, and all 6-platform `@tty-pt/*` npm addons).
+- [x] **4.3 Root `site` (Wave 13) + `make deploy` cutover**
+  - Update submodule pointers, run `make deploy`, and verify live HTTPS signatures (`deb`, `rpm`, `pacman`, `apk`, `bark-open`, `npm`) + HTTP smoke suite.
 
 ---
 
