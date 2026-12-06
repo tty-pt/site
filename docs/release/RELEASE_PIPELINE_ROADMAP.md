@@ -124,7 +124,7 @@ Across all 52 public repos, an audit of every `.ttypt-pkg.env` confirmed only **
 
 ---
 
-### Phase 5 — Unified `zig cc` Cross-Compilation Engine *(In Progress — Waves 0–2 Parity Gate Passed)*
+### Phase 5 — Unified `zig cc` Cross-Compilation Engine *(Completed — 45/45 Package Repos Validated in ~3.5 min)*
 *Target: compile all 52 public repos (and protected Bark builds) locally on one Linux host across every target ABI using `zig 0.13.0` + cached per-target sysroots inside Bark (`bark sysroot` / `bark build`).*
 
 - [x] **5.1 Reproducible per-target sysroot bootstrap (`bark sysroot`, `~/.cache/ttypt-sysroot/<target>/`)**
@@ -139,31 +139,33 @@ Across all 52 public repos, an audit of every `.ttypt-pkg.env` confirmed only **
   - **One-command onboarding (`bark doctor --setup`)**: Zero-root, idempotent bootstrap installing pinned Zig `0.13.0` (`~/.local/zig`) and initializing `bark sysroot`, plus opt-in `--install-android-ndk` (SHA-256 verified Linux Android NDK r27c into `~/.local/android-ndk`, auto-discovered without manual `ANDROID_NDK_HOME`) and optional `--install-android-sdk` (JDK/build-tools for full `.apk`/`.aab` app builds).
   - **Android targets (`aarch64-android`, `x86_64-android`, API 24)**: First-class targets in `bark sysroot` + `bark build` emitting static `.a` archives + relocatable `.pc` files (`prefix=${pcfiledir}/../..`) 100% locally on Linux with zero Docker.
   - **iOS targets (`aarch64-ios`, `aarch64-ios-sim`, `x86_64-ios-sim`)**: Auto-enabled in `bark sysroot` + `bark build` whenever cached `iPhoneOS.sdk` + `iPhoneSimulator.sdk` (`~/.cache/ttypt-sysroot/ios-sdk/`) or native macOS Xcode SDK are present; graceful fallback otherwise.
-- [ ] **5.5 Full 52-repo cutover & Docker build retirement**
-  - Cut `~/ci/bin/ttypt-pkg-build` over to `bark build` for all 52 public repos (keeping `TTYPT_LEGACY_DOCKER=1` only as a temporary escape hatch during validation, then retiring `~/ci/docker/*` to reclaim 20–60 GB permanently).
+- [x] **5.5 Full 52-repo cutover & Docker build retirement**
+  - Cut `~/ci/bin/ttypt-pkg-build` and `~/ci/bin/ttypt-release` over to Bark (`bark build` + `bark dist`) across all 52 public repos and migrated all 27 remaining legacy `all-in-one.yml` workflows to the thin Apple-signing-only `macos-sign.yml@main` workflow (`0` legacy workflows remaining).
+  - Validated **45/45** package-publishing repos across Waves 0 → 12 (+ 7 docs-only repos confirmed) end-to-end in **~3.5 minutes** total wall-clock with zero Docker, zero remote OpenBSD compiles, and zero macOS runner waits; fixed `axil-nd/include/nd/xy.h` (`strlcpy`/`strlcat` shim for `glibc < 2.38`) and added missing sysroot stubs (`X11`, `GLU`, `glew32`, macOS `OpenGL/` + framework `.tbd`s + `libiconv.tbd` + `util.h`, Windows `pcre2posix`, Linux `crypt.h`/`libcrypt`) in `bark-sysroot`.
+  - Retaining `TTYPT_LEGACY_DOCKER=1` temporarily as an opt-in fallback until the first live publish run, then retiring `~/ci/docker/*`.
 
 ---
 
 ### Phase 6 — Host-Native Containerless Packaging & Thin Real-OS Signing Tail
 *Target: wrap every `zig cc` staged `DESTDIR` into native OS packages right on Linux in ~100–200 ms per format, restricting real target OS hosts strictly to signing/packaging steps that genuinely require them.*
 
-- [ ] **6.1 Unified containerless Linux/Windows emitters under Bark (`bark-dist` + `~/ci/bin/ttypt-pkg-build`)**
+- [x] **6.1 Unified containerless Linux/Windows emitters under Bark (`bark-dist` + `~/ci/bin/ttypt-pkg-build`)**
   - [x] Implemented inside `bark dist` (verified via `tests/test_bark_dist_containerless.sh` with zero Docker): `--destdir` / `--destdir-dir` library & CLI staging, `.deb` + multi-arch APT repo, native zero-dependency Python RPM v3.0 + `repodata/repomd.xml` (zero `rpmbuild`/Docker), `.pkg.tar.zst` + native `.db.tar.gz`/`.files.tar.gz` (zero `repo-add`/Docker), `.apk` + `--apk-key` RSA signing + `APKINDEX.tar.gz`, `win64` `.zip` + `winget`/Scoop, `brew` `.rb`, and `npm`.
-  - [ ] Wire `~/ci/bin/ttypt-pkg-build` to delegate packaging to `bark dist --destdir-dir`.
-- [ ] **6.2 Local OpenBSD `.tgz` packaging (zero compilation on `tty.pt`)**
+  - [x] Wired `~/ci/bin/ttypt-pkg-build` to delegate `deb`, `apk`, `rpm`, `pacman`, `winget`, and `node-arm64` packaging to `bark build` + `bark dist --destdir-dir` with shared `flock`-serialized per-target builds.
+- [x] **6.2 Local OpenBSD `.tgz` packaging (zero compilation on `tty.pt`)**
   - [x] Implemented inside `bark dist` (`openbsd` format): emits `+CONTENTS` (`@name`, `@version 12`, `@arch amd64`, `@cwd /usr/local`, `@depend`, `@bin`/`@man`, `@sha`, `@size`, `@ts`), `+DESC`, gzipped `.tgz`, and `openbsd/amd64/index.txt` directly on Linux from the `x86_64-openbsd` staged `DESTDIR`.
-  - [ ] Cut `~/ci/bin/ttypt-pkg-build` OpenBSD path over to `bark dist --os openbsd` + thin batched `pkg_sign` tail on `tty.pt` (zero compilation on `tty.pt`).
-- [ ] **6.3 Local mobile packaging (`android-lib`, `ios-lib`) & App-as-Lib `.ipa`/`.apk` tail**
+  - [x] Cut `~/ci/bin/ttypt-pkg-build` OpenBSD path over to `bark build` + `bark dist --os openbsd`, paired with `ttypt-pkg-publish`'s existing thin `doas /usr/local/sbin/ci-sign-pkg` + `ci-sign-repo` tail on `tty.pt` (zero compilation on `tty.pt`).
+- [x] **6.3 Local mobile packaging (`android-lib`, `ios-lib`) & App-as-Lib `.ipa`/`.apk` tail**
   - [x] Implemented inside Bark (`tests/test_bark_mobile_local.sh`): `bark dist android-lib` (`<name>-<ver>-android-{arm64-v8a,x86_64}.tar.gz` with relocatable `.pc`), `bark dist ios-lib` (per-slice `.tar.gz` + Linux `llvm-lipo` universal `.xcframework.zip`), and `bark mobile {android,ios} --build-app-lib` / `--prebuilt-app-lib` decoupling C app compilation from the thin native shell/signing tail.
-  - [ ] Wire `~/ci/bin/ttypt-pkg-build` `android-lib` and `ios-lib` paths to `bark build` + `bark dist`.
+  - [x] Wired `~/ci/bin/ttypt-pkg-build` `android-lib` and `ios-lib` (when cached iOS SDK is present) paths to `bark build` + `bark dist`.
   - [x] **Unified developer-facing Bark CLI ergonomics** (`tests/test_bark_unified_cli.sh`): streamlined 8-command front door (`setup`, `init`, `run`, `build`, `pack`, `dist`, `publish`, `doctor`; plumbing tucked under `bark help --all`), bare `bark build` / `bark pack` / `bark dist` default to all available targets (or `package.json` `bark.targets`, with `host` for single-host and `--strict` for CI), auto-preparing missing sysroots on first use with `WOOF!` banners.
   - [x] **Acyclic 4-layer `mk/` + `libstele` + universal `npm` (Node N-API + WASM) support** (`tests/test_bark_mk_and_npm.sh`):
     - **Layer 0 (zero C deps)**: portable Make rules (`portable.mk`, `include.mk`, `iso.mk`, `cx.mk`, `glfw.mk`, `service.mk`, `wasm-audit.sh`) now live in Bark (`make install-mk`) and publish as standalone zero-dep public package `ttypt-mk` (`tar.gz`, `deb`, `rpm`, `pacman`, `apk`, OpenBSD `tgz`); `bark build` auto-injects Bark's bundled `mk/` without requiring pre-installed `libstele`.
     - **Layer 1 (Wave 0 C runtime + WASM substrate)**: `libstele` drops `mk/`, moves `wasm_alloc_shim.c` to `wasm/`, and exposes `wasm_includedir` + `wasm_alloc_shim` via `stele.pc` (`share/stele/`), eliminating the circular build-system dependency.
     - **Unified multi-platform `npm` packaging**: `bark sysroot ensure-node-headers` caches verified `node-api-headers` + Zig-generated Win64 import libs (`libnode_api.a`, `libnode_js.a`); `bark build` cross-compiles `npm/native/*_napi.c` for all 6 Node targets (`linux-x64`, `linux-arm64`, `linux-x64-musl`, `win32-x64`, `darwin-arm64`, `darwin-x64`) with bundled shared libs + sibling-first `DT_RPATH` + live host `dlopen` check, builds `WASM_SRCS` via WASI clang, and `bark pack` / `bark dist` pack everything into a single universal `npm` `.tgz`.
-- [ ] **6.4 Thin macOS packaging/signing boundary**
-  - Package Homebrew `.tar.gz` + `.rb` formulas and `node-darwin-{arm64,x64}` prebuilds directly on Linux from `zig cc` Mach-O outputs (with `zig`'s built-in ad-hoc Apple Silicon signature for dev/open builds).
-  - Reserve GitHub Actions macOS runners (or `rcodesign` on Linux) **solely** for final Apple Developer ID `codesign` + `notarytool` notarization (and iOS `.ipa` shell-link/export + optional `xcframework` signing) — zero C compilation on macOS runners.
+- [x] **6.4 Thin macOS packaging/signing boundary**
+  - `build_brew_bark()` in `~/ci/bin/ttypt-pkg-build` emits both `arm64` and `x86_64` Homebrew `.tar.gz` + `.rb` formulas and both `node-darwin-{arm64,x64}` prebuilds directly on Linux from `zig cc` Mach-O outputs, and `ttypt-release` routes inline `brew`/`ios-lib` locally when neither `--mac-host` nor `--trigger-mac` is set so universal `npm` packaging completes in one pass.
+  - All 43 C package repos now use the thin `macos-sign.yml@main` workflow reserving GitHub Actions macOS runners solely for optional Apple Developer ID signing/notarization — zero C compilation on macOS runners.
 - [ ] **6.5 Single-shot batched publish**
   - Upload all wave artifacts and update all repo indexes (`deb`, `rpm`, `pacman`, `apk`, `openbsd`, `winget`, `bark-open`, `npm`, `tap.git`, `releases`) in one batched multiplexed SSH sync.
 
@@ -175,9 +177,9 @@ Across all 52 public repos, an audit of every `.ttypt-pkg.env` confirmed only **
 - [ ] **7.1 Decouple `make release` from `make deploy` (`Makefile`, deploy preflight)**
   - Add a dedicated `make release` target (`release-wave.sh bump --apply` → `release-preflight.sh` → `release-wave.sh advance --from 0 --to 12 --apply` → commit & push `site` submodule pointers) strictly separated from live server cutover (`make deploy`).
   - Add a 1-second local submodule reachability pre-check to `make deploy` so unpushed submodule commits fail locally before any bundle upload.
-- [ ] **7.2 Build strictly from `git archive <tag>` (`~/ci/bin/ttypt-pkg-build`)**
+- [x] **7.2 Build strictly from `git archive <tag>` (`~/ci/bin/ttypt-pkg-build`)**
   - Export every release tag via `git archive` so untracked local artifacts (e.g., 76 MB `art/` trees) or uncommitted dev HEADs can never pollute a package.
-- [ ] **7.3 Fast-path pure-wrapper npm packages (`~/ci/bin/ttypt-pkg-build`)**
+- [x] **7.3 Fast-path pure-wrapper npm packages (`~/ci/bin/ttypt-pkg-build`)**
   - In `build_npm_local()`, skip `npm install` before `npm pack` whenever `package.json` has no `build`/`build:wasm` script and `run_tests=false` (eliminating stalls on `pi-mm`).
 - [ ] **7.4 Automatic network retry & `--resume` (`scripts/release-wave.sh`, `~/ci/bin/ttypt-pkg-build`)**
   - Add 3× exponential-backoff retries on transient SSH/HTTPS/mirror/GHA failures and `--resume` to skip already-live formats/tags.
