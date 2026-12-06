@@ -19,7 +19,7 @@ mods/redir exists but never loaded
 
 ## XY is the only cross-.so boundary
 
-- `XY_DECL` in header behind `#ifndef MODULE_IMPL`, `XY_IMPL` in owner `.c`, constants outside guard, `static` by default, never `extern` or cross-module `#include "*.c"` (except `site_ui.c|list.c` sanctioned `scripts/check-module-boundaries.sh`).
+- Two-header rule: shared types/constants in `M-types.h`, unconditional `XY_DECL` in `M.h`, `XY_IMPL` in owner `.c` (includes `M-types.h`, never `M.h`; zero `*_IMPL` guards — enforced by `scripts/check-no-impl-guards.sh`), `static` by default, never `extern` or cross-module `#include "*.c"` (except `site_ui.c|list.c` sanctioned `scripts/check-module-boundaries.sh`).
 - Declare deps via `xy_load()` in `xy_install()` — maximally independent = explicit DAG, not zero edges (`poem→index`, `song→index+mpfd`, `grp→index+mpfd+song`, `gig→index+mpfd+song+source+grp`; `core` only `common+source`). See `ARCHITECTURE §5`, `CONVENTIONS`.
 
 ## Checks
@@ -30,8 +30,9 @@ grep -rn 'xy_load' mods/ --include="*.c"  # must be in xy_install DAG order
 cat mods.load
 grep -rn '#include ".*\.c"' mods/ --include="*.c"  # only site_ui.c|list.c allowed
 sh scripts/check-module-boundaries.sh  # includes xy_load allowlist + M07 idx_* switch
+sh scripts/check-no-impl-guards.sh     # enforces two-header rule & zero *_IMPL guards
 ```
 
-When adding `grp→song` etc, update `xy_load()` in `xy_install` and `mods.load` atomically; audit `XY_DECL` outside guard and `static` default; deduplicate via `libxylem` not `#include`.
+When adding `grp→song` etc, update `xy_load()` in `xy_install` and `mods.load` atomically; audit two-header separation (`M-types.h` vs `M.h`) and `static` default; deduplicate via `libxylem` not `#include`.
 
 See `docs/ARCHITECTURE.md` §3-5, `docs/CONVENTIONS.md` XY, `docs/DESIGN.md` §3, `mods/core/core.c`.

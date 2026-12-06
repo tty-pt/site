@@ -10,7 +10,7 @@ description: "Map external libraries hyle, bud, libhyle-bud, libhyle-source, axi
 | Lib | Path | Role | Invariant |
 |---|---|---|---|
 | **axil** | `external/axil` | HTTP/sessions/auth/chroot `:8080` | Owns HTTP, never in WASM TU |
-| **libxylem (XY)** | `external/libxylem` | `dlopen(RTLD_LOCAL\|NODELETE)` before chroot | **Only** cross-`.so` mechanism; `XY_DECL` behind `#ifndef MODULE_IMPL`, `XY_IMPL` in owner, `static` default |
+| **libxylem (XY)** | `external/libxylem` | `dlopen(RTLD_LOCAL\|NODELETE)` before chroot | **Only** cross-`.so` mechanism; two-header rule (`M-types.h` + unconditional `XY_DECL` in `M.h`, `XY_IMPL` in owner, zero `*_IMPL` guards), `static` default |
 | **qmap** | `external/libqmap` | opaque store `unsigned` handle | Never free values |
 | **lemma** | `external/liblemma` | `lemma_fold` accent-sensitive `pão≠pao` no TRANSLIT | No `iconv` in search fold |
 | **hyle** | `external/libhyle/include/hyle/{hyle.h,schema.h,field.h,query.h,source.h}` `src/{libhyle.c,field.c,query.c}` | canonical `hyle_schema_desc_t`, query/FTS | **Zero `bud` symbols** `grep -rn bud external/libhyle/src` must be `0` |

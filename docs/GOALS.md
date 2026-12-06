@@ -62,9 +62,9 @@ zero edges.
 
 ### 1.4 Checklist before touching a module
 
-- [ ] New cross-module function? Header with `XY_DECL`, impl with
-       `XY_IMPL`, shared constants *outside* the `#ifndef MODULE_IMPL`
-       guard.
+- [ ] New cross-module function? Shared types/constants in `M-types.h`,
+       unconditional `XY_DECL` in `M.h`, `XY_IMPL` in owner (which includes
+       `M-types.h`, never `M.h`, and zero `*_IMPL` guards).
 - [ ] No `#include "*.c"` from another module (except `ux/detail.c`
        including a WASM-safe `site_ui*.c`/`list.c` pair).
 - [ ] No `"var/` literal outside `common_storage` / `source` registration; use
