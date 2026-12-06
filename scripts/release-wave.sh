@@ -939,6 +939,77 @@ EOF
 	done
 }
 
+# Batch-commit Wave W's Homebrew formulas (<repo>.rb uploaded by macos-sign.yml to
+# https://<host>/releases/<repo>/<tag>/<repo>.rb) into git@<host>:<org>/tap.git
+# in ONE atomic commit from the local workstation before Wave W+1 dispatches.
+sync_mac_tap_wave() {
+	_mw="$1"
+	_mlist="$2"
+	[ -n "$_mlist" ] || return 0
+	[ "${RELEASE_SYNC_TAP:-1}" = "1" ] || return 0
+	_tap_repo="${RELEASE_TAP_REPO:-git@${TTYPT_HOST}:${GH_ORG}/tap.git}"
+	_tdir="$(mktemp -d "/tmp/release-wave-tap-w${_mw}-XXXXXX")"
+	_names=""
+	_count=0
+	for item in $_mlist; do
+		IFS='|' read -r repo tag path is_addon dispatch_ts <<EOF
+$item
+EOF
+		_f_url="https://${TTYPT_HOST}/releases/${repo}/${tag}/${repo}.rb"
+		if curl -fsSL --retry 3 "$_f_url" -o "$_tdir/${repo}.rb"; then
+			_names="${_names:+$_names, }${repo}@${tag}"
+			_count=$((_count + 1))
+		else
+			echo "  FAIL tap-sync: could not fetch $_f_url" >&2
+			rm -rf "$_tdir"
+			return 1
+		fi
+	done
+	if [ "$_count" -eq 0 ]; then
+		rm -rf "$_tdir"
+		return 0
+	fi
+	echo "  TAP-SYNC Wave $_mw: committing $_count formula(s) to $_tap_repo ($_names)..."
+	if ! git clone -q --depth 1 "$_tap_repo" "$_tdir/tap"; then
+		echo "  FAIL tap-sync: git clone $_tap_repo failed" >&2
+		rm -rf "$_tdir"
+		return 1
+	fi
+	mkdir -p "$_tdir/tap/Formula"
+	for _rb in "$_tdir"/*.rb; do
+		[ -f "$_rb" ] || continue
+		cp "$_rb" "$_tdir/tap/Formula/"
+	done
+	(
+		trap - EXIT INT TERM
+		cd "$_tdir/tap"
+		git config user.name "tty.pt release"
+		git config user.email "repo@${TTYPT_HOST}"
+		git add Formula/*.rb
+		if [ -z "$(git diff --cached --name-only)" ]; then
+			exit 0
+		fi
+		git commit -q -m "Update Wave $_mw formulas: $_names"
+		_pushed=0
+		for _try in 1 2 3 4 5; do
+			if git push -q origin main; then
+				_pushed=1
+				break
+			fi
+			sleep 3
+			git pull -q --rebase origin main || { git rebase --abort >/dev/null 2>&1 || true; }
+		done
+		[ "$_pushed" -eq 1 ]
+	) || {
+		echo "  FAIL tap-sync: could not push Wave $_mw formulas to $_tap_repo" >&2
+		rm -rf "$_tdir"
+		return 1
+	}
+	echo "  OK   tap-sync Wave $_mw ($_count formula(s) pushed)"
+	rm -rf "$_tdir"
+	return 0
+}
+
 finalize_mac_npm_wave() {
 	_mw="$1"
 	_mlist="$2"
@@ -1005,6 +1076,7 @@ run_mac_track() {
 		[ -s "$_mdir/wave-${_tw}.list" ] || continue
 
 		_mlist=""
+		_brew_list=""
 		_has_addons=0
 		while IFS='|' read -r _r _t _p _ia _af; do
 			[ -n "$_r" ] || continue
@@ -1012,16 +1084,18 @@ run_mac_track() {
 			_dts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 			echo "  [mac-track] DISPATCH W$_tw $_r $_t (formats=$_af)..."
 			if ! "$GH_CMD" workflow run macos-sign.yml -R "$GH_ORG/ci" \
-				-f "repo=$_r" -f "tag=$_t" -f "formats=$_af"; then
+				-f "repo=$_r" -f "tag=$_t" -f "formats=$_af" -f "skip_tap_push=true"; then
 				echo "  [mac-track] FAIL dispatch W$_tw $_r $_t" >&2
 				return 1
 			fi
 			_mlist="${_mlist:+$_mlist }$_r|$_t|$_p|$_ia|$_dts"
+			case ",$_af," in *,brew,*) _brew_list="${_brew_list:+$_brew_list }$_r|$_t|$_p|$_ia|$_dts" ;; esac
 			[ "$_ia" = "1" ] && _has_addons=1
 		done < "$_mdir/wave-${_tw}.list"
 
 		[ -n "$_mlist" ] || continue
 		wait_mac_runs_green "$_tw" "$_mlist" || return 1
+		sync_mac_tap_wave "$_tw" "$_brew_list" || return 1
 
 		if [ "$_has_addons" -eq 1 ]; then
 			while [ ! -f "$_mdir/wave-${_tw}.local-done" ]; do

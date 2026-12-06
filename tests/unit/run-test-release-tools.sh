@@ -558,6 +558,7 @@ MOCK_MAC_EVENTS="$WS/mac-events.log" \
 MOCK_MAC_DISPATCHED="$WS/mac-dispatched.txt" \
 MOCK_W1_SIGNAL="$WS/w1-local-started" \
 MOCK_BARK_LOG="$WS/bark-mac.log" \
+RELEASE_SYNC_TAP=0 \
 GH_CMD="$WS/bin/mock-gh-mac" \
 RELEASE_DAG="$WS/scripts/release-dag-mac.tsv" \
 	sh "$WS/scripts/release-wave.sh" advance --from 0 --to 1 --apply --poll 1 --timeout 15 >/dev/null
