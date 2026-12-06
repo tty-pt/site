@@ -94,6 +94,18 @@ exit 0
 EOF
 chmod +x "$WS/bin/mock-gh"
 
+cat > "$WS/bin/bark" <<'EOF'
+#!/bin/sh
+if [ "${MOCK_GH_MODE:-green}" = "fail" ]; then
+	echo "MOCK_BARK_FAILED" >&2
+	exit 1
+fi
+exit 0
+EOF
+chmod +x "$WS/bin/bark"
+PATH="$WS/bin:$PATH"
+export PATH
+
 # 2a. Dry-run must NOT push anything
 GH_CMD="$WS/bin/mock-gh" sh "$WS/scripts/release-wave.sh" push --wave 0 >/dev/null
 if [ -n "$(git -C "$WS/remotes/libalpha.git" tag -l v1.0.0)" ]; then
@@ -267,6 +279,10 @@ cat > "$WS/ext/libminor_pre/CHANGELOG.md" <<'EOF'
 - init
 EOF
 git -C "$WS/ext/libminor_pre" commit -q -am "feat: export api_v2 with docs"
+printf 'staged.pc\n' > "$WS/ext/libminor_pre/npm/.gitignore"
+git -C "$WS/ext/libminor_pre" add npm/.gitignore
+git -C "$WS/ext/libminor_pre" commit -q -m "chore: ignore staged npm pc"
+printf 'Name: libminor_pre\nVersion: 1.2.0\n' > "$WS/ext/libminor_pre/npm/staged.pc"
 printf '1\tlibminor_pre\text/libminor_pre\tpc,npm,changelog\n' >> "$WS/scripts/release-dag-plan.tsv"
 
 # Now check-docs and live bump --apply must pass cleanly
@@ -311,6 +327,10 @@ sh "$ROOT/scripts/release-preflight.sh" --changelog-file "$WS/ext/libminor/CHANG
 # libminor_pre: pre-written ## [1.3.0] must be preserved verbatim with zero duplication
 grep -q 'Hand-curated `api_v2()`' "$WS/ext/libminor_pre/CHANGELOG.md"
 [ "$(grep -c '^## \[1\.3\.0\]' "$WS/ext/libminor_pre/CHANGELOG.md")" -eq 1 ]
+if git -C "$WS/ext/libminor_pre" ls-files --error-unmatch npm/staged.pc >/dev/null 2>&1; then
+	echo "FAIL: gitignored npm/staged.pc must not be staged by bump --apply" >&2
+	exit 1
+fi
 sh "$ROOT/scripts/release-preflight.sh" --changelog-file "$WS/ext/libminor_pre/CHANGELOG.md" >/dev/null
 echo "PASS: release-wave.sh bump --apply commits cleanly, promotes [Unreleased], preserves pre-written versions, updates .pc/package.json/npm-include, and tags release commit"
 

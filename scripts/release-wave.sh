@@ -358,6 +358,12 @@ PY
 	for p in "$dir"/*.pc "$dir"/npm/*.pc "$dir/npm/package.json" "$dir/package.json" "$dir/CHANGELOG.md" "$dir/npm/include"; do
 		[ -e "$p" ] || continue
 		rel="${p#"$dir"/}"
+		if git -C "$dir" check-ignore -q -- "$rel" 2>/dev/null; then
+			if git -C "$dir" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
+				git -C "$dir" add -u -- "$rel"
+			fi
+			continue
+		fi
 		git -C "$dir" add -A -- "$rel"
 	done
 	if [ -n "$(git -C "$dir" diff --cached --name-only)" ]; then
