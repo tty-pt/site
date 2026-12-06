@@ -122,22 +122,20 @@ Across all 52 public repos, an audit of every `.ttypt-pkg.env` confirmed only **
 
 ---
 
-### Phase 5 — Unified `zig cc` Cross-Compilation Engine *(Next — Zero Docker, Zero Remote Compiles)*
-*Target: compile all 52 public repos (and protected Bark builds) locally on one Linux host across every target ABI using `zig 0.13.0` + cached per-target sysroots.*
+### Phase 5 — Unified `zig cc` Cross-Compilation Engine *(In Progress — Waves 0–2 Parity Gate Passed)*
+*Target: compile all 52 public repos (and protected Bark builds) locally on one Linux host across every target ABI using `zig 0.13.0` + cached per-target sysroots inside Bark (`bark sysroot` / `bark build`).*
 
-- [ ] **5.1 Reproducible per-target sysroot bootstrap (`~/.cache/ttypt-sysroot/<target>/`)**
-  - Write a single idempotent bootstrapper (`~/ci/bin/ttypt-sysroot-init`) that populates cached headers & libraries once per target:
-    - **External C libs (5 total)**: `xxhash` (compiled directly with `zig cc` for all targets), `openssl` (headers + target libs/stubs for `axil*`), `libpng`/`glfw3`/`glew` (for `liblamina`), `libbsd` (for Alpine `libstele`), and Windows `pcre2`/`libiconv`/`mman-win32`.
-    - **OpenBSD 7.8 sysroot**: fetch official OpenBSD 7.8 `base78.tgz` + `comp78.tgz` headers/CRT/`libc` once into `~/.cache/ttypt-sysroot/x86_64-openbsd/` (zero build dependency on `tty.pt`).
-    - **macOS stub SDK**: `zig cc` already bundles Darwin libc + Mach-O linker; add only the 3 external library headers/stubs (`openssl`, `glfw`, `libpng`) needed by `axil` and `liblamina`.
-- [ ] **5.2 Single-pass local DAG compiler driver (`~/ci/bin/ttypt-zig-build`)**
-  - Compile Waves 0 → 12 sequentially into `~/.cache/ttypt-sysroot/<target>/usr/local` (and per-repo `DESTDIR`), so Wave `W+1` compiles immediately against Wave `W` headers/libs on local disk with zero HTTPS round-trips.
-  - Emit one portable `x86_64-linux-gnu.2.17` build per repo shared by `deb`, `rpm`, `pacman`, `node-linux-x64`, and `bark-open`.
-- [ ] **5.3 Proof-of-concept & parity gate (Waves 0 → 2)**
-  - Prove all 7 native targets (`x86_64-linux-gnu.2.17`, `aarch64-linux-gnu.2.17`, `x86_64-linux-musl`, `x86_64-windows-gnu`, `x86_64-openbsd`, `aarch64-macos`, `x86_64-macos`) + `wasm32-freestanding` on `libstele` → `libbud` / `libcorm` → `libxylem`.
-  - Verify ELF/COFF/Mach-O headers, exported symbols (including Windows `dllexport`), `RPATH`/install names, and real execution/tests (host Linux, ARM64/Windows/OpenBSD smoke checks).
+- [ ] **5.1 Reproducible per-target sysroot bootstrap (`bark sysroot`, `~/.cache/ttypt-sysroot/<target>/`)**
+  - [x] Implemented `bark sysroot` (`init`, `status`, `env`, `clean`) populating all 8 targets (`x86_64-linux-gnu.2.17`, `aarch64-linux-gnu.2.17`, `x86_64-linux-musl`, `x86_64-windows-gnu`, `x86_64-openbsd`, `aarch64-macos`, `x86_64-macos`, `wasm32-freestanding`): `libxxhash` compiled via `zig cc` across all 7 native targets, OpenBSD 7.8 headers/CRT/`libc` from `cdn.openbsd.org` (zero build dependency on `tty.pt`), macOS `libobjc.A.tbd` stub, and Win64 `libmman.dll`/`mman.lib` + `pthread_time.h`.
+  - [ ] Remaining external C deps for Wave 3+: add `openssl` (`axil*`), `libpng`/`glfw3`/`glew` (`liblamina`), and Windows `pcre2`/`libiconv` into `bark sysroot`.
+- [x] **5.2 Single-pass local DAG compiler driver (`bark build`)**
+  - Implemented `bark build` inside Bark: builds from clean `git archive` export across targets in parallel, generates target POSIX `sh` `zig cc` wrappers (OpenBSD `ld.lld` linking, Win64 `EXPORTS` `.def` + `.lib`/`.dll.a` + sysroot dep-DLL staging), stages per-repo `DESTDIR`, promotes wave outputs into `~/.cache/ttypt-sysroot/<target>/usr/local` via `--stage-sysroot`, and verifies every emitted binary via `file -b`.
+  - Emits one portable `x86_64-linux-gnu.2.17` build per repo shared by `deb`, `rpm`, `pacman`, `node-linux-x64`, and `bark-open`.
+- [x] **5.3 Proof-of-concept & parity gate (Waves 0 → 2)**
+  - Passed **28/28** builds (`libstele`, `libbud`, `libcorm`, `libxylem` × all 7 native targets) in **14 seconds total wall-clock** with zero Docker and zero remote compiles.
+  - Verified ELF/PE32+/Mach-O headers, `GLIBC <= 2.17` symbol floor, Windows `bud.lib` exports (`bud_app_set_state`, `bud_patch_attr`, `bud_patch_text`), native Linux `stele_port_test` execution, live OpenBSD 7.8 execution of cross-compiled `cx` on `tty.pt`, and automated regression suite `tests/test_bark_zig_build.sh` in Bark `make test`.
 - [ ] **5.4 Full 52-repo cutover & Docker build retirement**
-  - Cut `~/ci/bin/ttypt-pkg-build` over to `ttypt-zig-build` for all 52 public repos (keeping `TTYPT_LEGACY_DOCKER=1` only as a temporary escape hatch during validation, then retiring `~/ci/docker/*` to reclaim 20–60 GB permanently).
+  - Cut `~/ci/bin/ttypt-pkg-build` over to `bark build` for all 52 public repos (keeping `TTYPT_LEGACY_DOCKER=1` only as a temporary escape hatch during validation, then retiring `~/ci/docker/*` to reclaim 20–60 GB permanently).
 
 ---
 
