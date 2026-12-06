@@ -1,5 +1,8 @@
 # Architectural Roadmap: Hyle Ecosystem & Cross-Framework Convergence
 
+> **Status:** `PARTIAL` (Phases 1–3 complete: `@tty-pt/hyle-source`, substrate cache, `@tty-pt/hyle-react@1.0.0`; Phase 4 `~/duna` integration partial)
+> **Updated:** `2026-12-06` · **Scope:** `external/libhyle*`, `external/lib{corm,joint,islet,lemma,sepal,stele}`, `~/duna` · **Owner of:** Cross-framework Hyle ecosystem convergence roadmap (`site` Pure-C + `~/duna` React 19)
+
 > Strategic roadmap detailing the expansion of Hyle into Next.js/React (`~/duna`), the architecture of `@tty-pt/hyle-react`, server-side `@tty-pt/hyle-source` integration via Node-API/WASM, and ecosystem-wide boundary standardization across the `@tty-pt/*` libraries.
 
 ---

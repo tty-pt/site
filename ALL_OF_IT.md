@@ -1,7 +1,7 @@
 # ALL OF IT — NeverDark Seven Architectural Consolidation & Realism Roadmap
 
-> **Status**: Active Master Plan — **Phase 1 (`2b74a32`), Phase 2 (`dd857ed`), Phase 3 (`fd26ea6`), Phase 4 (`544847e`), & Phase 5 COMPLETE**; **Next: Phase 6** (Baseline commits: site `83e118c`, `external/nd-plant` `2d78286`)  
-> **Scope**: `mods/nd/seven/`, `mods/nd/ux/`, `external/nd-plant/`, `htdocs/nd/art/plant/`  
+> **Status:** `COMPLETED` — **Phases 1–6 all landed** (`2b74a32`, `dd857ed`, `fd26ea6`, `544847e`, `e5bfc9d`, `tests/e2e/nd-seven-regression.mjs`; baseline commits: site `83e118c`, `external/nd-plant` `2d78286`)  
+> **Updated:** `2026-12-06` · **Scope:** `mods/nd/seven/`, `mods/nd/ux/`, `external/nd-plant/`, `htdocs/nd/art/plant/` · **Owner of:** Historical Seven architectural consolidation & realism execution record (retained intact pending user manual validation)  
 > **Governing Discipline**: Torvalds Doctrine + `AGENTS.md` Rule 9 (Data Layout First, Single Source of Truth, Surgical Scope, Abstraction-First TDD, Proof Over Confidence).  
 > **Cleanup / Deletion Rule**: **DELETE `ALL_OF_IT.md` once all phases (Phases 1–6) are complete AND after the user has completed manual testing and validation.** Do not delete before user sign-off; do not leave it in the repository afterward.
 

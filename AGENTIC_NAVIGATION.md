@@ -1,6 +1,6 @@
 # Agentic Navigation & Documentation Architecture Roadmap
 
-> **Status:** `ACTIVE` (Passes 1–2 complete `2026-12-06`; Passes 3–4 queued)
+> **Status:** `ACTIVE` (Passes 1–3 complete `2026-12-06`; Pass 4 queued)
 > **Updated:** `2026-12-06` · **Scope:** `AGENTS.md`, `docs/**`, `mods/*/README.md`, `.agents/skills/**`, `scripts/check-docs.sh`, `.pi/extensions/pi-mm/` · **Owner of:** Canonical documentation layout, zero-information-loss rules, and multi-pass optimization roadmap
 
 ---
@@ -110,10 +110,10 @@ Status vocabulary:
 ---
 
 ### Pass 3 — Single-Owner Tracker De-Duplication (Public Root & Optional `.business/`)
-**Status:** Planned
-- [ ] Audit public root monoliths (`ALL_OF_IT.md`, `TERRAIN.md`, `RELEASES.md`, `ROADMAP.md`): link them cleanly from domain hubs and tag clearly what each owns without deleting historical content.
-- [ ] In optional `.business/` (kept strictly inside `.business/`): enforce strict single-owner roles across operational trackers, live state, finance ledgers, and strategy docs — replacing duplicated checklists with pointers and moving landed historical plans into `.business/docs/archive/` verbatim.
-- [ ] Audit stray skill locations (e.g., `skills/system/run-workflow/SKILL.md` vs `.agents/skills/`).
+**Status:** **COMPLETE (`2026-12-06`)**
+- [x] Audited and stamped uniform `Status` / `Updated` / `Scope` / `Owner of` headers on public root monoliths (`ALL_OF_IT.md` corrected from `Next: Phase 6` → `COMPLETED` verified against `tests/e2e/nd-seven-regression.mjs` and linked from `docs/neverdark/README.md`, `TERRAIN.md`, `RELEASES.md`, `ROADMAP.md`) with **zero prose deleted**.
+- [x] In optional `.business/` (kept strictly inside `.business/`): codified a Single-Owner Authority Matrix across operational trackers, live state, finance ledgers, legal dossiers, and strategy docs; stamped uniform `Status` / `Owner of` headers; and moved landed historical plans verbatim into `.business/docs/archive/` with zero information loss.
+- [x] Relocated stray non-project root skill (`skills/system/run-workflow/SKILL.md`) verbatim into `docs/archive/skills/run-workflow/SKILL.md` so active project skills live strictly under `.agents/skills/`, and enforced both root-monolith headers and absence of stray root `skills/` in `scripts/check-docs.sh`.
 
 ---
 

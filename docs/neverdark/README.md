@@ -62,5 +62,6 @@ Preserved verbatim under [`docs/archive/`](../archive/README.md) with zero infor
 | [`archive/neverdark/CREATURE_NEXTGEN_PLAN.md`](../archive/neverdark/CREATURE_NEXTGEN_PLAN.md) | `COMPLETED` | All 5 phases + V2 landed in `nd-mob` v1.1.0 & `nd-mob-gl` v0.1.0 ([`CREATURES.md`](CREATURES.md)) |
 | [`archive/neverdark/REALISM_MOB.md`](../archive/neverdark/REALISM_MOB.md) | `COMPLETED` | Pillars A–E landed in `nd-mob` v1.1.0 & `nd-mob-gl` v0.1.0 ([`CREATURES.md`](CREATURES.md)) |
 | [`archive/neverdark/NEXT_GEN_ND_ARCHITECTURE.md`](../archive/neverdark/NEXT_GEN_ND_ARCHITECTURE.md) | `COMPLETED` | Single-socket WS, BCP meta, `nd_scene`, SSR hydration shipped ([`ND-VIEWPORTS.md`](ND-VIEWPORTS.md)) |
+| [`ALL_OF_IT.md`](../../ALL_OF_IT.md) | `COMPLETED` | Seven consolidation & realism Phases 1–6 landed (retained at root pending user manual validation) |
 | [`archive/handoffs/handoff-water-realism.md`](../archive/handoffs/handoff-water-realism.md) | `SUPERSEDED` | Superseded by [`WATER_REQUIREMENTS.md`](WATER_REQUIREMENTS.md) |
 | [`archive/ST.md`](../archive/ST.md) & [`archive/NO_WIZ.md`](../archive/NO_WIZ.md) | `ARCHIVED` | Historical Spacetime & region-ownership design journals (cited in `external/nd-*`) |

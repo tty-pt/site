@@ -50,3 +50,4 @@ This directory houses completed historical design journals, point-in-time forens
 ### Extension Rebuild & Tooling History
 - **`pi-quest/`**: `HIGH_LEVEL.md`, `REBUILD_PLAN.md`, `THIS.md`, `FIX_ORDER.md`, and `issues/` (60 issue specs from early September).
 - **`pi-mm/`**: `mm-plan/` (12-phase planning files from September) and `RUNNING.md`.
+- **`skills/run-workflow/SKILL.md`**: Relocated non-project harness workflow skill formerly at root `skills/system/run-workflow/SKILL.md` (active project skills live strictly under `.agents/skills/`).

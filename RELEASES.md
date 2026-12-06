@@ -1,5 +1,8 @@
 # Releases
 
+> **Status:** `ACTIVE` (live chronological release wave log & ecosystem version matrix; playbook in [`docs/release/RELEASE_EXECUTION_STRATEGY.md`](docs/release/RELEASE_EXECUTION_STRATEGY.md), pipeline roadmap in [`docs/release/RELEASE_PIPELINE_ROADMAP.md`](docs/release/RELEASE_PIPELINE_ROADMAP.md))
+> **Updated:** `2026-12-06` · **Scope:** `external/*`, `scripts/release-dag.tsv`, root `site` · **Owner of:** Canonical chronological release ledger & package version matrix
+
 A running record of release waves: what went out, how, what broke, and what is left.
 Times are UTC.
 

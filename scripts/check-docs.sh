@@ -94,6 +94,16 @@ for entry in sorted(os.listdir("docs")):
         if not os.path.isfile(hub):
             errors.append(f"MISSING DOMAIN HUB: {hub}")
 
+# 4b. Root monoliths carry Status headers; project skills live only under .agents/skills/
+for root_doc in ("ALL_OF_IT.md", "TERRAIN.md", "RELEASES.md", "ROADMAP.md", "AGENTIC_NAVIGATION.md"):
+    if os.path.isfile(root_doc):
+        with open(root_doc, "r", encoding="utf-8", errors="replace") as f:
+            head = "".join(f.readlines()[:15])
+        if not re.search(r"(\*\*Status\*\*:|\*\*Status:\*\*|^Status:)", head, re.I | re.M):
+            errors.append(f"MISSING STATUS HEADER (lines 1-15): {root_doc}")
+if os.path.isdir("skills"):
+    errors.append("STRAY SKILLS DIR: root skills/ shadows .agents/skills/ (move active skills to .agents/skills/ or archive under docs/archive/skills/)")
+
 # 5. Known stale-regression checks in core entry docs
 stale_patterns = [
     ("make matrix-tests", "nonexistent Makefile target (use make unit-c-tests)"),
