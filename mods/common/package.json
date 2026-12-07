@@ -1,0 +1,16 @@
+{
+  "name": "mod-common",
+  "version": "0.1.0",
+  "private": true,
+  "bark": {
+    "kind": "mod",
+    "deps": [
+      "axil",
+      "libcorm",
+      "libbud",
+      "liblemma",
+      "libhyle-bud",
+      "libhyle-source"
+    ]
+  }
+}

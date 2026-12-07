@@ -1,0 +1,20 @@
+{
+  "name": "mod-nd",
+  "version": "0.1.0",
+  "private": true,
+  "bark": {
+    "kind": "mod",
+    "deps": [
+      "axil",
+      "libcorm",
+      "libbud",
+      "libxylem",
+      "libhyle-bud",
+      "libstele",
+      "axil-nd",
+      "libareole",
+      "libchaff",
+      "liblamina"
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "mod-grp",
+  "version": "0.1.0",
+  "private": true,
+  "bark": {
+    "kind": "mod",
+    "deps": [
+      "axil",
+      "libcorm",
+      "libbud",
+      "libpitch",
+      "libhyle",
+      "libhyle-bud",
+      "axil-hyle"
+    ]
+  }
+}

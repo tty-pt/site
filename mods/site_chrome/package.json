@@ -1,0 +1,10 @@
+{
+  "name": "mod-site_chrome",
+  "version": "0.1.0",
+  "private": true,
+  "bark": {
+    "kind": "mod",
+    "deps": [],
+    "formats": []
+  }
+}

@@ -7,7 +7,8 @@ add-prefix-glob ?= ${REPO_ROOT}/external/*
 include $(MPATH)/portable.mk
 
 MOD_NAME != basename "$$(pwd)"
-TARGET_AUTO != case "$$(pwd)" in */modules/*) printf 'be/nd_%s.%s\n' "$$(basename "$$(pwd)")" "${SO}";; *) printf '%s.%s\n' "$$(basename "$$(pwd)")" "${SO}";; esac
+MOD_OUT_DIR ?=
+TARGET_AUTO != case "$$(pwd)" in */modules/*) printf '%sbe/nd_%s.%s\n' "$(MOD_OUT_DIR)" "$$(basename "$$(pwd)")" "${SO}";; *) printf '%s%s.%s\n' "$(MOD_OUT_DIR)" "$$(basename "$$(pwd)")" "${SO}";; esac
 SRC_AUTO != case "$$(pwd)" in */modules/*) printf 'be/nd_%s.c\n' "$$(basename "$$(pwd)")";; *) printf '%s.c\n' "$$(basename "$$(pwd)")";; esac
 PICFLAGS-Unix = -fPIC
 PICFLAGS = ${PICFLAGS-${SYS}}
@@ -20,7 +21,7 @@ TARGET ?= ${TARGET-WASM_ONLY-${WASM_ONLY}}
 SRC ?= $(SRC_AUTO)
 MAKEFILE_DEPS = Makefile $(REPO_ROOT)/build.mk
 
-CC = clang
+CC ?= clang
 
 PROFILE ?= dev
 CFLAGS-PROFILE-release = -O2 -DNDEBUG $(PICFLAGS)
@@ -251,7 +252,7 @@ _TARGET_RULE-  = $(TARGET)
 _TARGET_RULE   = $(_TARGET_RULE-$(WASM_ONLY))
 
 $(_TARGET_RULE): $(CX_HEADERS) $(SRC_C) $(MAKEFILE_DEPS) $(_MOD_UI_DEPS)
-	@rm -f $@.d; for src in $(SRC_C); do \
+	@mkdir -p $(@D) && rm -f $@.d; for src in $(SRC_C); do \
 		$(CC) $(CFLAGS) -MM -MP -MT $@ "$$src" >> $@.d || exit 1; \
 	done
 	$(ECHO_V) "  CC      $@"
@@ -277,4 +278,11 @@ print-static-spec:
 	@printf 'SRC=%s\n' "$(SRC)"
 	@printf 'CFLAGS=%s\n' "$(EXTRA_CFLAGS)"
 
-.PHONY: all clean distclean wasm wasm-debug print-static-spec
+install: $(_TARGET_RULE)
+	@if [ -n "$(TARGET)" ] && [ -f "$(TARGET)" ]; then \
+		mkdir -p "$(DESTDIR)$(PREFIX)/lib/site/mods/$(MOD_NAME)" && \
+		cp -f "$(TARGET)" "$(DESTDIR)$(PREFIX)/lib/site/mods/$(MOD_NAME)/$$(basename "$(TARGET)")" && \
+		chmod 0644 "$(DESTDIR)$(PREFIX)/lib/site/mods/$(MOD_NAME)/$$(basename "$(TARGET)")"; \
+	fi
+
+.PHONY: all clean distclean wasm wasm-debug print-static-spec install

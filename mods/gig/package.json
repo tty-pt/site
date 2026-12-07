@@ -1,0 +1,18 @@
+{
+  "name": "mod-gig",
+  "version": "0.1.0",
+  "private": true,
+  "bark": {
+    "kind": "mod",
+    "deps": [
+      "axil",
+      "libcorm",
+      "libbud",
+      "libstele",
+      "libpitch",
+      "libhyle",
+      "libhyle-bud",
+      "axil-hyle"
+    ]
+  }
+}

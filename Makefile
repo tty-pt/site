@@ -41,11 +41,25 @@ check: boundary-check
 _MK_SHIM_INC != for d in "$(MPATH)/../../mk" "${PREFIX}/share/mk" "${HOME}/.local/share/mk" /usr/local/share/mk /usr/share/mk; do [ -f "$$d/ttypt/include.mk" ] && [ -f "$$d/../ttypt/mk/include.mk" ] && { printf '%s\n' "-I$$(CDPATH= cd -- "$$d" && pwd)"; break; }; done
 SUB_MAKE_INC = -I$(MPATH) $(_MK_SHIM_INC)
 
-.PHONY: $(MOD_DIRS) $(CLIENT_DIRS)
+MOD_EXTRA_MAKE_ARGS ?=
+.PHONY: $(MOD_DIRS) $(CLIENT_DIRS) install-mods
 mods: $(MOD_DIRS)
 $(MOD_DIRS):
 	$(ECHO_V) "  MOD     $@"
-	$(Q)$(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C $@ V="$(V)" WASI_CC="$(WASI_CC)" PROFILE="$(PROFILE)" $(SANITIZE_ARG)
+	$(Q)$(MAKE) $(SUB_MAKE_INC) $(SUB_MAKE_FLAGS) -C $@ V="$(V)" CC="$(CC)" cross="$(cross)" CROSS_ARCH="$(CROSS_ARCH)" add-prefix="$(add-prefix)" add-prefix-glob="$(add-prefix-glob)" WASI_CC="$(WASI_CC)" PROFILE="$(PROFILE)" $(SANITIZE_ARG) $(MOD_EXTRA_MAKE_ARGS)
+
+install-mods:
+	@for d in $(MOD_DIRS); do \
+		m=$$(basename "$$d"); \
+		if [ -f "$$d/$$m.$(SO)" ]; then \
+			mkdir -p "$(DESTDIR)$(PREFIX)/lib/site/mods/$$m" && \
+			cp -f "$$d/$$m.$(SO)" "$(DESTDIR)$(PREFIX)/lib/site/mods/$$m/$$m.$(SO)" && \
+			chmod 0644 "$(DESTDIR)$(PREFIX)/lib/site/mods/$$m/$$m.$(SO)"; \
+		fi; \
+	done
+	@mkdir -p "$(DESTDIR)$(PREFIX)/share/site"
+	@cp -f mods.load serve.allow "$(DESTDIR)$(PREFIX)/share/site/"
+	@chmod 0644 "$(DESTDIR)$(PREFIX)/share/site/mods.load" "$(DESTDIR)$(PREFIX)/share/site/serve.allow"
 
 clients: $(CLIENT_DIRS)
 $(CLIENT_DIRS):

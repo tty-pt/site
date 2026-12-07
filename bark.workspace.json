@@ -1,0 +1,20 @@
+{
+  "org": "tty-pt",
+  "packages": [
+    "external/lib*",
+    "external/axil",
+    "external/axil-auth",
+    "external/axil-tty",
+    "external/axil-hyle",
+    "external/axil-nd",
+    "external/nd-*",
+    ".pi/extensions/pi-mm",
+    "mods/*"
+  ],
+  "publish": {
+    "baseUrl": "https://tty.pt",
+    "repoName": "ttypt",
+    "siteDir": "dist/workspace-site",
+    "suite": "stable"
+  }
+}

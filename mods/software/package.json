@@ -1,0 +1,14 @@
+{
+  "name": "mod-software",
+  "version": "0.1.0",
+  "private": true,
+  "bark": {
+    "kind": "mod",
+    "deps": [
+      "axil",
+      "libcorm",
+      "libbud",
+      "libhyle-bud"
+    ]
+  }
+}

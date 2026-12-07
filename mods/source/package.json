@@ -1,0 +1,17 @@
+{
+  "name": "mod-source",
+  "version": "0.1.0",
+  "private": true,
+  "bark": {
+    "kind": "mod",
+    "deps": [
+      "axil",
+      "libcorm",
+      "libhyle",
+      "libhyle-source",
+      "axil-hyle",
+      "libhyle-bud",
+      "libstele"
+    ]
+  }
+}

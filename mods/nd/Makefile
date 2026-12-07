@@ -3,7 +3,7 @@ WASM_PATH ?= $(REPO_ROOT)/htdocs
 
 include nd-common.mk
 
-TARGET = nd.so
+TARGET ?= $(MOD_OUT_DIR)nd.so
 
 ND_UX_SRCS = $(ND_UX_C_REL:%=ux/%) $(ND_UX_CX_REL:%=ux/%)
 ND_SEVEN_SHADER_GEN = $(ND_SEVEN_SHADER_BASES:%=seven/%.gen.c)
