@@ -3,8 +3,9 @@ REPO_ROOT ?= $(_REPO_ROOT_DEFAULT)
 
 CC ?= cc
 AR ?= ar
-MPATH ?= $(REPO_ROOT)/external/libstele/mk
-include $(REPO_ROOT)/external/libstele/mk/portable.mk
+_MPATH_DEF != for d in "${PREFIX}/share/ttypt/mk" "${HOME}/.local/share/ttypt/mk" /usr/local/share/ttypt/mk /usr/share/ttypt/mk "$(REPO_ROOT)/external/libstele/mk"; do [ -f "$$d/portable.mk" ] && { printf '%s\n' "$$d"; break; }; done
+MPATH ?= $(_MPATH_DEF)
+include $(MPATH)/portable.mk
 
 CFLAGS := -O2 -g -Wall -Wextra -Wpedantic
 ALL_CFLAGS = $(CFLAGS) -DAXIL_WS_NATIVE -DAXIL_WS_TLS \

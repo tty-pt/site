@@ -21,9 +21,10 @@ WASM_LDFLAGS ?= -mexec-model=reactor -Wl,--gc-sections -Wl,--no-entry -Wl,--stri
 	-Wl,--export=stele_kernel_version -Wl,--export=stele_kernel_register_module \
 	-Wl,--export=wasm_fetch_callback
 
-MPATH ?= external/libstele/mk
+_MPATH_DEF != for d in "${PREFIX}/share/ttypt/mk" "${HOME}/.local/share/ttypt/mk" /usr/local/share/ttypt/mk /usr/share/ttypt/mk external/libstele/mk; do [ -f "$$d/portable.mk" ] && { printf '%s\n' "$$d"; break; }; done
+MPATH ?= $(_MPATH_DEF)
 NEED_WASI_CC := 1
-include external/libstele/mk/portable.mk
+include $(MPATH)/portable.mk
 
 REPO_DIR := $(pwd)
 REPO_CKSUM != printf '%s\n' "$(REPO_DIR)" | cksum | cut -d' ' -f1
@@ -37,7 +38,7 @@ all: stage-assets stele-lib corm-lib xylem-lib lemma-lib joint-lib islet-lib cha
 .PHONY: check
 check: boundary-check
 
-SUB_MAKE_INC = -I$(REPO_DIR)/external/libstele/mk
+SUB_MAKE_INC = -I$(MPATH)
 
 .PHONY: $(MOD_DIRS) $(CLIENT_DIRS)
 mods: $(MOD_DIRS)
@@ -67,7 +68,7 @@ SITE_WASM_INCLUDES = -Iexternal/libstele/include -Iexternal/libbud/include \
                      -Imods/song/include -Imods/gig/include -Imods/index/include
 
 CX ?= $(REPO_DIR)/external/libbud/bin/cx
-include external/libstele/mk/cx.mk
+include $(MPATH)/cx.mk
 
 WASM_AUDIT_FLAGS = \
 	--allow-exports=external/libbud/wasm-allowed-exports.lst \
@@ -109,9 +110,9 @@ SITE_WASM_SRCS = \
 SITE_WASM_OBJ_PATHS = $(SITE_WASM_SRCS:%.c=$(SITE_WASM_BUILD_DIR)/%.o)
 SITE_WASM_DEPS = $(SITE_WASM_OBJ_PATHS:=.d)
 
-_SITE_WASM_RULES != mkdir -p $(SITE_WASM_BUILD_DIR) && { \
+_SITE_WASM_RULES != mkdir -p $(SITE_WASM_BUILD_DIR) && _tmp="$(SITE_WASM_BUILD_DIR)/srcs.mk.tmp.$$$$" && { \
 	for f in $(SITE_WASM_SRCS); do o=$$(printf '%s' "$$f" | sed 's/\.c$$/.o/'); printf '%s/%s: %s\n' "$(SITE_WASM_BUILD_DIR)" "$$o" "$$f"; done; \
-} > $(SITE_WASM_BUILD_DIR)/srcs.mk.tmp && if cmp -s $(SITE_WASM_BUILD_DIR)/srcs.mk.tmp $(SITE_WASM_BUILD_DIR)/srcs.mk 2>/dev/null; then rm -f $(SITE_WASM_BUILD_DIR)/srcs.mk.tmp; else mv -f $(SITE_WASM_BUILD_DIR)/srcs.mk.tmp $(SITE_WASM_BUILD_DIR)/srcs.mk; fi && echo ok
+} > "$$_tmp" && if cmp -s "$$_tmp" $(SITE_WASM_BUILD_DIR)/srcs.mk 2>/dev/null; then rm -f "$$_tmp"; else mv -f "$$_tmp" $(SITE_WASM_BUILD_DIR)/srcs.mk; fi && echo ok
 -include $(SITE_WASM_BUILD_DIR)/srcs.mk /dev/null
 
 $(SITE_WASM_BUILD_DIR)/mods/common/ux/site_ui.o: mods/common/ux/site_layout.cx.c mods/common/ux/site_forms.cx.c mods/common/ux/site_media.cx.c
@@ -128,7 +129,7 @@ htdocs/site.wasm: $(SITE_WASM_OBJ_PATHS)
 	$(Q)mkdir -p htdocs
 	$(Q)$(WASI_CC) $(WASM_CFLAGS) $(WASM_LDFLAGS) -o $@ $(SITE_WASM_OBJ_PATHS)
 	$(Q)if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $@; fi
-	$(Q)sh external/libstele/mk/scripts/wasm-audit.sh $(WASM_AUDIT_FLAGS) $@ || { rm -f $@; exit 1; }
+	$(Q)sh $(MPATH)/scripts/wasm-audit.sh $(WASM_AUDIT_FLAGS) $@ || { rm -f $@; exit 1; }
 
 # Staged htdocs deploy assets. Exported from each library and module <pkg>/htdocs/.
 DEPLOY_ASSETS = styles.css hyle.css bud-cap.js hyle-cap.js axil-cap.js axil-tty-cap.js lamina-cap.js webgl-cap.js xylem-cap.js stele-client.js stele.wasm
@@ -518,7 +519,7 @@ test: boundary-check unit-c-tests unit-tests pages-test integration-tests test-e
 # depends on mods: check-no-tree-rpath inspects built artifacts, which must not
 # be mid-relink when the check runs under -j
 boundary-check: mods
-	sh scripts/check-asset-sync.sh && sh scripts/check-module-boundaries.sh && sh scripts/check-ux-purity.sh && sh scripts/check-no-site-specific-js.sh && sh scripts/check-wasm-imports.sh && sh external/libstele/mk/scripts/wasm-audit.sh $(WASM_AUDIT_FLAGS) htdocs/*.wasm && sh external/libstele/mk/scripts/wasm-audit.sh --check-substrate --stele-wasm=external/libstele/npm/dist/stele.wasm external/*/npm/dist/*.wasm && sh scripts/check-no-tree-rpath.sh && sh scripts/check-no-impl-guards.sh && sh scripts/check-nd-encapsulation.sh && sh scripts/check-nd-no-static-load.sh && sh scripts/check-seven-architecture.sh && sh scripts/check-pkgconfig-versions.sh && sh scripts/check-docs.sh
+	sh scripts/check-asset-sync.sh && sh scripts/check-module-boundaries.sh && sh scripts/check-ux-purity.sh && sh scripts/check-no-site-specific-js.sh && sh scripts/check-wasm-imports.sh && sh $(MPATH)/scripts/wasm-audit.sh $(WASM_AUDIT_FLAGS) htdocs/*.wasm && sh $(MPATH)/scripts/wasm-audit.sh --check-substrate --stele-wasm=external/libstele/npm/dist/stele.wasm external/*/npm/dist/*.wasm && sh scripts/check-no-tree-rpath.sh && sh scripts/check-no-impl-guards.sh && sh scripts/check-nd-encapsulation.sh && sh scripts/check-nd-no-static-load.sh && sh scripts/check-seven-architecture.sh && sh scripts/check-pkgconfig-versions.sh && sh scripts/check-docs.sh
 
 check-makefiles:
 	sh scripts/check-makefiles.sh

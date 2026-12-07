@@ -66,13 +66,15 @@ $(TARGET): $(ALL_OBJS) $(BUD_LAMINA_LIB)
 	$(CC) $(CFLAGS) -o $@ $(ALL_OBJS) $(BUD_LAMINA_LIB) $(LDFLAGS) $(LDLIBS)
 
 .SUFFIXES:
-include $(REPO_ROOT)/external/libstele/mk/cx.mk
+_MPATH_DEF != for d in "${PREFIX}/share/ttypt/mk" "${BARK_PREFIX}/share/ttypt/mk" "${HOME}/.local/share/ttypt/mk" /usr/local/share/ttypt/mk /usr/share/ttypt/mk "$(REPO_ROOT)/external/libstele/mk"; do [ -f "$$d/cx.mk" ] && { printf '%s\n' "$$d"; break; }; done
+MPATH ?= $(_MPATH_DEF)
+include $(MPATH)/cx.mk
 
-_GEN_DEPS != mkdir -p $(BUILD_DIR) && { \
+_GEN_DEPS != mkdir -p $(BUILD_DIR) && _tmp="$(BUILD_DIR)/srcs.mk.tmp.$$$$" && { \
 	for f in $(ND_UX_SRCS); do o=$$(printf '%s' "$$f" | sed "s|^$(ND_UX_DIR)/|$(BUILD_DIR)/ux/|" | sed 's/\.c$$/.o/'); printf '%s: %s\n' "$$o" "$$f"; done; \
 	for f in $(ND_SEVEN_SRCS); do o=$$(printf '%s' "$$f" | sed "s|^$(ND_SEVEN_DIR)/|$(BUILD_DIR)/seven/|" | sed 's/\.c$$/.o/'); printf '%s: %s\n' "$$o" "$$f"; done; \
 	for f in $(EXTRA_SRCS); do o=$$(printf '%s' "$$f" | sed "s|^$(REPO_ROOT)/|$(BUILD_DIR)/extra/|" | sed 's/\.c$$/.o/'); printf '%s: %s\n' "$$o" "$$f"; done; \
-} > $(BUILD_DIR)/srcs.mk.tmp && if cmp -s $(BUILD_DIR)/srcs.mk.tmp $(BUILD_DIR)/srcs.mk 2>/dev/null; then rm -f $(BUILD_DIR)/srcs.mk.tmp; else mv -f $(BUILD_DIR)/srcs.mk.tmp $(BUILD_DIR)/srcs.mk; fi && echo ok
+} > "$$_tmp" && if cmp -s "$$_tmp" $(BUILD_DIR)/srcs.mk 2>/dev/null; then rm -f "$$_tmp"; else mv -f "$$_tmp" $(BUILD_DIR)/srcs.mk; fi && echo ok
 -include $(BUILD_DIR)/srcs.mk /dev/null
 
 $(BUILD_DIR)/main.o: main.c
