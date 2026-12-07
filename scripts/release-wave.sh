@@ -661,8 +661,8 @@ run_open_publish() {
 		bark publish --open "$@"
 	elif [ -x "$HOME/.local/bin/bark" ]; then
 		"$HOME/.local/bin/bark" publish --open "$@"
-	elif [ -x "$ROOT/.business/bark/bin/bark-publish" ]; then
-		sh "$ROOT/.business/bark/bin/bark-publish" --open "$@"
+	elif [ -x "$ROOT/.business/bark/build/bark-rea" ]; then
+		"$ROOT/.business/bark/build/bark-rea" publish --open "$@"
 	elif [ -x "${BARK_CI_DIR:-$HOME/ci}/bin/ttypt-release" ]; then
 		sh "${BARK_CI_DIR:-$HOME/ci}/bin/ttypt-release" --bark-open-auto "$@"
 	else
