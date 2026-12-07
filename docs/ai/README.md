@@ -12,6 +12,7 @@
 | [`LOCAL_LLM.md`](LOCAL_LLM.md) | Local LLM inference (`axil-auren` on `:4242`), `/v1/systemone`, streaming chat & Pi agent setup |
 | [`SEMANTIC_SEARCH.md`](SEMANTIC_SEARCH.md) | Custom semantic & hybrid search with `axil-auren`, `libsepal`, `liblemma` & `libcorm` |
 | [`MULTI_AXIS_MEMORY_FUSION.md`](MULTI_AXIS_MEMORY_FUSION.md) | Multi-axis memory fusion uniting dense vectors (`libsepal`), symbolic epistemology (`pi-mm`) & Corm axes (`libjoint`, `libislet`, `liblemma`) |
+| [`MM_PERFORMANCE_AND_SESSION_AWARENESS_ROADMAP.md`](MM_PERFORMANCE_AND_SESSION_AWARENESS_ROADMAP.md) | Phased, test-gated roadmap for sub-50ms `libmm`/`pi-mm` recall (`cormd` `QUERY_JSON`/`MGET_JSON`, $O(N)$ call graph, append-only sessions) and always-up-to-date `<session_radar>` concurrent/prior session awareness |
 
 ---
 

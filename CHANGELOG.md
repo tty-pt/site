@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Memory Performance & Live Multi-Session Awareness Wave (`M0`–`M9`, `docs/ai/MM_PERFORMANCE_AND_SESSION_AWARENESS_ROADMAP.md`, `external/libcorm`, `external/liblemma`, `.pi/extensions/pi-mm`, `2026-12-07`)**:
+  - Completed all 10 milestones (`M0`–`M9`) of `docs/ai/MM_PERFORMANCE_AND_SESSION_AWARENESS_ROADMAP.md`: added `cormd` `QUERY_JSON` / `MGET_JSON` with lossless HTOK v4 unpacking in `external/libcorm`, fixed base-vocabulary token loading (`LEMMA_TOK_MAX_VOCAB`) in `external/liblemma`, and upgraded `.pi/extensions/pi-mm` with persistent `cormd` socket pooling (`137.3 ms / 86 IPC` → `24.8 ms / 4 IPC`), append-only `events.jsonl` + atomic `meta.json` + `.worktrees` root resolution, parallel hybrid/multi-scope recall, native `@tty-pt/mm` binary `.mm/code.idx` fast-load, and prompt-cache-safe turn-level `<session_radar>` with live `⚠️ OVERLAP` peer mutation detection and monotonic `focusVersion`-guarded local `axil-auren` focus polish.
+
 ## [1.3.0] - 2026-12-05
 
 - **Pure-C Self-Hosted Git Forge & Dec 4–5 Core Library Waves (`mods/forge`, `mods/auth`, `mods/core`, `mods/software`, `scripts/release-wave.sh`, `2026-12-04`–`2026-12-05`)**:
