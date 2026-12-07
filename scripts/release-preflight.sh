@@ -139,7 +139,11 @@ check_changelogs $cl_files
 
 echo "==> 4. pkg-config & npm/include parity"
 sh scripts/check-pkgconfig-versions.sh
-sh scripts/check-npm-include-drift.sh
+if [ "$NO_BUSINESS" -eq 1 ]; then
+	sh scripts/check-npm-include-drift.sh --no-business
+else
+	sh scripts/check-npm-include-drift.sh
+fi
 
 echo "==> 5. Asset sync & Makefile portability"
 sh scripts/check-asset-sync.sh

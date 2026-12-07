@@ -48,6 +48,7 @@ Copy, fill every field, and paste in your final response. Incomplete = not done.
 | External lib build | `make <L>-lib` | `<0 or non-zero>` | `<tail>` |
 | External lib tests | `tests/unit/run-<L>-*.sh` | `<0 or non-zero>` | `<tail>` |
 | JS check (if JS) | `sh scripts/check-no-site-specific-js.sh` | `<0 or non-zero>` | `<tail>` |
+| Package preflight (if Bark/npm/changelog) | `sh scripts/preflight.sh <path>` | `<0 or non-zero>` | `<tail>` |
 
 **All Tier 0 commands MUST pass (exit code 0). If any fails → STOP and fix.**
 

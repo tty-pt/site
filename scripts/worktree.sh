@@ -213,6 +213,10 @@ EOF
 		fi
 	fi
 
+	if [ -x "$WT_PATH/scripts/install-hooks.sh" ]; then
+		sh "$WT_PATH/scripts/install-hooks.sh" "$WT_PATH" >/dev/null 2>&1 || true
+	fi
+
 	echo "[worktree] Ready: $WT_PATH (tier=$tier_label, linked=$linked submodules, skipped=$skipped optional; pass --all to include optional siblings)."
 }
 

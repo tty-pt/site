@@ -1,30 +1,258 @@
 #!/bin/sh
-# Repository pre-commit hook template. It runs the test suite and blocks commits
-# if tests fail. To enable pages (end-to-end) smoke tests, set RUN_PAGES_TEST=1.
+# Unified Tier 0 pre-commit hook for root `site` and all initialized submodules.
+# Installed via `sh scripts/install-hooks.sh` (or `make setup-hooks`).
+# Bypass emergency: `git commit --no-verify` (or targeted ALLOW_UNDOCUMENTED_API=1 / ALLOW_STALE_WASM=1).
 
 set -eu
 
-echo "pre-commit: running quick test suite (make test)"
+SITE_ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+TOP=$(git rev-parse --show-toplevel)
 
-if command -v make >/dev/null 2>&1; then
-  echo "pre-commit: running 'make test' (fast module tests)"
-  if ! make test >/dev/null; then
-    echo "pre-commit: make test failed — aborting commit"
-    # show failing test output for debugging
-    make test || true
-    exit 1
-  fi
+run_root_hook() {
+    cd "$TOP"
+    echo "=== Pre-commit [site]: Tier 0 verification for staged changes ==="
+
+    STAGED_ALL=$(git diff --cached --name-only --diff-filter=ACMR || true)
+    STAGED_CH=$(git diff --cached --name-only --diff-filter=ACMR -- '*.c' '*.h' | sort -u || true)
+
+    FAIL=0
+
+    if [ -n "$STAGED_CH" ]; then
+        MODULES=""
+        EXTERNAL_LIBS=""
+
+        while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+                mods/*/ux/*.c|mods/*/ux/*.h|mods/*/*.c|mods/*/*.h)
+                    mod=$(printf '%s' "$f" | cut -d/ -f2)
+                    MODULES="$MODULES $mod"
+                    ;;
+                external/lib*/src/*.c|external/lib*/include/*.h)
+                    lib=$(printf '%s' "$f" | cut -d/ -f3)
+                    EXTERNAL_LIBS="$EXTERNAL_LIBS $lib"
+                    ;;
+            esac
+        done <<EOF
+$STAGED_CH
+EOF
+
+        MODULES=$(printf '%s\n' $MODULES | sort -u | tr '\n' ' ')
+        EXTERNAL_LIBS=$(printf '%s\n' $EXTERNAL_LIBS | sort -u | tr '\n' ' ')
+
+        for mod in $MODULES; do
+            if [ -d "mods/$mod" ] && [ -f "mods/$mod/Makefile" ]; then
+                echo ">>> Tier 0: mods/$mod (native build)"
+                if ! make -C "mods/$mod" >/dev/null 2>&1; then
+                    echo "FAIL: make -C mods/$mod failed" >&2
+                    FAIL=1
+                fi
+                if [ -f "mods/$mod/test.sh" ]; then
+                    echo ">>> Tier 0: mods/$mod (test)"
+                    if ! (cd "mods/$mod" && ./test.sh) >/dev/null 2>&1; then
+                        echo "FAIL: mods/$mod/test.sh failed" >&2
+                        FAIL=1
+                    fi
+                fi
+            fi
+
+            if [ -d "mods/$mod/ux" ]; then
+                echo ">>> Tier 0: mods/$mod/ux (WASM + boundaries)"
+                if ! make site-wasm >/dev/null 2>&1; then
+                    echo "FAIL: make site-wasm failed" >&2
+                    FAIL=1
+                fi
+                if ! sh scripts/check-module-boundaries.sh >/dev/null 2>&1; then
+                    echo "FAIL: check-module-boundaries.sh failed" >&2
+                    FAIL=1
+                fi
+                if ! sh scripts/check-wasm-imports.sh >/dev/null 2>&1; then
+                    echo "FAIL: check-wasm-imports.sh failed" >&2
+                    FAIL=1
+                fi
+            fi
+        done
+
+        for lib in $EXTERNAL_LIBS; do
+            if [ -d "external/$lib" ] && [ -f "external/$lib/Makefile" ]; then
+                echo ">>> Tier 0: external/$lib"
+                if ! make "$lib-lib" >/dev/null 2>&1; then
+                    echo "FAIL: make $lib-lib failed" >&2
+                    FAIL=1
+                fi
+                for test in tests/unit/run-"$lib"-*.sh; do
+                    [ -f "$test" ] || continue
+                    echo ">>> Tier 0: $test"
+                    if ! sh "$test" >/dev/null 2>&1; then
+                        echo "FAIL: $test failed" >&2
+                        FAIL=1
+                    fi
+                done
+            fi
+        done
+
+        if [ -n "$MODULES$EXTERNAL_LIBS" ]; then
+            echo ">>> Tier 0: boundary checks"
+            if ! sh scripts/check-module-boundaries.sh >/dev/null 2>&1; then
+                echo "FAIL: check-module-boundaries.sh failed" >&2
+                FAIL=1
+            fi
+            if ! sh scripts/check-no-site-specific-js.sh >/dev/null 2>&1; then
+                echo "FAIL: check-no-site-specific-js.sh failed" >&2
+                FAIL=1
+            fi
+        fi
+    fi
+
+    # Public/private internal-name leak check whenever non-submodule files are staged
+    if [ -n "$STAGED_ALL" ] && [ -x "$SITE_ROOT/.business/scripts/check-no-internal-names.sh" ]; then
+        echo ">>> Tier 0: internal-name boundary check"
+        if ! sh "$SITE_ROOT/.business/scripts/check-no-internal-names.sh" --all >/dev/null 2>&1; then
+            echo "FAIL: .business/scripts/check-no-internal-names.sh --all failed" >&2
+            sh "$SITE_ROOT/.business/scripts/check-no-internal-names.sh" --all || true
+            FAIL=1
+        fi
+    fi
+
+    if [ "$FAIL" -ne 0 ]; then
+        echo "PRE-COMMIT FAILED: fix the errors above (or bypass with git commit --no-verify)" >&2
+        exit 1
+    fi
+    echo "=== Pre-commit [site]: ALL PASSED ==="
+}
+
+run_submodule_hook() {
+    cd "$TOP"
+    REL=$(printf '%s' "$TOP" | sed "s|^$SITE_ROOT/||")
+    STAGED=$(git diff --cached --name-only --diff-filter=ACMR || true)
+    if [ -z "$STAGED" ]; then
+        exit 0
+    fi
+
+    echo "=== Pre-commit [$REL]: fast invariant gates ==="
+    FAIL=0
+
+    touched_inc=0
+    touched_src_c=0
+    touched_wasm_dep=0
+    touched_wasm_bin=0
+    touched_api=0
+    touched_changelog=0
+
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        case "$f" in
+            include/*|npm/include/*|*.pc|npm/*.pc)
+                touched_inc=1
+                ;;
+        esac
+        case "$f" in
+            src/*.c|src/*/*.c|include/*.h|include/*/*.h)
+                touched_src_c=1
+                ;;
+        esac
+        case "$f" in
+            npm/wasm/*|include/*.h|include/*/*.h)
+                touched_wasm_dep=1
+                ;;
+            src/*.c|src/*/*.c)
+                if [ -d "$TOP/npm/wasm" ] && grep -Fq "$(basename "$f")" "$TOP"/npm/wasm/*.c 2>/dev/null; then
+                    touched_wasm_dep=1
+                fi
+                ;;
+        esac
+        case "$f" in
+            npm/dist/*.wasm)
+                touched_wasm_bin=1
+                ;;
+        esac
+        case "$f" in
+            include/*.h|include/*/*.h|npm/dist/*.d.ts|package.json)
+                touched_api=1
+                ;;
+        esac
+        case "$f" in
+            CHANGELOG.md)
+                touched_changelog=1
+                ;;
+        esac
+    done <<EOF
+$STAGED
+EOF
+
+    # Gate 1: npm/include & *.pc sync (both working tree parity and staged status)
+    if [ "$touched_inc" -eq 1 ] && [ -f "$TOP/npm/package.json" ]; then
+        echo ">>> Gate: npm/include & *.pc parity"
+        if ! sh "$SITE_ROOT/scripts/check-npm-include-drift.sh" --repo "$TOP"; then
+            FAIL=1
+        fi
+        unstaged_npm=$(git diff --name-only -- npm/include 'npm/*.pc' 2>/dev/null || true)
+        if [ -n "$unstaged_npm" ]; then
+            echo "FAIL: synced npm/include or npm/*.pc changes are not staged:" >&2
+            printf '%s\n' "$unstaged_npm" | sed 's/^/  /' >&2
+            echo "      Stage them with 'git add npm/include npm/*.pc'." >&2
+            FAIL=1
+        fi
+    fi
+
+    # Gate 2: npm/dist/*.wasm staleness when WASM sources/headers change
+    if [ "$touched_wasm_dep" -eq 1 ] && [ "$touched_wasm_bin" -eq 0 ] && [ "${ALLOW_STALE_WASM:-0}" != "1" ]; then
+        tracked_wasm=$(git ls-files 'npm/dist/*.wasm' 2>/dev/null || true)
+        if [ -n "$tracked_wasm" ]; then
+            echo "FAIL: WASM input sources/headers staged without rebuilding $tracked_wasm" >&2
+            echo "      Run 'npm --prefix npm run build:wasm' and stage the updated .wasm (or set ALLOW_STALE_WASM=1)." >&2
+            FAIL=1
+        fi
+    fi
+
+    # Gate 3: Stage-2 slice compile + pack verification (catches forbidden symbols & -Werror)
+    if [ "$touched_src_c" -eq 1 ] && [ -f "$TOP/Makefile" ] && grep -Eq '^[[:space:]]*BARK_STAGE2_SLICES[[:space:]]*[:?+]?=' "$TOP/Makefile"; then
+        echo ">>> Gate: Stage-2 slice check (make bark-check-slices)"
+        if ! make -C "$TOP" bark-check-slices; then
+            echo "FAIL: Stage-2 slice check failed in $REL" >&2
+            FAIL=1
+        fi
+    fi
+
+    # Gate 4: Public API change -> CHANGELOG.md updated + descending SemVer order
+    if [ "$touched_api" -eq 1 ] && [ -f "$TOP/CHANGELOG.md" ] && [ "${ALLOW_UNDOCUMENTED_API:-0}" != "1" ]; then
+        if [ "$touched_changelog" -eq 0 ]; then
+            echo "FAIL: Public API file staged (include/*.h / index.d.ts / package.json) without updating CHANGELOG.md" >&2
+            echo "      Update CHANGELOG.md (and README.md / API docs if needed), or set ALLOW_UNDOCUMENTED_API=1." >&2
+            FAIL=1
+        fi
+    fi
+    if [ "$touched_changelog" -eq 1 ] && [ -f "$SITE_ROOT/scripts/release-preflight.sh" ]; then
+        echo ">>> Gate: CHANGELOG.md SemVer ordering"
+        if ! sh "$SITE_ROOT/scripts/release-preflight.sh" --changelog-file "$TOP/CHANGELOG.md"; then
+            FAIL=1
+        fi
+    fi
+
+    # Gate 5: Public repo leak check (run whenever committing outside .business/)
+    case "$REL" in
+        .business|.business/*|*/.business/*) ;;
+        *)
+            if [ -x "$SITE_ROOT/.business/scripts/check-no-internal-names.sh" ]; then
+                echo ">>> Gate: internal-name boundary check"
+                if ! sh "$SITE_ROOT/.business/scripts/check-no-internal-names.sh" --all >/dev/null 2>&1; then
+                    echo "FAIL: internal-name boundary check failed" >&2
+                    sh "$SITE_ROOT/.business/scripts/check-no-internal-names.sh" --all || true
+                    FAIL=1
+                fi
+            fi
+            ;;
+    esac
+
+    if [ "$FAIL" -ne 0 ]; then
+        echo "PRE-COMMIT FAILED [$REL]: fix the errors above (or bypass with git commit --no-verify)" >&2
+        exit 1
+    fi
+    echo "=== Pre-commit [$REL]: ALL PASSED ==="
+}
+
+if [ "$TOP" = "$SITE_ROOT" ] || { [ -f "$TOP/.githooks/pre-commit" ] && [ -d "$TOP/mods" ]; }; then
+    run_root_hook
 else
-  echo "pre-commit: make not found; skipping tests"
+    run_submodule_hook
 fi
-
-if [ "${RUN_PAGES_TEST:-0}" = "1" ]; then
-  echo "pre-commit: running pages smoke tests (this may start services)"
-  if ! make pages-test; then
-    echo "pre-commit: pages smoke tests failed — aborting commit"
-    exit 1
-  fi
-fi
-
-echo "pre-commit: tests passed"
-exit 0

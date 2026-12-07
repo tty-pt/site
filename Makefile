@@ -694,4 +694,10 @@ plant-art:
 		cp -f -R external/nd-plant/art/plant/. htdocs/nd/art/plant/
 	$(Q)rm -f $(PLANT_ICON_BAKER)
 
-.PHONY: all business mods clients site-wasm _site_wasm_skip nd-native lamina-lib run dev clean distclean format lint test unit-c-tests unit-tests standalone-unit-tests pages-test integration-tests e2e-tests hyle-tests test-data-dirs build-capture test-capture test-single-capture debug-logs debug-clean deploy deploy-plan deploy-wasm $(LIB_STD_TARGETS) $(LIB_AXIL_TARGETS) hyle-source hyle-bud axil-hyle qsys-lib noise-lib chunk-lib transp-lib pi-mm-zip nd-libs install install-libs install-jail print-prefix boundary-check check-makefiles doctor compile_commands.json new-mod test-mod test-fast test-integration test-wasm test-graphics test-nd-harvest test-seven-regression test-e2e restart npm-build-all npm-test-all stage-assets assets-sync seed-universe test-universe run-universe run-sector32 plant-art
+setup-hooks:
+	@sh scripts/install-hooks.sh "$(CURDIR)"
+
+preflight:
+	@sh scripts/preflight.sh $(PREFLIGHT_ARGS) "$(or $(REPO),.)"
+
+.PHONY: all business mods clients site-wasm _site_wasm_skip nd-native lamina-lib run dev clean distclean format lint test unit-c-tests unit-tests standalone-unit-tests pages-test integration-tests e2e-tests hyle-tests test-data-dirs build-capture test-capture test-single-capture debug-logs debug-clean deploy deploy-plan deploy-wasm $(LIB_STD_TARGETS) $(LIB_AXIL_TARGETS) hyle-source hyle-bud axil-hyle qsys-lib noise-lib chunk-lib transp-lib pi-mm-zip nd-libs install install-libs install-jail print-prefix boundary-check check-makefiles doctor compile_commands.json new-mod test-mod test-fast test-integration test-wasm test-graphics test-nd-harvest test-seven-regression test-e2e restart npm-build-all npm-test-all stage-assets assets-sync seed-universe test-universe run-universe run-sector32 plant-art setup-hooks preflight
