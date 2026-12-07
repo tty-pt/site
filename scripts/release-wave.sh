@@ -480,14 +480,14 @@ for pc in pc_paths:
         with open(pc, "w", encoding="utf-8") as f:
             f.write(new_text)
 
-# 2. Update npm/package.json (and non-private root package.json)
+# 2. Update npm/package.json (and root package.json when non-private or bark-managed)
 pkg_candidates = [os.path.join(repo_dir, "npm", "package.json")]
 root_pkg = os.path.join(repo_dir, "package.json")
 if os.path.isfile(root_pkg):
     try:
         with open(root_pkg, encoding="utf-8") as f:
             data = json.load(f)
-        if not data.get("private", False):
+        if not data.get("private", False) or isinstance(data.get("bark"), dict):
             pkg_candidates.append(root_pkg)
     except Exception:
         pass
