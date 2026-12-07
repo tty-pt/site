@@ -1,9 +1,10 @@
 REPO_ROOT != cd ../.. && pwd
 V ?= 0
-MPATH ?= $(REPO_ROOT)/external/libstele/mk
+_MPATH_DEF != for d in "${PREFIX}/share/ttypt/mk" "${HOME}/.local/share/ttypt/mk" /usr/local/share/ttypt/mk /usr/share/ttypt/mk "$(REPO_ROOT)/external/libstele/mk"; do [ -f "$$d/portable.mk" ] && { printf '%s\n' "$$d"; break; }; done
+MPATH ?= $(_MPATH_DEF)
 NEED_WASI_CC := 1
 add-prefix-glob ?= ${REPO_ROOT}/external/*
--include $(REPO_ROOT)/external/libstele/mk/portable.mk /dev/null
+include $(MPATH)/portable.mk
 
 MOD_NAME != basename "$$(pwd)"
 TARGET_AUTO != case "$$(pwd)" in */modules/*) printf 'be/nd_%s.%s\n' "$$(basename "$$(pwd)")" "${SO}";; *) printf '%s.%s\n' "$$(basename "$$(pwd)")" "${SO}";; esac
@@ -51,8 +52,8 @@ ISO_WASM_AUDIT_FLAGS ?= \
 	--allow-exports=$(REPO_ROOT)/external/libbud/wasm-allowed-exports.lst \
 	--allow-exports=$(REPO_ROOT)/external/libxylem/wasm-allowed-exports.lst \
 	--forbid-imports='corm_|source_|axil_|hyle_source|XY_|xy_call'
--include $(REPO_ROOT)/external/libstele/mk/iso.mk /dev/null
--include $(REPO_ROOT)/external/libstele/mk/cx.mk /dev/null
+include $(MPATH)/iso.mk
+include $(MPATH)/cx.mk
 
 SRC_C = ${SRC:.cx=.cx.c}
 
@@ -235,7 +236,7 @@ $(_WASM_LINK_TGT-$(_WASM_HAS_BUILD)): $(_WASM_LINK_DEPS-$(WASM_HAVE_WASI))
 		done; \
 		$(WASI_CC) $(WASM_CFLAGS) $(WASM_OPT_CFLAGS) $(WASM_LDFLAGS) $($(WASM_PRIMARY_NAME)-ldflags) $(EXTRA_WASM_LDFLAGS) $$extra_allowed -o $@ $(WASM_MOD_OBJS) $(WASM_COMMON_OBJS) || exit 1; \
 		if [ "$(PROFILE)" != "debug" ] && command -v wasm-strip >/dev/null 2>&1; then wasm-strip $@; fi; \
-		sh $(REPO_ROOT)/external/libstele/mk/scripts/wasm-audit.sh $(ISO_WASM_AUDIT_FLAGS) $@ || { rm -f $@; exit 1; }; \
+		sh $(MPATH)/scripts/wasm-audit.sh $(ISO_WASM_AUDIT_FLAGS) $@ || { rm -f $@; exit 1; }; \
 	fi
 
 dirs:

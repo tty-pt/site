@@ -38,7 +38,8 @@ all: stage-assets stele-lib corm-lib xylem-lib lemma-lib joint-lib islet-lib cha
 .PHONY: check
 check: boundary-check
 
-SUB_MAKE_INC = -I$(MPATH)
+_MK_SHIM_INC != for d in "$(MPATH)/../../mk" "${PREFIX}/share/mk" "${HOME}/.local/share/mk" /usr/local/share/mk /usr/share/mk; do [ -f "$$d/ttypt/include.mk" ] && [ -f "$$d/../ttypt/mk/include.mk" ] && { printf '%s\n' "-I$$(CDPATH= cd -- "$$d" && pwd)"; break; }; done
+SUB_MAKE_INC = -I$(MPATH) $(_MK_SHIM_INC)
 
 .PHONY: $(MOD_DIRS) $(CLIENT_DIRS)
 mods: $(MOD_DIRS)
