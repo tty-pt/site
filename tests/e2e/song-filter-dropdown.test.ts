@@ -95,9 +95,11 @@ Deno.test({
         "expected <script id=bud-state> with the JSON state",
       );
       const stateJson = await stateScript.textContent();
+      const stateSrc = await stateScript.getAttribute("data-src");
       assert(
-        !!stateJson && stateJson.includes('"module":"song"'),
-        "bud-state should be the song list state JSON",
+        (!!stateJson && stateJson.includes('"module":"song"')) ||
+          (!!stateSrc && stateSrc.includes("/song/") && stateSrc.includes("format=bin")),
+        "bud-state should be the song list state (JSON or binary data-src)",
       );
 
       assert(

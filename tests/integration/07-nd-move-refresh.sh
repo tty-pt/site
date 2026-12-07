@@ -116,7 +116,7 @@ if not vb0:
     fails.append("login stream has no BCP VIEW_BUFFER frame")
 prev = vb0[-1] if vb0 else b""
 
-for key, word in (("k", b"north"), ("j", b"south")):
+for key, word in (("j", b"south"), ("k", b"north")):
     msgs = me.step(key + "\n", 1.2)
     dump_frames("move-" + key, msgs)
     txt = plain(msgs)

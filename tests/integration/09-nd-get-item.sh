@@ -69,19 +69,22 @@ recv(1.0) # drain login
 send("look\n")
 look_out = recv(0.6).decode('latin1', errors='replace')
 
-# If spawn room has no items/trees, walk north to harvest grounds
+# Search north for a pickable stone/rock/boulder entity (spawn room is water; stones spawn stochastically on land)
+pick_re = re.compile(r'\b(stone|rock|boulder|Steel Broadsword)\(#(\d+)\)', re.I)
+pick_match = pick_re.search(look_out)
 steps = 0
-while ("stone" not in look_out.lower() and "rock" not in look_out.lower() and "broadsword" not in look_out.lower()) and steps < 6:
+while not pick_match and steps < 40:
     send("k\n")
-    look_out += recv(0.6).decode('latin1', errors='replace')
+    look_out = recv(0.35).decode('latin1', errors='replace')
+    pick_match = pick_re.search(look_out)
     steps += 1
 
-# Verify room has stones, rocks or broadsword
-if "stone" not in look_out.lower() and "rock" not in look_out.lower() and "broadsword" not in look_out.lower():
-    fails.append("initial room missing expected items (stone or broadsword)")
+# Verify room has stones, rocks, boulders or broadsword
+if not pick_match:
+    fails.append("no room found with expected items (stone, rock, boulder, or broadsword)")
 
 # Test GET command: must NOT output "You go east"
-item_name = "rock" if "rock" in look_out.lower() else "stone" if "stone" in look_out.lower() else "broadsword"
+item_name = pick_match.group(1) if pick_match else "stone"
 send(f"get {item_name}\n")
 get_out = recv(0.6).decode('latin1', errors='replace')
 if "You go east" in get_out:
@@ -90,19 +93,27 @@ if "You go east" in get_out:
 # Check inventory now holds the item
 send("inventory\n")
 inv_out = recv(0.6).decode('latin1', errors='replace')
-if "stone" not in inv_out.lower() and "rock" not in inv_out.lower() and "broadsword" not in inv_out.lower():
-    # If stone wasn't got, try getting broadsword
-    send("get Steel Broadsword\n")
-    recv(0.4)
-    send("inventory\n")
-    inv_out = recv(0.6).decode('latin1', errors='replace')
-    if "broadsword" not in inv_out.lower() and "stone" not in inv_out.lower() and "rock" not in inv_out.lower():
+if not re.search(r'(?:stone|rock|boulder|broadsword)', inv_out, re.I):
+    # If not picked by name, try by ref
+    if pick_match:
+        send(f"get #{pick_match.group(2)}\n")
+        recv(0.4)
+        send("inventory\n")
+        inv_out = recv(0.6).decode('latin1', errors='replace')
+    if not re.search(r'(?:stone|rock|boulder|broadsword)', inv_out, re.I):
         fails.append("item was not added to inventory after get")
 
-# Test tree stick drops: looking at the tree must reveal sticks
+# Test tree stick drops: walk until a room with a tree is found, then look inside it for sticks
 send("look\n")
 cur_look = recv(0.6).decode('latin1', errors='replace')
-tree_match = re.search(r'([a-zA-Z0-9_ ]*(?:acacia|pine|fir|tree)[a-zA-Z0-9_ ]*)\(#(\d+)\)', cur_look, re.I)
+tree_re = re.compile(r'([a-zA-Z0-9_ ]*(?:acacia|pine|fir|tree|ceiba|salix|olea)[a-zA-Z0-9_ ]*)\(#(\d+)\)', re.I)
+tree_match = tree_re.search(cur_look)
+tsteps = 0
+while not tree_match and tsteps < 16:
+    send("k\n")
+    cur_look = recv(0.35).decode('latin1', errors='replace')
+    tree_match = tree_re.search(cur_look)
+    tsteps += 1
 if not tree_match:
     fails.append("no tree found in room to test stick drops")
 else:

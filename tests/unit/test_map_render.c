@@ -357,7 +357,7 @@ int main(void)
 			for (int x = 0; x < 7; x++) {
 				ms.tiles[y * 7 + x].flags = 0;
 			}
-		ms.pos[0] = 0; ms.pos[1] = 0; ms.pos[2] = 0; ms.pos[3] = 1; /* world 1 has real oceans at (0, 0) */
+		ms.pos[0] = 0; ms.pos[1] = 0; ms.pos[2] = 0; ms.pos[3] = 2; /* world 2 has real oceans at (0, 0) */
 		render(&ms, "lamina", 0);
 		memcpy(a, fb, sizeof(a));
 		render(&ms, "lamina", 0);
@@ -375,7 +375,7 @@ int main(void)
 			for (uint32_t px = 0; px < TILE; px++) {
 				int32_t wx = ox + ((int32_t)px * 160) / (int32_t)TILE;
 				ar_sample_t s;
-				int probed = ar_probe_view(cs, 1, 1, wx, wy, &s);
+				int probed = ar_probe_view(cs, 1, 2, wx, wy, &s);
 				assert(probed != 0);
 				uint8_t d = s.attr[3];
 				uint32_t pix = fb[(TY(ty) + py) * W + TX(tx) + px];

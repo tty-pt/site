@@ -46,18 +46,18 @@ pass "catalog scope verified (real libs + nd-* present; bud-hyle/mk/axil-resume-
 echo -n "3. GET /software/libcorm detail page... "
 corm_html=$(curl -s "$BASE/software/libcorm")
 echo "$corm_html" | grep -q "libcorm" || fail "detail page missing libcorm"
-echo "$corm_html" | grep -q "https://github.com/tty-pt/libcorm" || fail "missing GitHub link"
+echo "$corm_html" | grep -q "https://tty.pt/git/tty-pt/libcorm" || fail "missing forge repo link"
 echo "$corm_html" | grep -q "BSD-2-Clause" || fail "missing license badge"
 echo "$corm_html" | grep -q "<h1" || fail "missing markdown rendered h1"
 echo "$corm_html" | grep -q "<h2" || fail "missing markdown rendered h2"
 echo "$corm_html" | grep -q "<code" || fail "missing markdown rendered code"
-pass "libcorm detail page rendered with parsed markdown and github link"
+pass "libcorm detail page rendered with parsed markdown and repo link"
 
 # 4. Detail page GET /software/pi-mm (must NOT show unrelated C man pages)
 echo -n "4. GET /software/pi-mm detail page... "
 pimm_html=$(curl -s "$BASE/software/pi-mm")
 echo "$pimm_html" | grep -q "pi-mm" || fail "detail page missing pi-mm"
-echo "$pimm_html" | grep -q "https://github.com/tty-pt/pi-mm" || fail "missing GitHub link"
+echo "$pimm_html" | grep -q "https://tty.pt/git/tty-pt/pi-mm" || fail "missing forge repo link"
 echo "$pimm_html" | grep -q "/software/pi-mm/man/" && fail "pi-mm must not contain C man pages" || true
 pass "pi-mm detail page rendered accurately without unrelated C man pages"
 

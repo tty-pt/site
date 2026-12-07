@@ -292,6 +292,11 @@ static int nd_hud_resolve_entity_art(const nd_client_state_t *st, const nd_entit
 		[CREATURE_SPECIES_CAT]         = "cat",
 	};
 	int is_player = (e->flags & ND_EF_PLAYER) != 0 || (st && st->me && e->ref == st->me);
+	if (strncmp(e->art, "entity/", 7) == 0 &&
+	    !strstr(e->art, "/0.jpeg")) {
+		snprintf(out_url, cap, "/nd/art/%s", e->art);
+		return 1;
+	}
 	creature_dna_t cdna;
 	creature_state_t cst;
 	int matched_mob = creature_dna_resolve_entity(e->art, e->name, is_player, e->ref, &cdna, &cst);

@@ -35,6 +35,11 @@ Deno.test("nd e2e: full sequential all-controls interaction and visual verificat
     // -> gauge) is exercised in a real browser.
     const sentToServer: string[] = [];
     const sock: { cur: { send: (m: string | Buffer) => void } | null } = { cur: null };
+    // Playwright's routeWebSocket intercepts window WebSockets, not Web Worker sockets.
+    // Force SteleWasmClient's built-in in-process fallback so the test can proxy /nd.
+    await page.addInitScript(() => {
+      (globalThis as unknown as { Worker?: unknown }).Worker = undefined;
+    });
     await page.routeWebSocket(/\/nd(\?.*)?$/, (ws: any) => {
       const server = ws.connectToServer();
       sock.cur = ws;
@@ -435,8 +440,8 @@ Deno.test("nd e2e: full sequential all-controls interaction and visual verificat
     const gActionsTitles = await page.$$eval("#g-actions button", (els) =>
       els.map((e) => e.getAttribute("title")?.toLowerCase() || "")
     );
-    if (gActionsTitles.length !== 5) {
-      throw new Error(`Expected exactly 5 action buttons in #g-actions, got ${gActionsTitles.length}: ${JSON.stringify(gActionsTitles)}`);
+    if (gActionsTitles.length !== 6) {
+      throw new Error(`Expected exactly 6 action buttons in #g-actions, got ${gActionsTitles.length}: ${JSON.stringify(gActionsTitles)}`);
     }
     if (gActionsTitles.includes("get") || gActionsTitles.includes("drop") || gActionsTitles.includes("switch viewport")) {
       throw new Error(`Action dock (#g-actions) erroneously contains Get, Drop, or Switch Viewport: ${JSON.stringify(gActionsTitles)}`);
@@ -537,9 +542,10 @@ Deno.test("nd e2e: full sequential all-controls interaction and visual verificat
       throw new Error("Clicked item row did not gain 'ctb' active selection class");
     }
 
-    // Verify contextual actions unrolled (Look and Get for room item, no Drop)
-    const rowButtons = await firstItem.$$eval("div:not(.hidden) button[data-cmd]", (els) =>
-      els.map((b) => b.getAttribute("data-cmd") || "")
+    // Verify contextual actions unrolled in #contents-item-popper (Look and Get for room item, no Drop)
+    const rowButtons = await page.$$eval(
+      "#contents-item-popper:not(.hidden) button[data-cmd], nd-contents#contents nd-item.ctb div:not(.hidden) button[data-cmd]",
+      (els) => els.map((b) => b.getAttribute("data-cmd") || "")
     );
     if (!rowButtons.some((c) => c.startsWith("look #"))) {
       throw new Error(`Selected item missing Look action: found ${JSON.stringify(rowButtons)}`);
@@ -559,7 +565,9 @@ Deno.test("nd e2e: full sequential all-controls interaction and visual verificat
     await firstItem.click();
     await page.waitForTimeout(300);
 
-    const unselectedButtons = await firstItem.$$("div:not(.hidden) button[data-cmd]");
+    const unselectedButtons = await page.$$(
+      "#contents-item-popper:not(.hidden) button[data-cmd], nd-contents#contents nd-item.ctb div:not(.hidden) button[data-cmd]"
+    );
     if (unselectedButtons.length > 0) {
       throw new Error(`Expected 0 buttons after unselecting item, found ${unselectedButtons.length}`);
     }

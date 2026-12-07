@@ -43,7 +43,7 @@ static bud_node *idx_list_layout(const list_state_t *state)
 			<form method="get" action="" class="list-form">
 				{filter_wrap}
 				<div class="hyle-empty-state">
-					<p>{ui_t("No items found")}</p>
+					<p class="text-muted">{ui_t("No items found")}</p>
 					{clear_link}
 				</div>
 				{sort_hidden}

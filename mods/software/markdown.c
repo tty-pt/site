@@ -192,16 +192,25 @@ static int is_external_url(const char *url, size_t len)
 static int try_extract_repo_asset_rel(const char *repo_url, const char *url, size_t len,
                                       char *out, size_t out_cap)
 {
-	if (!repo_url || strncasecmp(repo_url, "https://github.com/", 19) != 0)
+	if (!repo_url)
 		return 0;
 
-	/* Extract "<org>/<repo>" from repo_url */
-	const char *slug = repo_url + 19;
+	/* Extract "<org>/<repo>" from repo_url (GitHub or sovereign forge https://tty.pt/git/) */
+	const char *slug = NULL;
+	if (strncasecmp(repo_url, "https://github.com/", 19) == 0)
+		slug = repo_url + 19;
+	else if (strncasecmp(repo_url, "https://tty.pt/git/", 19) == 0)
+		slug = repo_url + 19;
+	else
+		return 0;
+
 	const char *s1 = strchr(slug, '/');
 	if (!s1 || s1 == slug || !s1[1])
 		return 0;
 	const char *s2 = strchr(s1 + 1, '/');
 	size_t slug_len = s2 ? (size_t)(s2 - slug) : strlen(slug);
+	if (slug_len > 4 && strncasecmp(slug + slug_len - 4, ".git", 4) == 0)
+		slug_len -= 4;
 	if (slug_len == 0 || slug_len > 128)
 		return 0;
 

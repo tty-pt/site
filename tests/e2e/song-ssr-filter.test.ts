@@ -36,12 +36,12 @@ Deno.test("song list: filter by type and paginate across pages", async () => {
 
     await page.waitForSelector("tr.hyle-row-clickable", { timeout: 10000 });
 
-    // ---- Initial page: 10 rows, total > 0 ----
+    // ---- Initial page: 20 rows, total > 0 ----
     const rowsInit = page.locator("tr.hyle-row-clickable");
     const countInit = await rowsInit.count();
-    if (countInit !== 10) {
+    if (countInit !== 20) {
       throw new Error(
-        `Expected exactly 10 rows on initial page, got ${countInit}`,
+        `Expected exactly 20 rows on initial page, got ${countInit}`,
       );
     }
 

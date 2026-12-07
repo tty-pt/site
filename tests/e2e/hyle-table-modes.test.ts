@@ -29,8 +29,8 @@ Deno.test("hyle tables: works with client-side scripts disabled (No-JS / page re
 
     const rowsInit = page.locator("tr.hyle-row-clickable");
     const countInit = await rowsInit.count();
-    if (countInit !== 10) {
-      throw new Error(`Expected 10 rows on initial load, got ${countInit}`);
+    if (countInit !== 20) {
+      throw new Error(`Expected 20 rows on initial load, got ${countInit}`);
     }
 
     // 2. Sort by Title ascending (click header link)

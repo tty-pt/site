@@ -7,7 +7,7 @@
     "npm:@axe-core/playwright@*": "4.11.2_playwright-core@1.60.0",
     "npm:@huggingface/transformers@*": "4.3.2",
     "npm:@playwright/test@*": "1.60.0",
-    "npm:playwright@*": "1.60.0",
+    "npm:playwright@1.60.0": "1.60.0",
     "npm:typescript@*": "5.4.5",
     "npm:typescript@5.4.5": "5.4.5"
   },
@@ -585,10 +585,5 @@
     "https://esm.sh/to-regex-range@5.0.1?target=denonext": "5d6ed8b93f9fc4009378f84ade74e2681c2264b37e79f978c557037c612086ed",
     "https://esm.sh/ts-morph@21.0.1": "da7bb7e3a28d8589a6478d3377aa116c3ad598f4124eba06b1c67831764c4482",
     "https://esm.sh/ts-morph@21.0.1/denonext/ts-morph.mjs": "09bca9dd4ca3ddc9fc66a218e1b2621c7292dd491dde3f5e478c124234e6af7e"
-  },
-  "workspace": {
-    "dependencies": [
-      "npm:playwright@*"
-    ]
   }
 }

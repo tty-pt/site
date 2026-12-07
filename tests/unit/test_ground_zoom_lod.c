@@ -100,12 +100,20 @@ int main(void)
 		const float alt_zooms[3] = { 0.04f, 0.015f, 0.005f }; /* Atmosphere, Low Orbit, Space */
 		for (int a = 0; a < 3; a++) {
 			nd_seven_set_zoom(alt_zooms[a]);
-			int16_t probe_elev_0 = 0;
+			client_st.map_data.pos[0] = 0;
+			client_st.map_data.pos[1] = 0;
+			/* Settle async chunk populates after altitude jump before measuring step invariance */
+			for (int w = 0; w < 4; w++) {
+				nd_seven_render(1280, 720, &client_st);
+				nd_seven_drain_async();
+			}
+			int32_t probe_elev_0 = 0;
 
 			for (int step = 0; step < 8; step++) {
 				client_st.map_data.pos[0] = (int16_t)step;
 				client_st.map_data.pos[1] = (int16_t)(step / 2);
 				nd_seven_render(1280, 720, &client_st);
+				nd_seven_drain_async();
 
 				ar_stats_t st_stats;
 				ar_system_get_stats(cs, &st_stats);

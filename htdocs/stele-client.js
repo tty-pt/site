@@ -1948,6 +1948,7 @@ export class SteleWasmClient {
 		});
 
 		document.addEventListener('submit', async (evt) => {
+			if (evt.defaultPrevented) return;
 			const form = evt.target;
 			if (!form || form.tagName !== 'FORM') return;
 			const method = (form.getAttribute('method') || 'GET').toUpperCase();
@@ -2003,7 +2004,7 @@ export class SteleWasmClient {
 				const dataset = form.getAttribute('data-dataset') || form.getAttribute('data-table') || '';
 				const itemId = form.getAttribute('data-item') || '';
 
-				if (!isOptimistic && !comp?.instance?.exports?.wasm_action && !(this.worker && !this.isWorkerHost && comp)) return;
+				if (!isOptimistic) return;
 
 				evt.preventDefault();
 				const formData = new FormData(form);

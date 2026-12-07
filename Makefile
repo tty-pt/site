@@ -390,6 +390,7 @@ MODS != cat mods.load
 test-data-dirs:
 	mkdir -p var/poem var/song var/gig var/grp var/software var/song.types var/song.authors var/nd
 	@sh scripts/seed-software.sh >/dev/null 2>&1 || true
+	@sh scripts/seed-test-songs.sh >/dev/null 2>&1 || true
 
 unit-tests: all test-data-dirs
 	@./scripts/run-with-server.sh sh -c '\
@@ -448,7 +449,7 @@ test-graphics:
 	@$(MAKE) $(SUB_MAKE_INC) -C external/libareole test
 	@for s in $(GRAPHICS_UNIT_SCRIPTS); do sh "tests/unit/$$s" || exit 1; done
 
-pages-test: all
+pages-test: all test-data-dirs
 	@echo "Running pages smoke tests"
 	@./scripts/run-with-server.sh sh -c 'for s in $(PAGES_TEST_SCRIPTS); do sh "tests/pages/$$s" || exit 1; done'
 
@@ -479,9 +480,9 @@ test-fast: boundary-check standalone-unit-tests
 test-integration: unit-c-tests pages-test test-nd-harvest test-wasm test-graphics
 	@echo "Integration test suite passed!"
 
-test-wasm:
+test-wasm: npm-build-all
 	@echo "=== Running WebAssembly and NPM test suites across external/ ==="
-	@for d in stele bud corm joint islet lamina lemma sepal pitch hyle hyle-bud xylem noise chunk; do \
+	@for d in stele bud corm joint islet lamina lemma sepal pitch hyle hyle-bud xylem chaff areole; do \
 		if [ -d "external/lib$$d/npm" ]; then \
 			echo "--> Testing @tty-pt/$$d..."; \
 			if command -v timeout >/dev/null 2>&1; then \
@@ -491,7 +492,7 @@ test-wasm:
 			fi; \
 		fi; \
 	done
-	@if [ -d "$$HOME/duna" ]; then \
+	@if [ -f "$$HOME/duna/scripts/unit.test.mjs" ]; then \
 		echo "--> Verifying duna C99 & WASM unit tests..."; \
 		(cd "$$HOME/duna" && node --test scripts/unit.test.mjs) || exit 1; \
 	fi

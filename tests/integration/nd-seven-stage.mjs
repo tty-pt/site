@@ -4,10 +4,29 @@
 // atlas, carry the mini-map on top of it, scroll as the lamb walks across
 // tile borders (one move key per border, no gates) and give the terminal back
 // at the spawn.
+import { existsSync } from "node:fs";
 import { chromium } from "playwright";
 
 const port = process.argv[2];
-const browser = await chromium.launch({ args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"] });
+const sysChrome = !existsSync(chromium.executablePath())
+  ? ["/usr/bin/google-chrome", "/usr/bin/chromium-browser", "/usr/bin/chromium", "/snap/bin/chromium"].find((p) => existsSync(p))
+  : undefined;
+const baseArgs = ["--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"];
+const argSets = [
+  ["--use-gl=angle", "--use-angle=gl", ...baseArgs],
+  ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", ...baseArgs],
+];
+let browser = null;
+for (const args of argSets) {
+  const opts = sysChrome ? { executablePath: sysChrome, args } : { args };
+  const b = await chromium.launch(opts);
+  const p = await b.newPage();
+  const hasGl = await p.evaluate(() => !!document.createElement("canvas").getContext("webgl2")).catch(() => false);
+  await p.close();
+  if (hasGl) { browser = b; break; }
+  await b.close();
+}
+if (!browser) browser = await chromium.launch(sysChrome ? { executablePath: sysChrome, args: argSets[1] } : { args: argSets[1] });
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -76,7 +95,13 @@ try {
     }
     window.focus();
   });
-  await sleep(1200);
+  await page.waitForFunction(() => {
+    const stage = document.getElementById("game-stage");
+    const raw = stage ? stage.getAttribute("data-seven-tel") : null;
+    if (!raw) return false;
+    try { return JSON.parse(raw).curtain === 1; } catch (_) { return false; }
+  }, null, { timeout: 20000, polling: 50 }).catch(() => {});
+  await sleep(600);
 
   const first = await stats("#seven-stage-canvas", "first");
   console.log("stage:", JSON.stringify(first));

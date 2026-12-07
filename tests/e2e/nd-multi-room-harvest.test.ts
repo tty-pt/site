@@ -132,7 +132,7 @@ interface BcpItem {
 }
 
 function parseEntityPacket(bytes: Uint8Array): BcpItem | null {
-  if (bytes.length !== 128) return null;
+  if (bytes.length !== 144) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const ref = view.getUint32(0, true);
   const location = view.getUint32(4, true);

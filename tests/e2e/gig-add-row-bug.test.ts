@@ -99,14 +99,14 @@ Deno.test({
       text = await rows.innerText();
     }
     
-    // Click the song option row (auto-submits on selection)
-    const opt = page.locator(
-      'label.hyle-picker-option:has(input[name="song_id"])',
+    // Click the song A option row (auto-submits on selection)
+    const optA = page.locator(
+      `#sb-pick-post label.hyle-picker-option:has(input[name="song_id"][value="${SONG_A_ID}"])`,
     );
-    await opt.first().waitFor();
+    await optA.first().waitFor();
     await Promise.all([
       page.waitForNavigation(),
-      opt.first().click(),
+      optA.first().click(),
     ]);
     await waitForText(page, "body", SONG_A_TITLE);
 
@@ -123,10 +123,13 @@ Deno.test({
       text = await rows.innerText();
     }
     
-    await opt.first().waitFor();
+    const optB = page.locator(
+      `#sb-pick-post label.hyle-picker-option:has(input[name="song_id"][value="${SONG_B_ID}"])`,
+    );
+    await optB.first().waitFor();
     await Promise.all([
       page.waitForNavigation(),
-      opt.first().click(),
+      optB.first().click(),
     ]);
     await waitForText(page, "body", SONG_A_TITLE);
     await waitForText(page, "body", SONG_B_TEXT);

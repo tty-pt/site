@@ -2672,6 +2672,17 @@ form.list-form .hyle-table-wrap tbody tr.hyle-row-clickable:focus-within td {
 }
 
 @media (min-width: 601px) {
+  form.list-form .hyle-table-wrap tbody tr.hyle-row-clickable .hyle-row-action {
+    z-index: 1;
+  }
+
+  form.list-form .hyle-table-wrap tbody tr.hyle-row-clickable td > a:not(.hyle-row-action),
+  form.list-form .hyle-table-wrap tbody tr.hyle-row-clickable td > button:not(.hyle-row-action),
+  form.list-form .hyle-table-wrap tbody tr.hyle-row-clickable td > select:not(.hyle-row-action),
+  form.list-form .hyle-table-wrap tbody tr.hyle-row-clickable td > input:not(.hyle-row-action) {
+    z-index: 2;
+  }
+
   form.list-form .hyle-table-wrap tbody tr.hyle-row-clickable td:last-child {
     position: relative;
     padding-right: 36px;

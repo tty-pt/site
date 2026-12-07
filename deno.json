@@ -3,8 +3,8 @@
     "lib": ["dom", "dom.iterable", "deno.ns"]
   },
   "imports": {
-    "npm:playwright": "npm:playwright",
-    "playwright": "npm:playwright"
+    "npm:playwright": "./tests/e2e/helpers/playwright.ts",
+    "playwright": "./tests/e2e/helpers/playwright.ts"
   },
   "tasks": {
     "e2e": "deno test --allow-all tests/e2e/"

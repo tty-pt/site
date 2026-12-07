@@ -16,7 +16,7 @@ async function clickRowCellNavigates(
   module: string,
   useOverlay = false,
 ): Promise<boolean> {
-  await page.goto(`${BASE}/${module}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/${module}/`, { waitUntil: "load" });
   // Live locators only: element handles grabbed via page.$$ go stale
   // when bud's wasm hydration replaces the SSR tree mid-test
   // ("Cannot find context with specified id").
