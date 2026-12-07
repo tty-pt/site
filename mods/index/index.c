@@ -661,6 +661,105 @@ XY_IMPL(int, core_get, int, fd, char *, body)
 	return 0;
 }
 
+static bud_node *legal_section(const char *heading, const char *body_text)
+{
+	bud_node *sec = bud_element_lit("section");
+	bud_node *h2 = bud_element_lit("h2");
+	bud_append(h2, bud_text(heading));
+	bud_append(sec, h2);
+	bud_node *p = bud_element_lit("p");
+	bud_append(p, bud_text(body_text));
+	bud_append(sec, p);
+	return sec;
+}
+
+static int privacy_get(int fd, char *body)
+{
+	(void)body;
+	const char *lang = i18n_resolve_locale(fd);
+	site_ui_set_locale(lang);
+	const char *username = get_request_user(fd);
+
+	bud_node *art = bud_element_lit("article");
+	bud_set_attr_lit(art, "class", "legal-doc");
+	bud_append(art, legal_section(
+	        "Overview",
+	        "tty.pt and its companion personal software tools (including Phenology) are operated by "
+	        "Paulo Quirino (Portugal). We collect only the minimum data strictly necessary to operate "
+	        "the requested service and never sell, rent, or share personal data with third-party "
+	        "advertisers or data brokers."));
+	bud_append(art, legal_section(
+	        "Data Processed",
+	        "Web browsing on tty.pt requires no tracking cookies or third-party analytics. Account "
+	        "authentication stores only your chosen username and hashed credentials. When you "
+	        "explicitly authorize read-only Open Banking (PSD2) access in a local personal tool, "
+	        "account balances and transaction records are fetched directly to your own device, stored "
+	        "locally with restricted file permissions, and never transmitted to third parties."));
+	bud_append(art, legal_section(
+	        "Retention & GDPR Rights",
+	        "Data is kept only for as long as needed to provide the service or until you delete it. "
+	        "Under the EU General Data Protection Regulation (GDPR), you have the right to access, "
+	        "rectify, export, or erase your personal data, and to revoke any PSD2 bank consent at any "
+	        "time directly with your bank or by removing local session files."));
+	bud_append(art, legal_section(
+	        "Contact",
+	        "For privacy inquiries or data requests, email legal@tty.pt."));
+
+	bud_node *layout = site_ui_form_page(
+	        username, "Privacy Policy", "/privacy", NULL, NULL, NULL, art);
+	if (layout) {
+		return respond_html(
+		        fd, site_ui_page(
+		                    "Privacy Policy — tty.pt", "/privacy", NULL,
+		                    username, NULL, NULL, layout));
+	}
+	axil_respond(fd, 500, "Internal Server Error");
+	return 0;
+}
+
+static int terms_get(int fd, char *body)
+{
+	(void)body;
+	const char *lang = i18n_resolve_locale(fd);
+	site_ui_set_locale(lang);
+	const char *username = get_request_user(fd);
+
+	bud_node *art = bud_element_lit("article");
+	bud_set_attr_lit(art, "class", "legal-doc");
+	bud_append(art, legal_section(
+	        "Acceptance of Terms",
+	        "By accessing tty.pt or using companion software tools operated under the tty.pt domain "
+	        "(including Phenology), you agree to these Terms of Service and the Privacy Policy "
+	        "published at https://tty.pt/privacy."));
+	bud_append(art, legal_section(
+	        "Permitted Use",
+	        "Services and tools are provided for lawful personal and professional use. You agree not "
+	        "to disrupt the service, attempt unauthorized access, or use automated scraping against "
+	        "protected endpoints. Read-only Open Banking (PSD2) integrations are strictly for "
+	        "viewing and reconciling accounts you are authorized to access."));
+	bud_append(art, legal_section(
+	        "Disclaimer & Liability",
+	        "Services and software are provided \"as is\" without warranties of any kind. Financial "
+	        "projections, budgets, or account summaries are informational only and do not constitute "
+	        "regulated financial, tax, or legal advice. To the maximum extent permitted by Portuguese "
+	        "and EU law, the operator is not liable for indirect or consequential damages."));
+	bud_append(art, legal_section(
+	        "Governing Law & Contact",
+	        "These terms are governed by the laws of Portugal and applicable European Union "
+	        "regulations. Questions may be sent to legal@tty.pt."));
+
+	bud_node *layout = site_ui_form_page(
+	        username, "Terms of Service", "/terms", NULL, NULL, NULL, art);
+	if (layout) {
+		return respond_html(
+		        fd, site_ui_page(
+		                    "Terms of Service — tty.pt", "/terms", NULL,
+		                    username, NULL, NULL, layout));
+	}
+	axil_respond(fd, 500, "Internal Server Error");
+	return 0;
+}
+
 static int index_add_get_handler(int fd, char *body)
 {
 	(void)body;
@@ -1023,5 +1122,7 @@ void xy_install(void)
 	module_hd = corm_open(NULL, NULL, CM_STR, CM_U32, 0x1FF, 0);
 
 	axil_register_handler("GET:/", core_get);
+	axil_register_handler("GET:/privacy", privacy_get);
+	axil_register_handler("GET:/terms", terms_get);
 	axil_config.default_handler = core_get;
 }
