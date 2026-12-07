@@ -7,8 +7,8 @@
 #   sh scripts/release-wave.sh plan [--wave N] [--from N] [--to M] [--all] [--cascade] [--allow-dirty] [--allow-undocumented-api] [--porcelain]
 #   sh scripts/release-wave.sh check-docs [--wave N] [--from N] [--to M] [--allow-undocumented-api]
 #   sh scripts/release-wave.sh bump [--wave N] [--from N] [--to M] [--all] [--cascade] [--apply] [--allow-dirty] [--allow-undocumented-api]
-#   sh scripts/release-wave.sh push --wave N [--apply] [--republish] [--jobs N] [--no-batch] [--no-wait] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
-#   sh scripts/release-wave.sh advance [--from N] [--to M] [--apply] [--republish] [--jobs N] [--no-batch] [--sync-mac] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
+#   sh scripts/release-wave.sh push --wave N [--apply] [--republish] [--jobs N] [--no-batch] [--no-wait] [--trigger-mac] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
+#   sh scripts/release-wave.sh advance [--from N] [--to M] [--apply] [--republish] [--jobs N] [--no-batch] [--trigger-mac] [--sync-mac] [--no-mac] [--no-sign] [--poll SEC] [--timeout SEC]
 #   sh scripts/release-wave.sh ledger [--no-gh]
 set -eu
 
@@ -30,7 +30,7 @@ TO_WAVE=999
 APPLY=0
 NO_WAIT=0
 NO_GH=0
-NO_MAC=0
+NO_MAC=1
 SYNC_MAC=0
 NO_BATCH=0
 NO_SIGN="${RELEASE_NO_SIGN:-0}"
@@ -69,6 +69,7 @@ while [ $# -gt 0 ]; do
 		--jobs)                   WAVE_JOBS="$2"; shift 2 ;;
 		--no-wait)                NO_WAIT=1; shift ;;
 		--no-gh)                  NO_GH=1; shift ;;
+		--trigger-mac)            NO_MAC=0; shift ;;
 		--no-mac)                 NO_MAC=1; shift ;;
 		--sync-mac)               SYNC_MAC=1; shift ;;
 		--no-batch)               NO_BATCH=1; shift ;;

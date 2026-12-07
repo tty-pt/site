@@ -561,7 +561,7 @@ MOCK_BARK_LOG="$WS/bark-mac.log" \
 RELEASE_SYNC_TAP=0 \
 GH_CMD="$WS/bin/mock-gh-mac" \
 RELEASE_DAG="$WS/scripts/release-dag-mac.tsv" \
-	sh "$WS/scripts/release-wave.sh" advance --from 0 --to 1 --apply --poll 1 --timeout 15 >/dev/null
+	sh "$WS/scripts/release-wave.sh" advance --from 0 --to 1 --apply --trigger-mac --poll 1 --timeout 15 >/dev/null
 
 # Verify Track A did NOT pass --trigger-mac
 if grep -q 'trigger_mac=1' "$WS/bark-mac.log"; then
