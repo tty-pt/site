@@ -2,7 +2,7 @@
 #include <stdio.h>
 
 bud_node *
-auth_render_login(const char *user, const char *ret, const char *error)
+auth_render_login(const char *user, const char *ret, const char *error, const char *notice)
 {
 	char reg_href[320];
 
@@ -14,6 +14,7 @@ auth_render_login(const char *user, const char *ret, const char *error)
 	bud_node *frag = (
 		<>
 			{if (error && error[0]) <p class="error">{error}</p>}
+			{if (notice && notice[0]) <p class="notice">{notice}</p>}
 			<form action="/auth/login" method="POST" class="auth-form flex flex-col gap-4">
 				<label>
 					{ui_t("Username:")}
@@ -25,6 +26,15 @@ auth_render_login(const char *user, const char *ret, const char *error)
 				</label>
 				{if (ret && ret[0]) <input type="hidden" name="ret" value={ret} />}
 				<button type="submit">{ui_t("Sign in")}</button>
+			</form>
+			<hr />
+			<form action="/auth/magic" method="POST" class="auth-form flex flex-col gap-4">
+				<label>
+					{ui_t("Or sign in with a 1-click email link (email or username):")}
+					<input required name="ident" autocomplete="email" />
+				</label>
+				{if (ret && ret[0]) <input type="hidden" name="ret" value={ret} />}
+				<button type="submit">{ui_t("Send 1-click sign-in link")}</button>
 			</form>
 			<p>{ui_t("Don't have an account?")} <a href={reg_href}>{ui_t("Register here")}</a></p>
 		</>

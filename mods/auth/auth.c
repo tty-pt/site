@@ -26,7 +26,7 @@
 #include "auth-read-hook.h"
 #include "dict.h"
 #include "site_ui.h"
-bud_node *auth_render_login(const char *user, const char *ret, const char *error);
+bud_node *auth_render_login(const char *user, const char *ret, const char *error, const char *notice);
 bud_node *auth_render_register(const char *user, const char *ret, const char *error, const char *notice);
 bud_node *auth_render_status(const char *user, const char *title, const char *path,
                              const char *icon, const char *msg, int is_error,
@@ -826,7 +826,7 @@ XY_IMPL(int, on_auth_login_error,
 
 		const char *user = get_request_user(fd);
 		site_ui_set_locale(i18n_resolve_locale(fd));
-		bud_node *layout = auth_render_login(user, target, msg);
+		bud_node *layout = auth_render_login(user, target, msg, NULL);
 		auth_send_html(
 		        fd, (uint16_t)status, "Login", "/auth/login", "🔑",
 		        user, layout);
@@ -1529,7 +1529,9 @@ static int login_get_handler(int fd, char *body)
 {
 	char qs[512] = { 0 };
 	char ret[256] = { 0 };
+	char sent[8] = { 0 };
 	const char *user;
+	const char *notice = NULL;
 
 	(void)body;
 	user = get_request_user(fd);
@@ -1537,12 +1539,15 @@ static int login_get_handler(int fd, char *body)
 	if (qs[0]) {
 		axil_query_parse(qs);
 		axil_query_param("ret", ret, sizeof(ret));
+		axil_query_param("sent", sent, sizeof(sent));
 		if (ret[0] != '/' || ret[1] == '/')
 			ret[0] = '\0';
+		if (sent[0] == '1')
+			notice = "If an account matches, a 1-click sign-in link has been sent to your email.";
 	}
 	{
 		site_ui_set_locale(i18n_resolve_locale(fd));
-		bud_node *layout = auth_render_login(user, ret, NULL);
+		bud_node *layout = auth_render_login(user, ret, NULL, notice);
 		auth_send_html(
 		        fd, 200, "Login", "/auth/login", "🔑", user, layout);
 	}
