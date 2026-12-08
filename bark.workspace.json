@@ -16,5 +16,30 @@
     "repoName": "ttypt",
     "siteDir": "dist/workspace-site",
     "suite": "stable"
+  },
+  "deploy": {
+    "targets": {
+      "prod": {
+        "host": "tty.pt",
+        "arch": "openbsd",
+        "build": false,
+        "init": "openbsd-rcctl",
+        "elevate": "doas",
+        "stageDir": "~/deploy-stage",
+        "backupDir": "/var/lib/bark-deploy/prod/prev",
+        "smokeBaseUrl": "https://tty.pt",
+        "rollbackOnFail": true,
+        "preflight": [
+          "sh scripts/check-makefiles.sh",
+          "sh scripts/check-asset-sync.sh"
+        ],
+        "artifacts": [
+          { "from": "htdocs", "to": "/var/www/htdocs/", "glob": "*.wasm", "mode": "0644" },
+          { "from": "htdocs", "to": "/var/www/htdocs/", "glob": "*.js", "mode": "0644" },
+          { "from": "htdocs", "to": "/var/www/htdocs/", "glob": "*.css", "mode": "0644" }
+        ],
+        "services": ["axil"]
+      }
+    }
   }
 }
