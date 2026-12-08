@@ -19,7 +19,6 @@ For the live version matrix across all repositories, see [`RELEASES.md`](../../R
 
 | Document | Status | Owner of |
 |---|---|---|
-| [`RELEASE_PIPELINE_ROADMAP.md`](RELEASE_PIPELINE_ROADMAP.md) | `PARTIAL` | Sovereign 52-repo release pipeline (`bark publish --open`, `release-wave.sh`, ABI isolation, wave batching & Authenticode) |
 | [`CI_NPM_DISTRIBUTION.md`](CI_NPM_DISTRIBUTION.md) | `PARTIAL` | CI automation (`~/ci`) & universal C/WASM package distribution via `@tty-pt/*` NPM tarballs |
 | [`MOBILE_DISTRIBUTION_ROADMAP.md`](MOBILE_DISTRIBUTION_ROADMAP.md) | `PARTIAL` | Offline-first Android, iOS & desktop cross-compilation (`XY_STATIC_MOD` landed; packaging active) |
 

@@ -137,7 +137,6 @@ The repository maintains comprehensive architectural specifications and manuals 
 | **[`docs/SIBLING_REPOS.md`](./docs/SIBLING_REPOS.md)** | Sibling repositories and auxiliary services (`external/axil-nd`, optional `axil-auren`). |
 | **[`AGENTS.md`](./AGENTS.md)** | Developer index, cross-module boundary rules, and development conventions. |
 | **[`AGENTIC_NAVIGATION.md`](./AGENTIC_NAVIGATION.md)** | 4-pass documentation architecture roadmap and zero-information-loss invariants. |
-| **[`ROADMAP.md`](./ROADMAP.md)** | Hyle ecosystem & cross-framework convergence roadmap (React/Next.js). |
 
 ### Architecture & System Design
 | Document | Focus |
@@ -182,7 +181,7 @@ The repository maintains comprehensive architectural specifications and manuals 
 | Document | Focus |
 | :--- | :--- |
 | **[`docs/TESTING.md`](./docs/TESTING.md)** · **[`docs/REPORT_TEMPLATE.md`](./docs/REPORT_TEMPLATE.md)** | Tiered verification gates (Tier 0–3), E2E suites, and mandatory Torvalds Doctrine report template. |
-| **[`docs/release/RELEASE_EXECUTION_STRATEGY.md`](./docs/release/RELEASE_EXECUTION_STRATEGY.md)** · **[`RELEASE_PIPELINE_ROADMAP.md`](./docs/release/RELEASE_PIPELINE_ROADMAP.md)** | Topological release playbook and sovereign 52-repo release pipeline. |
+| **[`docs/release/RELEASE_EXECUTION_STRATEGY.md`](./docs/release/RELEASE_EXECUTION_STRATEGY.md)** | Topological release playbook and sovereign 52-repo release pipeline. |
 | **[`docs/release/CI_NPM_DISTRIBUTION.md`](./docs/release/CI_NPM_DISTRIBUTION.md)** · **[`MOBILE_DISTRIBUTION_ROADMAP.md`](./docs/release/MOBILE_DISTRIBUTION_ROADMAP.md)** · **[`RELEASES.md`](./RELEASES.md)** | CI/NPM universal C distribution, mobile/desktop packaging, and live ecosystem version matrix. |
 | **[`docs/EXTENSIONS.md`](./docs/EXTENSIONS.md)** | Pi coding agent extension workflows (`pi-mm`, worktrees). |
 | **[`docs/archive/README.md`](./docs/archive/README.md)** | Completed roadmaps (`CODEBASE_IMPROVEMENT_ROADMAP`, `ND_PERFORMANCE_ROADMAP`, creature/terrain/WASM plans), superseded handoffs, git recovery playbook, and historical journals (`ST.md`, `NO_WIZ.md`) preserved verbatim. |

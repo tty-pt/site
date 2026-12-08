@@ -17,10 +17,9 @@
 
 ---
 
-## 2. Archive & Future
+## 2. Archive
 
 | Document | Status | Notes |
 |---|---|---|
 | [`archive/wasm/WEB_HAL_IMPLEMENTATION_PLAN.md`](../archive/wasm/WEB_HAL_IMPLEMENTATION_PLAN.md) | `COMPLETED` | Web HAL rollout roadmap — capability bridges, `stele-client.js`, and unified WASM substrate shipped |
 | [`archive/wasm/NEXT_GEN_WASM_ARCHITECTURAL_PLAN.md`](../archive/wasm/NEXT_GEN_WASM_ARCHITECTURAL_PLAN.md) | `COMPLETED` | Colocated capability bridges & `libcorm`/`libxylem` WASM adapters shipped |
-| [`future/cx.md`](../future/cx.md) | `DRAFT` | Exploratory future `.cx` language design notes |

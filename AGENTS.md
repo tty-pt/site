@@ -150,5 +150,6 @@ Full directory map: [`docs/README.md`](docs/README.md).
 | **Release, CI & Mobile** | `docs/release/README.md` | 4 active docs + `RELEASES.md`: sovereign release pipeline, execution playbook, CI/NPM & mobile/desktop distribution |
 | **AI, Local LLM & Memory** | `docs/ai/README.md` | 3 active docs: `axil-auren` local LLM, semantic/hybrid search (`libsepal`/`liblemma`) & multi-axis memory fusion |
 | **Archive (Zero Loss)** | `docs/archive/README.md` | Completed roadmaps (`ND_PERFORMANCE_ROADMAP`, `CODEBASE_IMPROVEMENT_ROADMAP`, creature/terrain/WASM plans), superseded handoffs & journals (`ST.md`) |
-| **Root Roadmaps** | `ROADMAP.md` · `AGENTIC_NAVIGATION.md` | Hyle ecosystem convergence (`ROADMAP.md`) & 4-pass doc navigation architecture (`AGENTIC_NAVIGATION.md`) |
+| **Active Plans (SSOT)** | `docs/plans.tsv` · `scripts/plans.sh` | Single source of truth for remaining unimplemented plans; run `plans [code\|ops\|qa\|p1\|<area>]`, `plans done <id>`, `plans check` |
+| **Root Contract** | `AGENTIC_NAVIGATION.md` | 4-pass doc navigation architecture (`AGENTIC_NAVIGATION.md`) |
 

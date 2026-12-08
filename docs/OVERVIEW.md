@@ -117,5 +117,5 @@ the repo root (prereqs in `docs/BUILD.md`).
 | Touch filtering, schema strings, or omni-dropdown pickers | `docs/FILTERS.md` · `docs/SCHEMA.md` · `docs/PICKERS.md` |
 | Configure local LLM inference, semantic search & memory fusion | `docs/ai/README.md` (`docs/ai/LOCAL_LLM.md`, `docs/ai/SEMANTIC_SEARCH.md`, `docs/ai/MULTI_AXIS_MEMORY_FUSION.md`) |
 | Work on NeverDark MUCK, Seven 2.5D/3D, terrain, water, clouds or creatures | `docs/neverdark/README.md` (`docs/neverdark/PHOTOREAL_TERRAIN_ROADMAP.md`, `docs/neverdark/25D.md`, `docs/neverdark/WORLD_MATH.md`) |
-| Ship releases, CI/NPM packages, or mobile/desktop builds | `docs/release/README.md` (`docs/release/RELEASE_EXECUTION_STRATEGY.md`, `docs/release/RELEASE_PIPELINE_ROADMAP.md`) |
+| Ship releases, CI/NPM packages, or mobile/desktop builds | `docs/release/README.md` (`docs/release/RELEASE_EXECUTION_STRATEGY.md`, `docs/release/CI_NPM_DISTRIBUTION.md`) |
 | Work with sibling repos, Pi extensions, or completed archives | `docs/SIBLING_REPOS.md` · `docs/EXTENSIONS.md` · `docs/archive/README.md` |

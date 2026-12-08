@@ -1,0 +1,4 @@
+id	bucket	prio	area	title	spec
+nd-terrain	code	P2	neverdark	Phases 3-8 photoreal terrain hydrology, strata & procedural biomes in external/nd-world	docs/neverdark/PHOTOREAL_TERRAIN_ROADMAP.md
+nd-bcp	code	P2	neverdark	ND_BCP_ACTION_INVOKE & companion BCP/MCP protocol extensions in external/axil-nd	docs/neverdark/AXIL_ND_MCP_BCP_IMPROVEMENT_SPEC.md
+site-mobile	code	P3	site	Optional app_start() in external/axil + mobile wrapper for site itself	docs/release/MOBILE_DISTRIBUTION_ROADMAP.md

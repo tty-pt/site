@@ -39,8 +39,7 @@ Start with [`OVERVIEW.md`](OVERVIEW.md) for a 5-minute orientation. Core web-pla
 
 ---
 
-## Archive, Future & Root Trackers
+## Archive & Root Trackers
 
 - **[`archive/README.md`](archive/README.md)** — Completed roadmaps, superseded handoffs, historical journals (`ST.md`, `NO_WIZ.md`), audits, and retired tooling records preserved verbatim (**zero information loss**).
-- **[`future/cx.md`](future/cx.md)** — Exploratory future `.cx` language ideas.
-- Root trackers: [`AGENTIC_NAVIGATION.md`](../AGENTIC_NAVIGATION.md) (doc architecture roadmap), [`ROADMAP.md`](../ROADMAP.md) (Hyle cross-framework convergence), [`RELEASES.md`](../RELEASES.md) (live release matrix), [`TERRAIN.md`](../TERRAIN.md) (terrain realism audit).
+- Root trackers: [`AGENTIC_NAVIGATION.md`](../AGENTIC_NAVIGATION.md) (doc architecture contract), [`RELEASES.md`](../RELEASES.md) (live release matrix), [`TERRAIN.md`](../TERRAIN.md) (terrain realism audit).
