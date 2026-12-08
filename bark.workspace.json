@@ -9,7 +9,8 @@
     "external/axil-nd",
     "external/nd-*",
     ".pi/extensions/pi-mm",
-    "mods/*"
+    "mods/*",
+    ".business/*"
   ],
   "publish": {
     "baseUrl": "https://tty.pt",
