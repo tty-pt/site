@@ -165,6 +165,13 @@ XY_IMPL(int, nd_ssr_respond, socket_t, fd)
 		strncpy(user, auto_user, sizeof(user) - 1);
 	}
 
+	/* Require login in production (when neither REMOTE_USER nor auto-auth is active). */
+	if (!user[0]) {
+		axil_header_set(fd, "Location", "/auth/login?ret=%2Fnd");
+		axil_respond(fd, 303, "");
+		return 0;
+	}
+
 	nd_client_state_t st;
 	memset(&st, 0, sizeof(st));
 	/* Modules seed their own defaults (vitals, attributes, ...). */
