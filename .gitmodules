@@ -109,6 +109,7 @@
 [submodule ".pi/extensions/pi-mm"]
 	path = .pi/extensions/pi-mm
 	url = git@tty.pt:tty-pt/pi-mm.git
+	update = none
 [submodule "external/pi-instruct"]
 	path = external/pi-instruct
 	url = git@tty.pt:tty-pt/pi-instruct.git

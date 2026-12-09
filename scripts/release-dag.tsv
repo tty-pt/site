@@ -32,7 +32,6 @@
 4	axil-auth	external/axil-auth	pc,npm,changelog
 4	axil-tty	external/axil-tty	pc,npm,changelog
 4	libhyle-source	external/libhyle-source	pc,npm,changelog
-4	pi-mm	.pi/extensions/pi-mm	npm,changelog
 # Wave 5 — Depends on axil-auth / axil-tty / libhyle-source
 5	axil-hyle	external/axil-hyle	pc,npm,changelog
 5	axil-nd	external/axil-nd	pc,changelog

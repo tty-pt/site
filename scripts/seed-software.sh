@@ -79,8 +79,8 @@ for nd_dir in "$REPO_ROOT"/external/nd-*; do
 	publish_repo "$nd_id" "$nd_dir" "NeverDark Module" 1
 done
 
-# ── Agent Extensions ───────────────────────────────────────────────
-publish_repo "pi-mm"       "$REPO_ROOT/.pi/extensions/pi-mm"  "Agent Extension" 0
+# ── Agent Extensions (pi-mm is private; never published publicly) ──
+rm -rf "$SOFTWARE_DIR/pi-mm"
 
 # ── Optional Private Extensions (generic hook, zero private names) ─
 if [ "${PUBLIC_ONLY:-0}" != "1" ] && [ -f "$REPO_ROOT/.business/scripts/seed-software.sh" ]; then
