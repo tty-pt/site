@@ -115,7 +115,7 @@ the repo root (prereqs in `docs/BUILD.md`).
 | Change styling or CSS assets | `docs/STYLING.md` |
 | Understand Web HAL, unified WASM kernel, `.cx` UI & adapters | `docs/wasm/README.md` (`docs/wasm/WEB_HAL_SPECIFICATION.md`, `docs/wasm/CX_NATIVE_REACTIVE_UI_SPEC.md`) |
 | Touch filtering, schema strings, or omni-dropdown pickers | `docs/FILTERS.md` · `docs/SCHEMA.md` · `docs/PICKERS.md` |
-| Configure local LLM inference, semantic search & memory fusion | `docs/ai/README.md` (`docs/ai/LOCAL_LLM.md`, `docs/ai/SEMANTIC_SEARCH.md`, `docs/ai/MULTI_AXIS_MEMORY_FUSION.md`) |
+| Configure local LLM inference & semantic search | `docs/ai/README.md` (`docs/ai/LOCAL_LLM.md`, `docs/ai/SEMANTIC_SEARCH.md`) |
 | Work on NeverDark MUCK, Seven 2.5D/3D, terrain, water, clouds or creatures | `docs/neverdark/README.md` (`docs/neverdark/PHOTOREAL_TERRAIN_ROADMAP.md`, `docs/neverdark/25D.md`, `docs/neverdark/WORLD_MATH.md`) |
 | Ship releases, CI/NPM packages, or mobile/desktop builds | `docs/release/README.md` (`docs/release/RELEASE_EXECUTION_STRATEGY.md`, `docs/release/CI_NPM_DISTRIBUTION.md`) |
 | Work with sibling repos, Pi extensions, or completed archives | `docs/SIBLING_REPOS.md` · `docs/EXTENSIONS.md` · `docs/archive/README.md` |
