@@ -119,7 +119,7 @@ if [ $tries -eq 0 ]; then
 fi
 
 echo "Connecting admin session to seed $NUM_PLANETS planet(s)..."
-KEY=$(head -c 16 /dev/urandom | base64 | tr -d '\n')
+KEY=$(python3 -c 'import base64, os; print(base64.b64encode(os.urandom(16)).decode())')
 printf -v WS_REQ 'GET /nd HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: %s\r\n\r\n' \
 	"$SEED_PORT" "$KEY"
 
@@ -131,7 +131,11 @@ while IFS= read -r -t3 line <&8; do
 	[ -z "$line" ] && break
 done
 
-stdbuf -i0 -o0 cat <&8 > "$SEED_TXT" &
+if command -v stdbuf >/dev/null 2>&1; then
+	stdbuf -i0 -o0 cat <&8 > "$SEED_TXT" &
+else
+	cat <&8 > "$SEED_TXT" &
+fi
 CAT_PID=$!
 
 cmd() {
