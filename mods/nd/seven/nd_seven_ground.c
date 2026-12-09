@@ -660,7 +660,7 @@ float nd_seven_clamp_cam_pitch(uint16_t world, float tx, float ty, float tz,
 	return p;
 }
 
-static float s_detail_scale = 1.00f;
+static float s_detail_scale = 0.75f;
 
 void nd_seven_set_detail_scale(float scale)
 {
@@ -684,10 +684,10 @@ void nd_seven_detail_out(void)
 	nd_seven_set_detail_scale(s_detail_scale / ND_SEVEN_DETAIL_STEP);
 }
 
-static float s_res_scale = 1.00f;
-static int s_cloud_quality = ND_CLOUD_QUALITY_HIGH;
-static int s_msaa_enabled = 1;
-static int s_fps_cap = 0;
+static float s_res_scale = 0.75f;
+static int s_cloud_quality = ND_CLOUD_QUALITY_MEDIUM;
+static int s_msaa_enabled = 0;
+static int s_fps_cap = 60;
 
 void nd_seven_set_res_scale(float scale)
 {
@@ -745,7 +745,7 @@ void nd_seven_cycle_cloud_quality(void)
 	s_cloud_quality = (s_cloud_quality + 1) % 4;
 }
 
-static int s_msaa_samples = 4;
+static int s_msaa_samples = 0;
 
 void nd_seven_set_msaa_samples(int samples)
 {
