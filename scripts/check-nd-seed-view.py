@@ -47,16 +47,26 @@ def main(argv):
         return 1
     tail = data[last.end():]
     ok = True
-    if not re.search(rb"\x1b\[4[1-7]m", tail):
-        print("FAIL bg: no ESC[41m..ESC[47m biome background after the final room reply", file=sys.stderr)
-        ok = False
-    if glyphs:
-        pat = rb"\x1b\[3[0-7]m([" + re.escape("".join(sorted(glyphs)).encode()) + rb"])"
+    is_lamina_seven = (b"#b\x13lamina-seven\x00lamina\x00" in tail)
+    if is_lamina_seven:
+        if b"#b\x01\x07\x07" not in tail:
+            print("FAIL map: no BCP 7x7 map frame (#b\\x01\\x07\\x07) after the final room reply", file=sys.stderr)
+            ok = False
+        m_biome = re.search(rb"biome/([a-z0-9_-]+)/", tail)
+        if not m_biome or m_biome.group(1) == b"void":
+            print("FAIL biome: no non-void biome/ frame after the final room reply", file=sys.stderr)
+            ok = False
     else:
-        pat = rb"$^"
-    if not re.search(pat, tail):
-        print("FAIL glyph: no plant glyph from %s after the final room reply" % argv[2], file=sys.stderr)
-        ok = False
+        if not re.search(rb"\x1b\[4[1-7]m", tail):
+            print("FAIL bg: no ESC[41m..ESC[47m biome background after the final room reply", file=sys.stderr)
+            ok = False
+        if glyphs:
+            pat = rb"\x1b\[3[0-7]m([" + re.escape("".join(sorted(glyphs)).encode()) + rb"])"
+        else:
+            pat = rb"$^"
+        if not re.search(pat, tail):
+            print("FAIL glyph: no plant glyph from %s after the final room reply" % argv[2], file=sys.stderr)
+            ok = False
     return 0 if ok else 1
 
 

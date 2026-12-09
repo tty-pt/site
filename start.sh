@@ -23,22 +23,19 @@ export AXIL_ND_ART="${AXIL_ND_ART:-$SCRIPT_DIR/htdocs/nd/art}"
 if [ ! -f "$AXIL_ND_DB" ]; then
     echo "NeverDark universe database not found at $AXIL_ND_DB. Auto-seeding default star sector..."
     bash "$SCRIPT_DIR/scripts/seed-nd-universe.sh" "$AXIL_ND_DB" 1
-elif [ ! -f "$AXIL_ND_DB.seed-v5" ]; then
-    # v2: content modules moved to the root region (plen=11 made their kernel
-    #     calls silently fail: no biome colours, no trees).
-    # v5: north of spawn is Lamina; the NW quadrant (x<=0,y>=1) is the 2D seven stage.
-    # v3: the map driver is chosen by location (ASCII baseline, Lamina in the
-    #     northern half of world 0); older universes resolve every region to Lamina.
+elif [ ! -f "$AXIL_ND_DB.seed-v6" ]; then
+    # v6: all of Planet 0 (world 0) uses the Seven 3D stage (lamina-seven/lamina/game-2d);
+    #     Planet 1 keeps classic terminal/ASCII + Lamina.
     # Reseed; the old DB is kept, but its players and progress are NOT carried
     # over into the new universe.
-    echo "NeverDark universe at $AXIL_ND_DB predates location-based map drivers; reseeding."
-    echo "Players and progress in the old universe are not carried over; it is kept as $AXIL_ND_DB.pre-v5.bak"
+    echo "NeverDark universe at $AXIL_ND_DB predates Planet 0 all-3D policy; reseeding."
+    echo "Players and progress in the old universe are not carried over; it is kept as $AXIL_ND_DB.pre-v6.bak"
     NEW_DB="$AXIL_ND_DB.reseed.$$"
-    rm -f "$NEW_DB" "$NEW_DB.seed-v5"
+    rm -f "$NEW_DB" "$NEW_DB.seed-v6"
     bash "$SCRIPT_DIR/scripts/seed-nd-universe.sh" "$NEW_DB" 1
-    mv -f "$AXIL_ND_DB" "$AXIL_ND_DB.pre-v5.bak"
+    mv -f "$AXIL_ND_DB" "$AXIL_ND_DB.pre-v6.bak"
     mv -f "$NEW_DB" "$AXIL_ND_DB"
-    mv -f "$NEW_DB.seed-v5" "$AXIL_ND_DB.seed-v5"
+    mv -f "$NEW_DB.seed-v6" "$AXIL_ND_DB.seed-v6"
 fi
 
 if [ -n "$DEBUG" ]; then

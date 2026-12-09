@@ -60,7 +60,7 @@ PY
 check_case() {
 	local seeder="$1" label="$2" db="$TMP/$2.db" log="$TMP/$2.log" port
 	port=$((29100 + RANDOM % 800))
-	rm -f "$db" "$db.seed-v5"
+	rm -f "$db" "$db.seed-v5" "$db.seed-v6"
 	bash "$seeder" "$db" 1 > "$TMP/$label.seed.log" 2>&1 \
 		|| { echo "[$label] seeding failed"; tail -5 "$TMP/$label.seed.log"; return 2; }
 	(cd "$REPO_ROOT" && AXIL_ND_DB="$db" exec "$AXIL_BIN" -A -C "$REPO_ROOT" -p "$port" -d \
@@ -106,7 +106,8 @@ def send(text):
 
 login = drain(1.5)
 fails = []
-if label == "real":
+is_lamina_seven = (b"#b\x13lamina-seven\x00lamina\x00" in login)
+if label == "real" and not is_lamina_seven:
     has_plant_login = any(p in login for p in [b"plant/", b"pinus", b"pseudotsuga", b"betula", b"linum", b"abies", b"acacia"]) or any(g in login for g in [b"t", b"T", b"x", b"X", b"a", b"A", b"i", b"I"])
     if not has_plant_login:
         fails.append("login stream did not contain plant/tree objects for spawn room")
@@ -125,13 +126,17 @@ else:
         fails.append("no `room N at ...` reply to `room 0 0 0 0`")
     elif b" ".join(r.groups()[1:]) != b"0 0 0 0" or r.group(1).decode() != ref:
         fails.append("player rests in #%s, spawn (0,0,0,0) is #%s" % (ref, r.group(1).decode()))
-if not re.search(rb"\x1b\[4[1-7]m", login):
-    fails.append("login view buffer has no ESC[41m..47m biome background")
-pat = rb"\x1b\[3[0-7]m[" + re.escape("".join(sorted(glyphs)).encode()) + rb"]"
-if not re.search(pat, login):
-    fails.append("login view buffer has no plant glyph")
-if not re.search(rb"\x1b\[1m\x1b\[33m!\x1b\[2\d?m", login):
-    fails.append("login view buffer has no yellow bold '!' entity marker at the player tile")
+if is_lamina_seven:
+    if b"#b\x01\x07\x07" not in login:
+        fails.append("login stream has no BCP 7x7 map frame (#b\\x01\\x07\\x07)")
+else:
+    if not re.search(rb"\x1b\[4[1-7]m", login):
+        fails.append("login view buffer has no ESC[41m..47m biome background")
+    pat = rb"\x1b\[3[0-7]m[" + re.escape("".join(sorted(glyphs)).encode()) + rb"]"
+    if not re.search(pat, login):
+        fails.append("login view buffer has no plant glyph")
+    if not re.search(rb"\x1b\[1m\x1b\[33m!\x1b\[2\d?m", login):
+        fails.append("login view buffer has no yellow bold '!' entity marker at the player tile")
 
 if label == "real" and not fails:
     send("x\n")
@@ -146,10 +151,10 @@ if label == "real" and not fails:
     rk = drain(0.8)
     if b"north" not in rk:
         fails.append("vim move north 'k' failed: %r" % rk)
-    # Check for room and tree BCP item frames
-    has_plant = any(p in rk for p in [b"plant/", b"pinus", b"pseudotsuga", b"betula", b"linum", b"abies", b"acacia", b"woodland", b"savannah", b"arthrocereus"])
-    if not has_plant:
-        fails.append("move north did not receive woodland or plant BCP frames in rk: %r" % rk[:200])
+    # Check for room/biome/plant BCP item frames
+    has_world = any(p in rk for p in [b"biome/", b"plant/", b"pinus", b"pseudotsuga", b"betula", b"linum", b"abies", b"acacia", b"woodland", b"savannah", b"arthrocereus"])
+    if not has_world:
+        fails.append("move north did not receive biome or plant BCP frames in rk: %r" % rk[:200])
     send("j\n")
     rj = drain(0.8)
     if b"south" not in rj:

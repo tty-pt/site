@@ -31,7 +31,7 @@ if [ ! -d "$AXIL_ND_DIR" ]; then
 fi
 
 mkdir -p "$(dirname "$TARGET_DB")"
-rm -f "$TARGET_DB" "$TARGET_DB.seed-v5" "$TARGET_DB-corm" "$TARGET_DB-islet" 2>/dev/null || true
+rm -f "$TARGET_DB" "$TARGET_DB.seed-v5" "$TARGET_DB.seed-v6" "$TARGET_DB-corm" "$TARGET_DB-islet" 2>/dev/null || true
 cp "$REPO_ROOT"/mods/nd/data/*.dsv "$(dirname "$TARGET_DB")"/ 2>/dev/null || true
 TARGET_DB="$(cd "$(dirname "$TARGET_DB")" 2>/dev/null && pwd)/$(basename "$TARGET_DB")"
 
@@ -236,31 +236,14 @@ cmd "create Iron Helm"
 cmd "drop Iron Helm"
 
 # Map presentation is chosen by LOCATION using regional programming.
-# World 0 holds the root spawn (woodland, (0,0,0,0)): its baseline (region 16)
-# is the ASCII map with the classic terminal stage.
-#
-# Region keys are Morton prefixes of (world, z, y, x) with each coordinate
-# stored as n+32767, so the top bit of x is 0 for every x <= 0 and 1 for x >= 1
-# (x=0 and x=-1 differ only in the LOWEST bit and can never be split by a
-# prefix). Hence:
-#   region 18 0 1 0 0   = every cell with y >= 1 (north half): Lamina map.
-#   region 19 -1 1 0 0  = y >= 1 AND x <= 0 (north-west quadrant, which
-#                         includes the x=0 column due north of the start).
-#                         This is the continuous 2D game stage.
-#   x >= 1, y >= 1      = north-east quadrant: Lamina map, classic terminal.
+# Planet 0 (world 0) holds the root spawn (woodland, (0,0,0,0)): the entire
+# planet uses the Seven 3D continuous stage (lamina-seven + lamina + game-2d).
+# Planet 1 (world 1) keeps the classic terminal/ASCII + Lamina policy.
 cmd "region 16 world 0"
-cmd "driver stage tty 16 world 0"
-cmd "driver map ascii-bud 16 world 0"
-cmd "driver layout hybrid 16 world 0"
-
-cmd "region 18 0 1 0 0"
-cmd "driver map lamina 18 0 1 0 0"
-
-cmd "region 19 -1 1 0 0"
-cmd "loadmod libnd-seven 19 -1 1 0 0"
-cmd "driver stage lamina-seven 19 -1 1 0 0"
-cmd "driver map lamina 19 -1 1 0 0"
-cmd "driver layout game-2d 19 -1 1 0 0"
+cmd "loadmod libnd-seven 16 world 0"
+cmd "driver stage lamina-seven 16 world 0"
+cmd "driver map lamina 16 world 0"
+cmd "driver layout game-2d 16 world 0"
 
 # Seed spawn room at (0, 0, 0, 0) with initial ground item fixtures
 cmd "room 0 0 0 0"
@@ -322,8 +305,7 @@ fi
 
 # Ask the server which presentation (stage, map, layout) each place resolves
 # to. `driver` with no argument prints the policy for the admin's location.
-# Probe order (see PROBES): x<=0,y>=1 is the continuous 2D stage; x>=1,y>=1 is
-# the Lamina map under the classic terminal; everything else is ASCII + tty.
+# All of Planet 0 (world 0) resolves to lamina-seven + lamina + game-2d.
 PROBES="0,1 -1,1 -5,3 1,1 4,2 0,0 0,-1 -2,-1"
 for p in $PROBES; do
 	cmd "room ${p%,*} ${p#*,} 0 0"
@@ -332,7 +314,7 @@ done
 sleep 3.0
 GOT_POLICY="$(grep -a -E 'Stage driver:|Map driver:|Layout mode:' "$SEED_TXT" | tail -n 24 \
 	| sed -E 's/\x1b\[[0-9;]*m//g; s/.*(Stage driver|Map driver|Layout mode): *//; s/[^a-z0-9-].*//' | paste -sd' ' -)"
-WANT_POLICY="lamina-seven lamina game-2d lamina-seven lamina game-2d lamina-seven lamina game-2d tty lamina hybrid tty lamina hybrid tty ascii-bud hybrid tty ascii-bud hybrid tty ascii-bud hybrid"
+WANT_POLICY="lamina-seven lamina game-2d lamina-seven lamina game-2d lamina-seven lamina game-2d lamina-seven lamina game-2d lamina-seven lamina game-2d lamina-seven lamina game-2d lamina-seven lamina game-2d lamina-seven lamina game-2d"
 if [ "$GOT_POLICY" != "$WANT_POLICY" ]; then
 	echo "Error: presentation policy by location is wrong." >&2
 	echo "  probes: $PROBES" >&2
@@ -340,7 +322,7 @@ if [ "$GOT_POLICY" != "$WANT_POLICY" ]; then
 	echo "  got:    $GOT_POLICY" >&2
 	exit 1
 fi
-echo "Presentation by location OK: NW(x<=0,y>=1)=lamina-seven/game-2d NE=lamina/tty spawn,south=ascii-bud/tty"
+echo "Presentation by location OK: all of Planet 0 (world 0)=lamina-seven/lamina/game-2d"
 
 # Finish at the ROOT SPAWN (0,0,0,0) whatever the planet count: it is where the
 # admin and any new player first looks, and the one place with plants. Planet 1's
@@ -373,6 +355,6 @@ SEED_PID=""
 # Marker start.sh reads: this DB holds content modules in the ROOT region (v2).
 # A DB seeded earlier loaded them into plen=11, where they cannot reach the
 # kernel, and renders a black mapless world.
-date -u +%Y-%m-%dT%H:%M:%SZ > "$TARGET_DB.seed-v5"
+date -u +%Y-%m-%dT%H:%M:%SZ > "$TARGET_DB.seed-v6"
 
 echo "Successfully seeded $NUM_PLANETS planet(s) in $TARGET_DB."
