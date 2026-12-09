@@ -274,7 +274,7 @@ int nd_stl_init(const char *json, int len)
 	/* Immediately synchronize scene graph before initial render frame */
 	nd_scene_sync(&g_scene, &client_state);
 
-	ws_connect("/nd", 3);
+	ws_connect("/nd/", 4);
 	return 0;
 }
 
